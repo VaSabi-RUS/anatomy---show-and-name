@@ -4,9 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Назови и покажи — Тренажер по анатомии</title>
-<!-- Библиотеки для распаковки PPTX (JSZip) и чтения PDF (PDF.js) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<!-- JSZip и PDF.js загружаются динамически только в режиме добровольца (без блокировки Cloudflare CDN) -->
 <style>
   :root {
     --bg: #f4f6f9;
@@ -1456,10 +1454,14 @@ let mistakesSearch = '';
 let isVolunteerMode = false;
 let staticManifest = null;
 let staticPhotoIds = new Set();
-let loadedStaticSections = new Set();
-let staticSectionPromises = {};
+let staticChunkByItemId = new Map();
+let staticChunksByCat = new Map();
+let staticChunksByFile = new Map();
+let loadedStaticChunks = new Set();
+let staticChunkPromises = {};
 let browseObserver = null;
 let quizQuestionToken = 0;
+let _idbPromise = null;
 
 // Настройки инструментов редактора (независимые цвет и толщина для каждого инструмента)
 const DEFAULT_TOOL_SETTINGS = {
@@ -1481,8 +1483,148 @@ function loadToolSettings() {
 }
 let toolSettings = loadToolSettings();
 
+// Динамическая подгрузка JSZip / PDF.js только для добровольцев (без Cloudflare CDN)
+function loadExternalScript(urls, globalCheck) {
+  if (globalCheck()) return Promise.resolve();
+  return new Promise((resolve, reject) => {
+    let idx = 0;
+    function tryNext() {
+      if (globalCheck()) { resolve(); return; }
+      if (idx >= urls.length) { reject(new Error('Не удалось загрузить библиотеку')); return; }
+      const s = document.createElement('script');
+      s.src = urls[idx++];
+      s.async = true;
+      s.onload = () => globalCheck() ? resolve() : tryNext();
+      s.onerror = () => { s.remove(); tryNext(); };
+      document.head.appendChild(s);
+    }
+    tryNext();
+  });
+}
+
+function ensureJSZip() {
+  return loadExternalScript([
+    'https://cdn.jsdelivr.net/npm/jszip@3.10.1/dist/jszip.min.js',
+    'https://unpkg.com/jszip@3.10.1/dist/jszip.min.js'
+  ], () => typeof window.JSZip !== 'undefined');
+}
+
+async function ensurePdfJs() {
+  await loadExternalScript([
+    'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.min.js',
+    'https://unpkg.com/pdfjs-dist@3.11.174/build/pdf.min.js'
+  ], () => typeof window.pdfjsLib !== 'undefined');
+  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdn.jsdelivr.net/npm/pdfjs-dist@3.11.174/build/pdf.worker.min.js';
+}
+
+// Локальный кэш чанков в IndexedDB (экономит трафик и ускоряет повторные открытия)
+function openStaticCacheDB() {
+  if (_idbPromise) return _idbPromise;
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  _idbPromise = new Promise(resolve => {
+    try {
+      const req = indexedDB.open('anat_static_cache_v1', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('chunks')) db.createObjectStore('chunks', { keyPath: 'file' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+  return _idbPromise;
+}
+
+async function idbGetChunk(file) {
+  const db = await openStaticCacheDB();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction('chunks', 'readonly');
+      const req = tx.objectStore('chunks').get(file);
+      req.onsuccess = () => resolve(req.result || null);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+async function idbPutChunk(file, v, data) {
+  const db = await openStaticCacheDB();
+  if (!db) return;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction('chunks', 'readwrite');
+      tx.objectStore('chunks').put({ file, v, data });
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => resolve();
+    } catch (e) { resolve(); }
+  });
+}
+
 function itemHasPhoto(it) {
   return Boolean(it && (it.img || (staticManifest && staticPhotoIds.has(it.id))));
+}
+
+async function fetchJsonWithRetry(url, retries = 2, timeoutMs = 25000) {
+  let lastErr = 'Ошибка сети';
+  for (let attempt = 0; attempt <= retries; attempt++) {
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timer = controller ? setTimeout(() => controller.abort(), timeoutMs) : null;
+    try {
+      const res = await fetch(url, controller ? { signal: controller.signal } : undefined);
+      if (timer) clearTimeout(timer);
+      if (!res.ok) {
+        lastErr = `HTTP ${res.status}`;
+        if (res.status === 404 || res.status === 403) break;
+        continue;
+      }
+      const data = await res.json();
+      return { ok: true, data };
+    } catch (e) {
+      if (timer) clearTimeout(timer);
+      lastErr = (e && e.name === 'AbortError') ? 'Превышено время ожидания' : 'Сбой сети или обрыв загрузки';
+    }
+    if (attempt < retries) await new Promise(r => setTimeout(r, 500 * (attempt + 1)));
+  }
+  return { ok: false, error: lastErr };
+}
+
+function applyChunkDataToItems(chunk, data) {
+  const cards = (data && data.cards) ? data.cards : {};
+  const byRu = new Map();
+  for (const it of items) {
+    if (it.cat === chunk.cat) byRu.set(it.ru.trim().toLowerCase(), it);
+  }
+  const updatedIds = new Set();
+  for (const [id, entry] of Object.entries(cards)) {
+    if (!entry || !entry.img) continue;
+    let target = items.find(i => i.id === id);
+    if (!target && entry.ru) target = byRu.get(entry.ru.trim().toLowerCase());
+    if (target) {
+      target.img = entry.img;
+      updatedIds.add(target.id);
+    }
+  }
+  loadedStaticChunks.add(chunk.file);
+
+  if (document.getElementById('quizFilter').value === 'browse') {
+    for (const uid of updatedIds) {
+      const it = items.find(i => i.id === uid);
+      const wrap = document.querySelector(`.browse-card[data-item-id="${uid}"] .browse-img-wrap`);
+      if (it && it.img && wrap) {
+        wrap.innerHTML = `<img src="${it.img}" loading="lazy" alt="${it.ru.replace(/"/g, '&quot;')}" onclick="zoomImage('${it.id}', event)">
+          <button class="zoom-btn" onclick="zoomImage('${it.id}', event)">🔍 Лупа</button>`;
+      }
+    }
+    for (const cid of chunk.ids) {
+      if (!updatedIds.has(cid)) {
+        const wrap = document.querySelector(`.browse-card[data-item-id="${cid}"] .browse-img-wrap`);
+        if (wrap && wrap.querySelector('[data-lazy-chunk]')) {
+          wrap.innerHTML = `<div class="browse-no-img">Фото пока не загружено</div>`;
+        }
+      }
+    }
+  }
 }
 
 async function initStaticData(hasEmbeddedPhotos) {
@@ -1493,13 +1635,39 @@ async function initStaticData(hasEmbeddedPhotos) {
     if (!res.ok) return false;
     const manifest = await res.json();
     if (!manifest || !manifest.sections) return false;
+
     const allIds = new Set();
+    staticChunkByItemId.clear();
+    staticChunksByCat.clear();
+    staticChunksByFile.clear();
+    loadedStaticChunks.clear();
+
     for (const [cat, sec] of Object.entries(manifest.sections)) {
-      if (sec && Array.isArray(sec.ids)) {
-        sec.ids.forEach(id => allIds.add(id));
+      if (!sec) continue;
+      let chunkList = [];
+      if (Array.isArray(sec.chunks) && sec.chunks.length) {
+        chunkList = sec.chunks.map(ch => ({
+          cat,
+          file: ch.file,
+          v: ch.v || '1',
+          ids: Array.isArray(ch.ids) ? ch.ids : []
+        }));
+      } else if (sec.file && sec.count && Array.isArray(sec.ids) && sec.ids.length) {
+        // Обратная совместимость со старым форматом (1 файл на раздел)
+        chunkList = [{
+          cat,
+          file: sec.file,
+          v: sec.v || '1',
+          ids: sec.ids
+        }];
       }
-      if (!sec || !sec.count) {
-        loadedStaticSections.add(cat);
+      staticChunksByCat.set(cat, chunkList);
+      for (const ch of chunkList) {
+        staticChunksByFile.set(ch.file, ch);
+        for (const id of ch.ids) {
+          allIds.add(id);
+          staticChunkByItemId.set(id, ch);
+        }
       }
     }
     if (!allIds.size) return false;
@@ -1521,59 +1689,65 @@ async function initStaticData(hasEmbeddedPhotos) {
   }
 }
 
-async function ensureStaticSectionLoaded(cat) {
-  if (!staticManifest || !cat || loadedStaticSections.has(cat)) return;
-  const sec = staticManifest.sections && staticManifest.sections[cat];
-  if (!sec || !sec.file || !sec.count) {
-    loadedStaticSections.add(cat);
-    return;
-  }
-  if (staticSectionPromises[cat]) return staticSectionPromises[cat];
+async function ensureStaticChunkLoaded(chunkOrFile) {
+  const chunk = typeof chunkOrFile === 'string' ? staticChunksByFile.get(chunkOrFile) : chunkOrFile;
+  if (!staticManifest || !chunk || !chunk.file) return { ok: true };
+  if (loadedStaticChunks.has(chunk.file)) return { ok: true };
+  if (staticChunkPromises[chunk.file]) return staticChunkPromises[chunk.file];
 
-  staticSectionPromises[cat] = (async () => {
+  staticChunkPromises[chunk.file] = (async () => {
     try {
-      const res = await fetch(`./data/${sec.file}?v=${encodeURIComponent(sec.v || '1')}`);
-      if (!res.ok) return;
-      const data = await res.json();
-      const cards = (data && data.cards) ? data.cards : {};
-      const byRu = new Map();
-      for (const it of items) {
-        if (it.cat === cat) byRu.set(it.ru.trim().toLowerCase(), it);
+      const cached = await idbGetChunk(chunk.file);
+      if (cached && cached.v === chunk.v && cached.data) {
+        applyChunkDataToItems(chunk, cached.data);
+        return { ok: true };
       }
-      const updatedIds = [];
-      for (const [id, entry] of Object.entries(cards)) {
-        if (!entry || !entry.img) continue;
-        let target = items.find(i => i.id === id);
-        if (!target && entry.ru) target = byRu.get(entry.ru.trim().toLowerCase());
-        if (target) {
-          target.img = entry.img;
-          updatedIds.push(target.id);
+
+      const url = `./data/${chunk.file}?v=${encodeURIComponent(chunk.v || '1')}`;
+      const result = await fetchJsonWithRetry(url, 2, 25000);
+      if (!result.ok) {
+        if (document.getElementById('quizFilter').value === 'browse') {
+          document.querySelectorAll(`[data-lazy-chunk="${chunk.file}"]`).forEach(el => {
+            el.innerHTML = `⚠️ Не загрузилось (${result.error})<br><button type="button" class="btn btn-sec btn-sm" style="margin-top:6px" onclick="retryStaticChunk('${chunk.file}')">🔄 Повторить</button>`;
+          });
         }
+        return { ok: false, error: result.error, file: chunk.file };
       }
-      loadedStaticSections.add(cat);
-      if (document.getElementById('quizFilter').value === 'browse') {
-        for (const uid of updatedIds) {
-          const it = items.find(i => i.id === uid);
-          const wrap = document.querySelector(`.browse-card[data-item-id="${uid}"] .browse-img-wrap`);
-          if (it && it.img && wrap) {
-            wrap.innerHTML = `<img src="${it.img}" loading="lazy" alt="${it.ru.replace(/"/g, '&quot;')}" onclick="zoomImage('${it.id}', event)">
-              <button class="zoom-btn" onclick="zoomImage('${it.id}', event)">🔍 Лупа</button>`;
-          }
-        }
-      }
+
+      applyChunkDataToItems(chunk, result.data);
+      idbPutChunk(chunk.file, chunk.v, result.data);
+      return { ok: true };
     } catch (e) {
+      return { ok: false, error: 'Ошибка обработки данных', file: chunk.file };
     } finally {
-      delete staticSectionPromises[cat];
+      delete staticChunkPromises[chunk.file];
     }
   })();
 
-  return staticSectionPromises[cat];
+  return staticChunkPromises[chunk.file];
+}
+
+function retryStaticChunk(file) {
+  document.querySelectorAll(`[data-lazy-chunk="${file}"]`).forEach(el => {
+    el.textContent = 'Загрузка фото...';
+  });
+  ensureStaticChunkLoaded(file);
+}
+
+async function ensureStaticItemLoaded(item) {
+  if (!staticManifest || !item || item.img) return { ok: true };
+  const chunk = staticChunkByItemId.get(item.id);
+  if (!chunk) return { ok: true };
+  return ensureStaticChunkLoaded(chunk);
 }
 
 async function loadAllStaticSections() {
-  if (!staticManifest || !staticManifest.sections) return;
-  const cats = Object.keys(staticManifest.sections).filter(c => !loadedStaticSections.has(c));
-  await Promise.all(cats.map(c => ensureStaticSectionLoaded(c)));
+  if (!staticManifest) return;
+  const allChunks = [...staticChunksByFile.values()].filter(ch => !loadedStaticChunks.has(ch.file));
+  // Грузим небольшими пачками по 4 файла, чтобы не перегружать мобильную сеть
+  for (let i = 0; i < allChunks.length; i += 4) {
+    await Promise.all(allChunks.slice(i, i + 4).map(ch => ensureStaticChunkLoaded(ch)));
+  }
 }
 
 async function initDatabase() {
@@ -1970,11 +2144,12 @@ function updateBrowseGrid(explicitPool) {
   grid.className = 'browse-grid';
   grid.innerHTML = filtered.map(it => {
     let imgHtml;
+    const chunk = staticManifest ? staticChunkByItemId.get(it.id) : null;
     if (it.img) {
       imgHtml = `<img src="${it.img}" loading="lazy" alt="${it.ru.replace(/"/g, '&quot;')}" onclick="zoomImage('${it.id}', event)">
         <button class="zoom-btn" onclick="zoomImage('${it.id}', event)">🔍 Лупа</button>`;
-    } else if (staticManifest && staticPhotoIds.has(it.id) && !loadedStaticSections.has(it.cat)) {
-      imgHtml = `<div class="browse-no-img" data-lazy-cat="${it.cat.replace(/"/g, '&quot;')}">Загрузка фото...</div>`;
+    } else if (chunk && !loadedStaticChunks.has(chunk.file)) {
+      imgHtml = `<div class="browse-no-img" data-lazy-chunk="${chunk.file}">Загрузка фото...</div>`;
     } else {
       imgHtml = `<div class="browse-no-img">Фото пока не загружено</div>`;
     }
@@ -1993,26 +2168,22 @@ function updateBrowseGrid(explicitPool) {
     browseObserver = null;
   }
   if (staticManifest) {
-    if (cat !== 'ALL' && !loadedStaticSections.has(cat)) {
-      ensureStaticSectionLoaded(cat);
-    } else {
-      const placeholders = grid.querySelectorAll('[data-lazy-cat]');
-      if (placeholders.length) {
-        if ('IntersectionObserver' in window) {
-          browseObserver = new IntersectionObserver(entries => {
-            for (const entry of entries) {
-              if (entry.isIntersecting) {
-                const c = entry.target.getAttribute('data-lazy-cat');
-                if (c) ensureStaticSectionLoaded(c);
-                browseObserver.unobserve(entry.target);
-              }
+    const placeholders = grid.querySelectorAll('[data-lazy-chunk]');
+    if (placeholders.length) {
+      if ('IntersectionObserver' in window) {
+        browseObserver = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              const file = entry.target.getAttribute('data-lazy-chunk');
+              if (file) ensureStaticChunkLoaded(file);
+              browseObserver.unobserve(entry.target);
             }
-          }, { rootMargin: '400px 0px' });
-          placeholders.forEach(el => browseObserver.observe(el));
-        } else {
-          const catsToLoad = [...new Set([...placeholders].map(el => el.getAttribute('data-lazy-cat')))];
-          catsToLoad.slice(0, 3).forEach(c => ensureStaticSectionLoaded(c));
-        }
+          }
+        }, { rootMargin: '500px 0px' });
+        placeholders.forEach(el => browseObserver.observe(el));
+      } else {
+        const filesToLoad = [...new Set([...placeholders].map(el => el.getAttribute('data-lazy-chunk')))];
+        filesToLoad.slice(0, 3).forEach(f => ensureStaticChunkLoaded(f));
       }
     }
   }
@@ -2058,24 +2229,39 @@ async function startNextQuestion() {
 
   currentQuizItem = pool[Math.floor(Math.random() * pool.length)];
 
-  // Если включен статический режим и нужный раздел еще не загружен — подгружаем только его
-  if (staticManifest && itemHasPhoto(currentQuizItem) && !loadedStaticSections.has(currentQuizItem.cat)) {
-    box.innerHTML = `<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фотографий раздела «${currentQuizItem.cat}»...</div>`;
-    await ensureStaticSectionLoaded(currentQuizItem.cat);
-    if (token !== quizQuestionToken) return;
+  // Если включен статический режим и нужный пакет с фото еще не загружен — подгружаем только его
+  if (staticManifest && itemHasPhoto(currentQuizItem) && !currentQuizItem.img) {
+    const ch = staticChunkByItemId.get(currentQuizItem.id);
+    if (ch && !loadedStaticChunks.has(ch.file)) {
+      box.innerHTML = `<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фото раздела «${currentQuizItem.cat}»...</div>`;
+      const res = await ensureStaticChunkLoaded(ch);
+      if (token !== quizQuestionToken) return;
+      if (!res.ok) {
+        box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--danger)">
+          <h3>Не удалось загрузить фото</h3>
+          <p style="margin:8px 0 14px;color:var(--muted);font-size:0.9rem">Файл <code>data/${ch.file}</code>: ${res.error}</p>
+          <button class="btn" onclick="startNextQuestion()">🔄 Повторить</button>
+        </div>`;
+        return;
+      }
+    }
   }
-  // Если в разделе меньше 3 фото для отвлекающих вариантов, подгрузим еще пару непустых разделов
+  // Для режима выбора из 3 картинок: если в разделе загружено меньше 3 фото, докачиваем соседний пакет
   if (staticManifest && filter !== 'reverse' && currentQuizItem.img) {
     const sameCatLoaded = items.filter(i => i.img && i.cat === currentQuizItem.cat).length;
-    const totalLoaded = items.filter(i => i.img).length;
-    if (sameCatLoaded < 3 && totalLoaded < 3) {
-      const otherCats = Object.entries(staticManifest.sections || {})
-        .filter(([c, s]) => c !== currentQuizItem.cat && s && s.count > 0 && !loadedStaticSections.has(c))
-        .map(([c]) => c)
-        .slice(0, 2);
-      if (otherCats.length) {
-        await Promise.all(otherCats.map(c => ensureStaticSectionLoaded(c)));
+    if (sameCatLoaded < 3) {
+      const catChunks = (staticChunksByCat.get(currentQuizItem.cat) || []).filter(c => !loadedStaticChunks.has(c.file));
+      if (catChunks.length) {
+        await ensureStaticChunkLoaded(catChunks[0]);
         if (token !== quizQuestionToken) return;
+      }
+      const totalLoaded = items.filter(i => i.img).length;
+      if (totalLoaded < 3) {
+        const otherChunks = [...staticChunksByFile.values()].filter(c => !loadedStaticChunks.has(c.file)).slice(0, 2);
+        if (otherChunks.length) {
+          await Promise.all(otherChunks.map(c => ensureStaticChunkLoaded(c)));
+          if (token !== quizQuestionToken) return;
+        }
       }
     }
   }
@@ -2997,8 +3183,9 @@ async function handlePptxUpload(e) {
   const strip = document.getElementById('mediaStrip');
   document.getElementById('extractedBox').classList.remove('hidden');
   document.getElementById('pdfPager').classList.add('hidden');
-  strip.innerHTML = '<span>Распаковка презентации...</span>';
+  strip.innerHTML = '<span>Загрузка распаковщика и чтение презентации...</span>';
   try {
+    await ensureJSZip();
     const zip = await JSZip.loadAsync(file);
     const mediaFiles = Object.keys(zip.files).filter(k => k.startsWith('ppt/media/') && /\.(png|jpe?g|gif|webp)$/i.test(k));
     strip.innerHTML = '';
@@ -3023,14 +3210,19 @@ let currentPdfDoc = null, currentPdfPage = 1;
 async function handlePdfUpload(e) {
   const file = e.target.files[0];
   if (!file) return;
-  const arrayBuffer = await file.arrayBuffer();
-  pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
-  currentPdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
-  currentPdfPage = 1;
   document.getElementById('extractedBox').classList.remove('hidden');
-  document.getElementById('pdfPager').classList.remove('hidden');
-  document.getElementById('mediaStrip').innerHTML = '';
-  renderPdfPageToCanvas();
+  document.getElementById('mediaStrip').innerHTML = '<span>Загрузка PDF-модуля...</span>';
+  try {
+    await ensurePdfJs();
+    const arrayBuffer = await file.arrayBuffer();
+    currentPdfDoc = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+    currentPdfPage = 1;
+    document.getElementById('pdfPager').classList.remove('hidden');
+    document.getElementById('mediaStrip').innerHTML = '';
+    renderPdfPageToCanvas();
+  } catch (err) {
+    document.getElementById('mediaStrip').innerHTML = '<span>Ошибка загрузки PDF. Проверьте интернет.</span>';
+  }
 }
 
 async function renderPdfPageToCanvas() {
@@ -3192,10 +3384,6 @@ function hashString(str) {
 }
 
 async function exportStaticSectionsZip() {
-  if (typeof JSZip === 'undefined') {
-    alert('Библиотека JSZip не загрузилась. Проверьте интернет-соединение.');
-    return;
-  }
   const btn = document.getElementById('exportStaticZipBtn');
   const origText = btn ? btn.textContent : '';
   if (btn) {
@@ -3203,30 +3391,63 @@ async function exportStaticSectionsZip() {
     btn.textContent = '⏳ Сборка архива разделов...';
   }
   try {
+    await ensureJSZip();
     if (staticManifest) await loadAllStaticSections();
+
+    const totalAvailable = items.filter(i => i.img).length;
+    if (!totalAvailable) {
+      if (btn) { btn.textContent = origText; btn.disabled = false; }
+      alert('В базе сейчас 0 загруженных фото. Дождитесь статуса «☁️ Облако подключено» и попробуйте снова.');
+      return;
+    }
+
     const zip = new JSZip();
     const dataDir = zip.folder('data');
     const cats = [...new Set(items.map(i => i.cat))];
     const sections = {};
+    const MAX_CHUNK_BYTES = 2.5 * 1024 * 1024; // ~2.5 МБ на файл — быстро грузится и не упирается в лимиты GitHub/Cloudflare
     let totalPhotos = 0;
+    let totalFiles = 1; // manifest.json
 
     cats.forEach((cat, idx) => {
-      const file = `sec_${String(idx + 1).padStart(2, '0')}.json`;
-      const cards = {};
-      const ids = [];
-      for (const it of items) {
-        if (it.cat === cat && it.img) {
-          cards[it.id] = { ru: it.ru, img: it.img };
-          ids.push(it.id);
+      const catNum = String(idx + 1).padStart(2, '0');
+      const catItems = items.filter(it => it.cat === cat && it.img);
+      const allCatIds = catItems.map(it => it.id);
+      totalPhotos += catItems.length;
+
+      const chunks = [];
+      let part = 1;
+      let curCards = {};
+      let curIds = [];
+      let curBytes = 64;
+
+      const flushChunk = () => {
+        if (!curIds.length) return;
+        const file = `sec_${catNum}_p${String(part++).padStart(2, '0')}.json`;
+        const jsonStr = JSON.stringify({ cat, cards: curCards });
+        dataDir.file(file, jsonStr);
+        chunks.push({ file, count: curIds.length, v: hashString(jsonStr), ids: curIds });
+        totalFiles++;
+        curCards = {};
+        curIds = [];
+        curBytes = 64;
+      };
+
+      for (const it of catItems) {
+        const entrySize = (it.img ? it.img.length : 0) + (it.ru ? it.ru.length * 2 : 0) + 64;
+        if (curIds.length > 0 && (curBytes + entrySize > MAX_CHUNK_BYTES)) {
+          flushChunk();
         }
+        curCards[it.id] = { ru: it.ru, img: it.img };
+        curIds.push(it.id);
+        curBytes += entrySize;
       }
-      totalPhotos += ids.length;
-      const jsonStr = JSON.stringify({ cat, cards });
-      dataDir.file(file, jsonStr);
-      sections[cat] = { file, count: ids.length, v: hashString(jsonStr), ids };
+      flushChunk();
+
+      sections[cat] = { count: allCatIds.length, ids: allCatIds, chunks };
     });
 
-    const manifest = { updatedAt: Date.now(), totalPhotos, sections };
+    const manifest = { version: 2, updatedAt: Date.now(), totalPhotos, sections };
     dataDir.file('manifest.json', JSON.stringify(manifest));
 
     const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
@@ -3236,12 +3457,12 @@ async function exportStaticSectionsZip() {
     a.click();
 
     if (btn) {
-      btn.textContent = `✅ Архив скачан (фото: ${totalPhotos})`;
-      setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 1800);
+      btn.textContent = `✅ Архив скачан (${totalPhotos} фото, ${totalFiles} файлов)`;
+      setTimeout(() => { btn.textContent = origText; btn.disabled = false; }, 2500);
     }
   } catch (e) {
     if (btn) { btn.textContent = origText; btn.disabled = false; }
-    alert('Ошибка создания архива разделов.');
+    alert('Ошибка создания архива разделов: ' + (e && e.message ? e.message : 'проверьте интернет'));
   }
 }
 
