@@ -70,6 +70,49 @@
   .img-choice img { width: 100%; height: 100%; object-fit: contain; }
   .zoom-btn { position: absolute; bottom: 8px; right: 8px; background: rgba(0,0,0,0.65); color: #fff; border: none; border-radius: 6px; padding: 4px 8px; font-size: 0.78rem; cursor: pointer; }
 
+  /* Галерея нескольких фото на карточке (поля по бокам, чтобы стрелки не перекрывали фото) */
+  .browse-img-wrap.has-multi, .img-choice.has-multi { padding: 0 38px; }
+  .photo-nav-btn { position: absolute; top: 50%; transform: translateY(-50%); background: rgba(30,41,59,0.88); color: #fff; border: 1px solid rgba(255,255,255,0.28); border-radius: 99px; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; cursor: pointer; font-size: 0.85rem; font-weight: 700; z-index: 6; transition: 0.15s; }
+  .photo-nav-btn:hover { background: rgba(37,99,235,0.95); }
+  .photo-nav-prev { left: 4px; }
+  .photo-nav-next { right: 4px; }
+  .photo-counter { position: absolute; bottom: 8px; left: 8px; background: rgba(15,23,42,0.78); color: #fff; border-radius: 6px; padding: 3px 8px; font-size: 0.76rem; font-weight: 700; z-index: 6; pointer-events: none; }
+
+  /* Кнопки колод / избранного / изученного */
+  .card-actions { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; margin-top: 8px; padding-top: 8px; border-top: 1px solid var(--border); }
+  .quiz-card-actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; align-items: center; margin: 0 0 12px; }
+  .pill-btn { padding: 4px 10px; border-radius: 99px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-size: 0.78rem; font-weight: 600; cursor: pointer; transition: 0.15s; display: inline-flex; align-items: center; gap: 4px; }
+  .pill-btn:hover { border-color: var(--primary); background: #eff6ff; }
+  .pill-btn.fav-on { background: #fef3c7; border-color: #f59e0b; color: #92400e; }
+  .pill-btn.learned-on { background: #dcfce7; border-color: #16a34a; color: #166534; }
+  .pill-btn.deck-on { background: #e0e7ff; border-color: var(--primary); color: var(--primary); }
+  .browse-card.is-learned { border-color: #86efac; }
+  .filter-pills { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filter-pill { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--border); background: #fff; color: var(--muted); font-size: 0.8rem; font-weight: 600; cursor: pointer; transition: 0.15s; }
+  .filter-pill.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+  .toggle-chip { display: inline-flex; align-items: center; gap: 6px; padding: 5px 11px; border-radius: 99px; border: 1px solid var(--border); background: #f8fafc; color: var(--text); font-size: 0.82rem; font-weight: 600; cursor: pointer; user-select: none; }
+  .toggle-chip.active { background: #dcfce7; border-color: #16a34a; color: #166534; }
+  .toggle-chip input { accent-color: var(--success); cursor: pointer; }
+
+  /* Лента фото одной структуры в редакторе */
+  .ed-photos-bar { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; padding: 10px 12px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; margin-bottom: 12px; }
+  .ed-photo-slot { position: relative; width: 68px; height: 52px; border-radius: 8px; border: 2px solid var(--border); overflow: hidden; background: #0f172a; cursor: pointer; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .ed-photo-slot.active { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.22); }
+  .ed-photo-slot img { width: 100%; height: 100%; object-fit: cover; }
+  .ed-photo-num { position: absolute; top: 2px; left: 2px; background: rgba(15,23,42,0.8); color: #fff; font-size: 0.68rem; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+  .ed-photo-add { height: 52px; padding: 0 12px; border-radius: 8px; border: 2px dashed #94a3b8; background: #fff; color: var(--primary); font-weight: 700; font-size: 0.82rem; cursor: pointer; display: inline-flex; align-items: center; gap: 5px; }
+  .ed-photo-add:hover, .ed-photo-add.active { border-color: var(--primary); background: #eff6ff; }
+  .photo-count-tag { font-size: 0.72rem; font-weight: 700; color: #166534; background: #dcfce7; padding: 1px 6px; border-radius: 99px; flex-shrink: 0; }
+
+  /* Модалки колод и изученного */
+  .dialog-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.65); z-index: 150; display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }
+  .dialog-card { background: #fff; border-radius: 14px; padding: 18px; width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; gap: 12px; box-shadow: 0 16px 40px rgba(0,0,0,0.25); }
+  .dialog-scroll { overflow-y: auto; max-height: 52vh; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
+  .deck-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: #f8fafc; }
+  .check-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: #fff; cursor: pointer; font-size: 0.9rem; }
+  .check-row:hover { background: #f8fafc; }
+  .check-row input[type="checkbox"] { width: 18px; height: 18px; accent-color: var(--primary); flex-shrink: 0; cursor: pointer; }
+
   /* Блок проверки латыни */
   .latin-box { max-width: 650px; margin: 16px auto 0; padding: 16px; border-radius: 10px; background: #f8fafc; border: 1px solid var(--border); }
   .mc-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
@@ -108,12 +151,20 @@
   .media-thumb:hover { border-color: var(--primary); }
   .hidden { display: none !important; }
 
-  /* Интерактивная лупа */
-  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.88); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 16px; overflow: hidden; user-select: none; touch-action: none; }
-  .zoom-viewport { width: 96vw; height: 84vh; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
-  #zoomImg { max-width: 92vw; max-height: 82vh; border-radius: 8px; transform-origin: center center; transition: transform 0.05s linear; will-change: transform; }
-  .zoom-controls { position: fixed; top: 14px; right: 16px; display: flex; gap: 8px; z-index: 120; }
-  .zoom-hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 0.82rem; pointer-events: none; z-index: 120; white-space: nowrap; }
+  /* Интерактивная лупа (боковые поля для стрелок, не перекрывающие фото) */
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,0.9); z-index: 100; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 12px; overflow: hidden; user-select: none; touch-action: none; }
+  .zoom-stage { width: 100%; max-width: 100vw; height: 84vh; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 0 4px; }
+  .zoom-viewport { flex: 1; min-width: 0; height: 100%; display: flex; align-items: center; justify-content: center; overflow: hidden; position: relative; }
+  #zoomImg { max-width: 100%; max-height: 82vh; border-radius: 8px; transform-origin: center center; transition: transform 0.05s linear; will-change: transform; }
+  .zoom-side-btn { flex: 0 0 44px; width: 44px; height: 58px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.28); background: rgba(15,23,42,0.85); color: #fff; font-size: 1.15rem; font-weight: 700; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: 0.15s; z-index: 120; }
+  .zoom-side-btn:hover { background: rgba(37,99,235,0.92); border-color: rgba(255,255,255,0.55); }
+  @media (max-width: 600px) {
+    .modal { padding: 8px; }
+    .zoom-stage { gap: 6px; padding: 0; }
+    .zoom-side-btn { flex: 0 0 36px; width: 36px; height: 48px; font-size: 1rem; border-radius: 10px; }
+  }
+  .zoom-controls { position: fixed; top: 14px; right: 16px; display: flex; gap: 8px; z-index: 120; align-items: center; }
+  .zoom-hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 0.8rem; pointer-events: none; z-index: 120; max-width: 94vw; text-align: center; }
   .scroll-top-btn { position: fixed; right: 16px; bottom: 20px; z-index: 60; padding: 10px 14px; border-radius: 99px; border: none; background: var(--primary); color: #fff; font-weight: 700; font-size: 0.88rem; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.35); transition: 0.15s; }
   .scroll-top-btn:hover { background: var(--primary-hover); transform: translateY(-2px); }
 </style>
@@ -165,13 +216,20 @@
 
     <div class="card" id="quizArena">
       <div class="stats-bar">
-        <div style="display:flex;gap:16px;flex-wrap:wrap;align-items:center">
-          <span>Отвечено верно: <b id="statCorrect">0</b></span>
+        <div style="display:flex;gap:14px;flex-wrap:wrap;align-items:center">
+          <span>Верно: <b id="statCorrect">0</b></span>
           <span>Ошибок: <b id="statWrong">0</b></span>
-          <span>С фото в этом разделе: <b id="statWithPhoto">0</b></span>
+          <span>С фото: <b id="statWithPhoto">0</b></span>
+          <span id="statRoundWrap" class="hidden">Круг: <b id="statRound">0 / 0</b></span>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap">
-          <button id="toggleMistakesDrawerBtn" class="btn btn-sec btn-sm" onclick="toggleMistakesDrawer()">📋 Список ошибок (0)</button>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <label class="toggle-chip" id="hideLearnedChip" title="Не показывать карточки, отмеченные как изученные">
+            <input type="checkbox" id="hideLearnedChk" onchange="toggleHideLearned(this.checked)">
+            <span>Скрыть изученные</span>
+          </label>
+          <button id="openDecksBtn" class="btn btn-sec btn-sm" onclick="openDecksModal()">📚 Колоды</button>
+          <button id="openLearnedBtn" class="btn btn-sec btn-sm" onclick="openLearnedModal()">✅ Изучено (0)</button>
+          <button id="toggleMistakesDrawerBtn" class="btn btn-sec btn-sm" onclick="toggleMistakesDrawer()">📋 Ошибки (0)</button>
         </div>
       </div>
       <div id="mistakesDrawer" class="mistakes-drawer hidden"></div>
@@ -270,14 +328,19 @@
           <button class="btn btn-sec btn-sm" onclick="resetToolSettingsToDefault()">🔄 По умолчанию</button>
         </div>
 
+        <div class="ed-photos-bar" id="edPhotosBar"></div>
+
         <div class="canvas-wrap" id="canvasWrap">
           <canvas id="edCanvas" width="700" height="500"></canvas>
           <button type="button" id="edZoomResetBtn" class="ed-zoom-reset hidden" onpointerdown="event.stopPropagation()" onclick="resetEdZoom()">🔍 100%</button>
         </div>
 
         <div class="row" style="margin-top:14px;justify-content:space-between">
-          <button class="btn btn-success" id="saveCardBtn" onclick="saveCurrentCard()">💾 Сохранить карточку (в базу и облако)</button>
-          <button class="btn btn-danger" onclick="deleteCurrentPhoto()">Удалить фото у структуры</button>
+          <button class="btn btn-success" id="saveCardBtn" onclick="saveCurrentCard()">💾 Сохранить фото (в базу и облако)</button>
+          <div style="display:flex;gap:8px;flex-wrap:wrap">
+            <button class="btn btn-sec hidden" id="makeMainPhotoBtn" onclick="makeCurrentPhotoPrimary()">⬆️ Сделать главным</button>
+            <button class="btn btn-danger" id="deletePhotoBtn" onclick="deleteCurrentPhoto()">Удалить это фото</button>
+          </div>
         </div>
       </div>
     </div>
@@ -330,15 +393,20 @@
 <!-- Интерактивная лупа -->
 <div id="zoomModal" class="modal hidden">
   <div class="zoom-controls">
-    <button class="btn btn-sec btn-sm" onclick="stepZoom(0.6)">➕ Приблизить</button>
-    <button class="btn btn-sec btn-sm" onclick="stepZoom(-0.6)">➖ Отдалить</button>
+    <span id="zoomGalleryInfo" class="badge hidden" style="display:inline-flex;align-items:center;background:rgba(15,23,42,0.85);color:#fff">1 / 1</span>
+    <button class="btn btn-sec btn-sm" onclick="stepZoom(0.6)">➕</button>
+    <button class="btn btn-sec btn-sm" onclick="stepZoom(-0.6)">➖</button>
     <button class="btn btn-sec btn-sm" onclick="resetZoomTransform()">100%</button>
     <button class="btn btn-danger btn-sm" onclick="closeZoomModal()">✕ Закрыть</button>
   </div>
-  <div class="zoom-viewport" id="zoomViewport">
-    <img id="zoomImg" src="" alt="Увеличенный препарат" draggable="false">
+  <div class="zoom-stage" id="zoomStage">
+    <button type="button" id="zoomPrevBtn" class="zoom-side-btn hidden" onclick="stepZoomGallery(-1)" aria-label="Предыдущее фото">◀</button>
+    <div class="zoom-viewport" id="zoomViewport">
+      <img id="zoomImg" src="" alt="Увеличенный препарат" draggable="false">
+    </div>
+    <button type="button" id="zoomNextBtn" class="zoom-side-btn hidden" onclick="stepZoomGallery(1)" aria-label="Следующее фото">▶</button>
   </div>
-  <div class="zoom-hint">ПК: клик лупой или колесико — приблизить, зажать мышь — перетащить • Мобильные: 2 пальца / двойной тап</div>
+  <div class="zoom-hint">ПК: колесико/клик — зум, стрелки — фото • Мобильные: 2 пальца / двойной тап — зум</div>
 </div>
 
 <!-- Подтверждение несохраненных изменений в редакторе -->
@@ -367,6 +435,44 @@
       <button class="btn btn-danger" onclick="clearAllMistakes()">🗑️ Очистить список ошибок</button>
       <button class="btn btn-sec" onclick="closeClearMistakesModal()">Отмена</button>
     </div>
+  </div>
+</div>
+
+<!-- Управление своими колодами -->
+<div id="decksModal" class="dialog-modal hidden" onclick="if(event.target===this)closeDecksModal()">
+  <div class="dialog-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.12rem" id="decksModalTitle">📚 Мои колоды</h3>
+      <button class="btn btn-sec btn-sm" onclick="closeDecksModal()">✕ Закрыть</button>
+    </div>
+    <div id="decksModalBody"></div>
+  </div>
+</div>
+
+<!-- Быстрый выбор колод для одной карточки -->
+<div id="deckPickerModal" class="dialog-modal hidden" onclick="if(event.target===this)closeDeckPickerModal()">
+  <div class="dialog-card" style="max-width:440px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.08rem">📁 Добавить в колоды</h3>
+      <button class="btn btn-sec btn-sm" onclick="closeDeckPickerModal()">✕</button>
+    </div>
+    <div id="deckPickerCardTitle" style="font-size:0.88rem;color:var(--muted)"></div>
+    <div id="deckPickerList" class="dialog-scroll"></div>
+    <div class="row" style="gap:6px">
+      <input type="text" id="quickNewDeckInput" placeholder="Новая колода (напр. Мышцы спины)..." style="flex:1;padding:8px 10px;font-size:0.88rem" onkeydown="if(event.key==='Enter')createDeckFromPicker()">
+      <button class="btn btn-sm" onclick="createDeckFromPicker()">➕ Создать</button>
+    </div>
+  </div>
+</div>
+
+<!-- Список изученных карточек -->
+<div id="learnedModal" class="dialog-modal hidden" onclick="if(event.target===this)closeLearnedModal()">
+  <div class="dialog-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.12rem">✅ Изученные карточки</h3>
+      <button class="btn btn-sec btn-sm" onclick="closeLearnedModal()">✕ Закрыть</button>
+    </div>
+    <div id="learnedModalBody"></div>
   </div>
 </div>
 
@@ -1440,17 +1546,112 @@ const INITIAL_COMPACT_DB = {
 // === 2. СОСТОЯНИЕ И ИНИЦИАЛИЗАЦИЯ ===
 let items = [];
 let mistakes = new Set(JSON.parse(localStorage.getItem('anat_mistakes') || '[]'));
+let learned = new Set(JSON.parse(localStorage.getItem('anat_learned_v1') || '[]'));
+let hideLearned = localStorage.getItem('anat_hide_learned_v1') === '1';
+let customDecks = loadCustomDecks();
+let seenInRound = new Set();
+let roundScopeKey = '';
+let browseSubFilter = 'all'; // all | unlearned | learned | fav
+let cardPhotoIdx = new Map(); // itemId -> photo index shown in browse
+let currentQuizPhotoIdx = 0;
+let quizChoicePhotoSrc = new Map(); // itemId -> photo src picked for current 3-choice question
+let deckPickerItemId = null;
+let deckBuilderDeckId = null;
+let deckBuilderCat = 'ALL';
+let deckBuilderSearch = '';
+let learnedSearch = '';
+
 let firebaseUrl = ((typeof SAVED_FIREBASE_URL !== 'undefined' && SAVED_FIREBASE_URL) || localStorage.getItem('anat_fb_url') || '').trim().replace(/\/+$/, '');
 let statCorrect = 0, statWrong = 0;
 let currentQuizItem = null, currentChoices = [], stageShowPassed = false, lastAnswerWrong = false;
 let activeTab = 'quiz';
 let currentEdId = null;
+let edPhotoIdx = 0;
 let pendingEdId = null;
 let pendingTab = null;
+let pendingPhotoIdx = null;
 let edBaseChanged = false;
 let edSavedShapesJson = '[]';
 let browseSearch = '';
 let mistakesSearch = '';
+
+function loadCustomDecks() {
+  let list = [];
+  try {
+    const parsed = JSON.parse(localStorage.getItem('anat_decks_v1') || '[]');
+    if (Array.isArray(parsed)) {
+      list = parsed.filter(d => d && d.id && d.name).map(d => ({
+        id: String(d.id),
+        name: String(d.name),
+        ids: Array.isArray(d.ids) ? [...new Set(d.ids)] : []
+      }));
+    }
+  } catch (e) {}
+  if (!list.some(d => d.id === 'fav')) {
+    list.unshift({ id: 'fav', name: 'Избранное', ids: [] });
+  }
+  return list;
+}
+
+function saveCustomDecks() {
+  try { localStorage.setItem('anat_decks_v1', JSON.stringify(customDecks)); } catch (e) {}
+  populateCategorySelects();
+  updateDecksBadge();
+}
+
+function saveLearned() {
+  try { localStorage.setItem('anat_learned_v1', JSON.stringify([...learned])); } catch (e) {}
+  updateLearnedBadge();
+}
+
+function getDeckById(deckId) {
+  return customDecks.find(d => d.id === deckId) || null;
+}
+
+function isInDeck(deckId, itemId) {
+  const d = getDeckById(deckId);
+  return Boolean(d && d.ids.includes(itemId));
+}
+
+function getItemCustomDecksCount(itemId) {
+  let n = 0;
+  for (const d of customDecks) {
+    if (d.id !== 'fav' && d.ids.includes(itemId)) n++;
+  }
+  return n;
+}
+
+function extractImgsFromData(raw) {
+  const out = [];
+  if (!raw) return out;
+  if (Array.isArray(raw)) {
+    for (const s of raw) if (typeof s === 'string' && s) out.push(s);
+    return out;
+  }
+  if (typeof raw === 'string') return [raw];
+  if (typeof raw === 'object') {
+    if (Array.isArray(raw.imgs)) {
+      for (const s of raw.imgs) if (typeof s === 'string' && s) out.push(s);
+    }
+    if (typeof raw.img === 'string' && raw.img && !out.includes(raw.img)) {
+      out.unshift(raw.img);
+    }
+  }
+  return out;
+}
+
+function getItemImgs(it) {
+  if (!it) return [];
+  if (Array.isArray(it.imgs)) return it.imgs.filter(Boolean);
+  return it.img ? [it.img] : [];
+}
+
+function setItemImgs(it, arr) {
+  if (!it) return;
+  const clean = Array.isArray(arr) ? arr.filter(x => typeof x === 'string' && x) : [];
+  it.imgs = clean;
+  it.img = clean.length ? clean[0] : null;
+}
 let isVolunteerMode = false;
 let staticManifest = null;
 let staticPhotoIds = new Set();
@@ -1597,11 +1798,12 @@ function applyChunkDataToItems(chunk, data) {
   }
   const updatedIds = new Set();
   for (const [id, entry] of Object.entries(cards)) {
-    if (!entry || !entry.img) continue;
+    const imgs = extractImgsFromData(entry);
+    if (!imgs.length) continue;
     let target = items.find(i => i.id === id);
-    if (!target && entry.ru) target = byRu.get(entry.ru.trim().toLowerCase());
+    if (!target && entry && entry.ru) target = byRu.get(entry.ru.trim().toLowerCase());
     if (target) {
-      target.img = entry.img;
+      setItemImgs(target, imgs);
       updatedIds.add(target.id);
     }
   }
@@ -1612,8 +1814,8 @@ function applyChunkDataToItems(chunk, data) {
       const it = items.find(i => i.id === uid);
       const wrap = document.querySelector(`.browse-card[data-item-id="${uid}"] .browse-img-wrap`);
       if (it && it.img && wrap) {
-        wrap.innerHTML = `<img src="${it.img}" loading="lazy" alt="${it.ru.replace(/"/g, '&quot;')}" onclick="zoomImage('${it.id}', event)">
-          <button class="zoom-btn" onclick="zoomImage('${it.id}', event)">🔍 Лупа</button>`;
+        wrap.classList.toggle('has-multi', getItemImgs(it).length > 1);
+        wrap.innerHTML = buildBrowseImgHtml(it);
       }
     }
     for (const cid of chunk.ids) {
@@ -1675,7 +1877,7 @@ async function initStaticData(hasEmbeddedPhotos) {
     staticManifest = manifest;
     staticPhotoIds = allIds;
     if (!hasEmbeddedPhotos) {
-      for (const it of items) it.img = null;
+      for (const it of items) setItemImgs(it, []);
     }
     if (badge) {
       badge.textContent = '⚡ Быстрый режим';
@@ -1756,7 +1958,8 @@ async function initDatabase() {
   let idx = 1;
   for (const [cat, list] of Object.entries(INITIAL_COMPACT_DB)) {
     for (const pair of list) {
-      canonicalItems.push({ id: 's_' + (idx++), cat, ru: pair[0], lat: pair[1], img: pair[2] || null });
+      const imgs = extractImgsFromData(pair[2]);
+      canonicalItems.push({ id: 's_' + (idx++), cat, ru: pair[0], lat: pair[1], img: imgs[0] || null, imgs });
     }
   }
   const hasEmbeddedPhotos = canonicalItems.some(i => i.img);
@@ -1779,12 +1982,15 @@ async function initDatabase() {
         const key = canIt.cat + '|' + canIt.ru.trim().toLowerCase();
         const match = byKey.get(key);
         if (match) {
-          if (match.img && !canIt.img) canIt.img = match.img;
+          const mImgs = extractImgsFromData(match);
+          if (mImgs.length && !canIt.img) setItemImgs(canIt, mImgs);
           if (match.lat) canIt.lat = match.lat;
           byKey.delete(key);
         }
       }
       for (const extra of byKey.values()) {
+        const eImgs = extractImgsFromData(extra);
+        setItemImgs(extra, eImgs);
         canonicalItems.push(extra);
       }
     } catch (e) {}
@@ -1804,6 +2010,9 @@ async function initDatabase() {
     if (inp) inp.value = firebaseUrl;
   }
 
+  syncHideLearnedUI();
+  updateDecksBadge();
+  updateLearnedBadge();
   setupInteractiveZoom();
   populateCategorySelects();
   setTool(currentTool);
@@ -1842,26 +2051,56 @@ function saveLocal() {
   updateMistakesOption();
 }
 
+function escapeHtml(s) {
+  return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+function getSelectedPoolItems() {
+  const cat = document.getElementById('quizCategory').value;
+  if (cat === 'ALL') return items.slice();
+  if (cat.startsWith('deck:')) {
+    const deck = getDeckById(cat.slice(5));
+    if (!deck) return [];
+    const idSet = new Set(deck.ids);
+    return items.filter(i => idSet.has(i.id));
+  }
+  return items.filter(i => i.cat === cat);
+}
+
 function populateCategorySelects() {
   const cats = [...new Set(items.map(i => i.cat))];
   const qSel = document.getElementById('quizCategory');
   const eSel = document.getElementById('edCategory');
   const prevQ = qSel.value || 'ALL';
   const prevE = eSel.value || 'ALL';
+
+  const validIds = new Set(items.map(i => i.id));
+  const decksHtml = customDecks.map(d => {
+    const cnt = d.ids.filter(id => validIds.has(id)).length;
+    const icon = d.id === 'fav' ? '⭐' : '📁';
+    return `<option value="deck:${escapeHtml(d.id)}">${icon} ${escapeHtml(d.name)} (${cnt})</option>`;
+  }).join('');
+
   qSel.innerHTML = `<option value="ALL">Все разделы (${items.length})</option>` +
-    cats.map(c => `<option value="${c}">${c} (${items.filter(i => i.cat === c).length})</option>`).join('');
+    `<optgroup label="Мои колоды">${decksHtml}</optgroup>` +
+    `<optgroup label="Разделы анатомии">` +
+    cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${items.filter(i => i.cat === c).length})</option>`).join('') +
+    `</optgroup>`;
+
   eSel.innerHTML = `<option value="ALL">Все разделы</option>` +
-    cats.map(c => `<option value="${c}">${c}</option>`).join('');
+    cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)}</option>`).join('');
   if ([...qSel.options].some(o => o.value === prevQ)) qSel.value = prevQ;
   if ([...eSel.options].some(o => o.value === prevE)) eSel.value = prevE;
   updateMistakesOption();
+  updateDecksBadge();
+  updateLearnedBadge();
 }
 
 function updateMistakesOption() {
   const opt = document.querySelector('#quizFilter option[value="mistakes"]');
   if (opt) opt.textContent = 'Работа над ошибками';
   const btn = document.getElementById('toggleMistakesDrawerBtn');
-  if (btn) btn.textContent = `📋 Список ошибок (${mistakes.size})`;
+  if (btn) btn.textContent = `📋 Ошибки (${mistakes.size})`;
   renderMistakesDrawer();
 }
 
@@ -2107,12 +2346,478 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true) {
   return topCandidates.slice(0, count);
 }
 
+// === 3.5. КОЛОДЫ, ИЗБРАННОЕ И ИЗУЧЕННЫЕ КАРТОЧКИ ===
+function syncHideLearnedUI() {
+  const chk = document.getElementById('hideLearnedChk');
+  const chip = document.getElementById('hideLearnedChip');
+  if (chk) chk.checked = hideLearned;
+  if (chip) chip.classList.toggle('active', hideLearned);
+}
+
+function toggleHideLearned(val) {
+  hideLearned = Boolean(val);
+  try { localStorage.setItem('anat_hide_learned_v1', hideLearned ? '1' : '0'); } catch (e) {}
+  syncHideLearnedUI();
+  if (document.getElementById('quizFilter').value !== 'browse') {
+    startNextQuestion();
+  }
+}
+
+function updateDecksBadge() {
+  const btn = document.getElementById('openDecksBtn');
+  if (!btn) return;
+  const fav = getDeckById('fav');
+  const favCnt = fav ? fav.ids.length : 0;
+  const extraCnt = Math.max(0, customDecks.length - 1);
+  btn.textContent = extraCnt > 0 ? `📚 Колоды (${customDecks.length})` : `⭐ Избранное / Колоды (${favCnt})`;
+}
+
+function updateLearnedBadge() {
+  const btn = document.getElementById('openLearnedBtn');
+  if (btn) btn.textContent = `✅ Изучено (${learned.size})`;
+}
+
+function toggleFavorite(itemId, e) {
+  if (e) e.stopPropagation();
+  const fav = getDeckById('fav');
+  if (!fav) return;
+  const idx = fav.ids.indexOf(itemId);
+  if (idx >= 0) fav.ids.splice(idx, 1);
+  else fav.ids.push(itemId);
+  saveCustomDecks();
+  refreshCardActionButtons(itemId);
+  const cat = document.getElementById('quizCategory').value;
+  if (cat === 'deck:fav' && document.getElementById('quizFilter').value === 'browse') {
+    updateBrowseGrid();
+  }
+}
+
+function toggleLearnedItem(itemId, e) {
+  if (e) e.stopPropagation();
+  if (learned.has(itemId)) learned.delete(itemId);
+  else learned.add(itemId);
+  saveLearned();
+  refreshCardActionButtons(itemId);
+  if (document.getElementById('quizFilter').value === 'browse' && (browseSubFilter === 'learned' || browseSubFilter === 'unlearned')) {
+    updateBrowseGrid();
+  }
+}
+
+function markLearnedAndNext() {
+  if (currentQuizItem) {
+    learned.add(currentQuizItem.id);
+    saveLearned();
+  }
+  startNextQuestion();
+}
+
+function buildCardActionsHtml(itemId, isQuizMode = false, hideTitleInPicker = false) {
+  const isFav = isInDeck('fav', itemId);
+  const isLr = learned.has(itemId);
+  const deckCnt = getItemCustomDecksCount(itemId);
+  const favTxt = isQuizMode ? (isFav ? '⭐ В избранном' : '☆ В избранное') : (isFav ? '⭐' : '☆');
+  const deckTxt = deckCnt > 0 ? `📁 Колоды (${deckCnt})` : (isQuizMode ? '📁 В колоду' : '📁');
+  const lrTxt = isLr ? '✅ Изучено' : (isQuizMode ? '○ Отметить изученным' : '○ Изучить');
+  return `
+    <button type="button" class="pill-btn ${isFav ? 'fav-on' : ''}" data-act-fav="${itemId}" onclick="toggleFavorite('${itemId}', event)" title="Добавить или убрать из избранного">${favTxt}</button>
+    <button type="button" class="pill-btn ${deckCnt > 0 ? 'deck-on' : ''}" data-act-deck="${itemId}" onclick="openDeckPicker('${itemId}', ${hideTitleInPicker ? 'true' : 'false'}, event)" title="Добавить в свою колоду">${deckTxt}</button>
+    <button type="button" class="pill-btn ${isLr ? 'learned-on' : ''}" data-act-lr="${itemId}" onclick="toggleLearnedItem('${itemId}', event)" title="Отметить как изученное">${lrTxt}</button>
+  `;
+}
+
+function refreshCardActionButtons(itemId) {
+  const isFav = isInDeck('fav', itemId);
+  const isLr = learned.has(itemId);
+  const deckCnt = getItemCustomDecksCount(itemId);
+
+  document.querySelectorAll(`[data-act-fav="${itemId}"]`).forEach(btn => {
+    const isQuiz = Boolean(btn.closest('.quiz-card-actions'));
+    btn.classList.toggle('fav-on', isFav);
+    btn.textContent = isQuiz ? (isFav ? '⭐ В избранном' : '☆ В избранное') : (isFav ? '⭐' : '☆');
+  });
+  document.querySelectorAll(`[data-act-deck="${itemId}"]`).forEach(btn => {
+    const isQuiz = Boolean(btn.closest('.quiz-card-actions'));
+    btn.classList.toggle('deck-on', deckCnt > 0);
+    btn.textContent = deckCnt > 0 ? `📁 Колоды (${deckCnt})` : (isQuiz ? '📁 В колоду' : '📁');
+  });
+  document.querySelectorAll(`[data-act-lr="${itemId}"]`).forEach(btn => {
+    const isQuiz = Boolean(btn.closest('.quiz-card-actions'));
+    btn.classList.toggle('learned-on', isLr);
+    btn.textContent = isLr ? '✅ Изучено' : (isQuiz ? '○ Отметить изученным' : '○ Изучить');
+  });
+  document.querySelectorAll(`.browse-card[data-item-id="${itemId}"]`).forEach(card => {
+    card.classList.toggle('is-learned', isLr);
+  });
+}
+
+// Модалка быстрого добавления одной карточки в колоды
+function openDeckPicker(itemId, hideTitle = false, e = null) {
+  if (e) e.stopPropagation();
+  deckPickerItemId = itemId;
+  const it = items.find(i => i.id === itemId);
+  const titleEl = document.getElementById('deckPickerCardTitle');
+  if (titleEl) {
+    titleEl.textContent = (it && !hideTitle) ? `${it.ru} (${it.lat})` : 'Выберите колоды для текущей карточки:';
+  }
+  renderDeckPickerList();
+  document.getElementById('deckPickerModal').classList.remove('hidden');
+}
+
+function closeDeckPickerModal() {
+  document.getElementById('deckPickerModal').classList.add('hidden');
+  deckPickerItemId = null;
+}
+
+function renderDeckPickerList() {
+  const list = document.getElementById('deckPickerList');
+  if (!list || !deckPickerItemId) return;
+  list.innerHTML = customDecks.map(d => {
+    const checked = d.ids.includes(deckPickerItemId);
+    const icon = d.id === 'fav' ? '⭐' : '📁';
+    return `<label class="check-row">
+      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleItemInDeck('${escapeHtml(d.id)}', '${deckPickerItemId}', this.checked)">
+      <span style="flex:1;font-weight:600">${icon} ${escapeHtml(d.name)}</span>
+      <span style="font-size:0.8rem;color:var(--muted)">${d.ids.length}</span>
+    </label>`;
+  }).join('');
+}
+
+function toggleItemInDeck(deckId, itemId, add) {
+  const d = getDeckById(deckId);
+  if (!d) return;
+  const idx = d.ids.indexOf(itemId);
+  if (add && idx < 0) d.ids.push(itemId);
+  if (!add && idx >= 0) d.ids.splice(idx, 1);
+  saveCustomDecks();
+  refreshCardActionButtons(itemId);
+  renderDeckPickerList();
+  if (document.getElementById('quizCategory').value === 'deck:' + deckId && document.getElementById('quizFilter').value === 'browse') {
+    updateBrowseGrid();
+  }
+}
+
+function createDeckFromPicker() {
+  const inp = document.getElementById('quickNewDeckInput');
+  const name = inp ? inp.value.trim() : '';
+  if (!name) return;
+  const newDeck = { id: 'd_' + Date.now(), name, ids: deckPickerItemId ? [deckPickerItemId] : [] };
+  customDecks.push(newDeck);
+  if (inp) inp.value = '';
+  saveCustomDecks();
+  if (deckPickerItemId) refreshCardActionButtons(deckPickerItemId);
+  renderDeckPickerList();
+}
+
+// Модалка управления колодами и массового сбора колоды
+function openDecksModal(editDeckId = null) {
+  deckBuilderDeckId = editDeckId;
+  renderDecksModalBody();
+  document.getElementById('decksModal').classList.remove('hidden');
+}
+
+function closeDecksModal() {
+  document.getElementById('decksModal').classList.add('hidden');
+  deckBuilderDeckId = null;
+}
+
+function renderDecksModalBody() {
+  const body = document.getElementById('decksModalBody');
+  const title = document.getElementById('decksModalTitle');
+  if (!body) return;
+
+  if (deckBuilderDeckId) {
+    const deck = getDeckById(deckBuilderDeckId);
+    if (!deck) { deckBuilderDeckId = null; renderDecksModalBody(); return; }
+    if (title) title.textContent = `${deck.id === 'fav' ? '⭐' : '📁'} Сбор колоды: ${deck.name}`;
+    const cats = [...new Set(items.map(i => i.cat))];
+    const q = deckBuilderSearch.toLowerCase().trim();
+    const filtered = items.filter(i => {
+      if (deckBuilderCat !== 'ALL' && i.cat !== deckBuilderCat) return false;
+      if (q && !i.ru.toLowerCase().includes(q) && !i.lat.toLowerCase().includes(q)) return false;
+      return true;
+    });
+    const inDeck = new Set(deck.ids);
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn btn-sec btn-sm" onclick="deckBuilderDeckId=null;renderDecksModalBody()">◀ К списку колод</button>
+        <span style="font-size:0.85rem;font-weight:700;color:var(--primary)">Выбрано в колоде: ${deck.ids.length}</span>
+        <button class="btn btn-success btn-sm" onclick="trainDeck('${escapeHtml(deck.id)}')">▶ Учить колоду</button>
+      </div>
+      <div class="row" style="margin-bottom:8px;gap:8px">
+        <select onchange="deckBuilderCat=this.value;renderDecksModalBody()" style="flex:1;min-width:160px;padding:8px 10px;font-size:0.88rem">
+          <option value="ALL" ${deckBuilderCat === 'ALL' ? 'selected' : ''}>Все разделы</option>
+          ${cats.map(c => `<option value="${escapeHtml(c)}" ${deckBuilderCat === c ? 'selected' : ''}>${escapeHtml(c)}</option>`).join('')}
+        </select>
+        <input type="text" value="${escapeHtml(deckBuilderSearch)}" placeholder="Поиск структуры..." oninput="deckBuilderSearch=this.value;renderDeckBuilderListOnly()" style="flex:1;min-width:160px;padding:8px 10px;font-size:0.88rem">
+      </div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button class="btn btn-sec btn-sm" onclick="bulkToggleDeckBuilder(true)">☑️ Выбрать все показанные</button>
+        <button class="btn btn-sec btn-sm" onclick="bulkToggleDeckBuilder(false)">☐ Снять показанные</button>
+      </div>
+      <div id="deckBuilderScroll" class="dialog-scroll"></div>
+    `;
+    renderDeckBuilderListOnly();
+    return;
+  }
+
+  if (title) title.textContent = '📚 Мои колоды и избранное';
+  body.innerHTML = `
+    <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px">
+      Создавайте свои колоды (например, «Мышцы спины» или «Сложные черепные нервы»), чтобы учить и просматривать их отдельно. Колоды сохраняются в вашем браузере.
+    </p>
+    <div class="row" style="margin-bottom:12px;gap:8px">
+      <input type="text" id="newDeckNameInput" placeholder="Название новой колоды..." style="flex:1;padding:8px 10px" onkeydown="if(event.key==='Enter')createNewDeck()">
+      <button class="btn btn-sm" onclick="createNewDeck()">➕ Создать колоду</button>
+    </div>
+    <div class="dialog-scroll">
+      ${customDecks.map(d => {
+        const icon = d.id === 'fav' ? '⭐' : '📁';
+        const isFav = d.id === 'fav';
+        return `<div class="deck-row">
+          <div>
+            <div style="font-weight:700">${icon} ${escapeHtml(d.name)}</div>
+            <div style="font-size:0.8rem;color:var(--muted)">Карточек: ${d.ids.length}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button class="btn btn-sm" onclick="trainDeck('${escapeHtml(d.id)}')">▶ Учить</button>
+            <button class="btn btn-sec btn-sm" onclick="deckBuilderDeckId='${escapeHtml(d.id)}';deckBuilderSearch='';renderDecksModalBody()">✏️ Карточки</button>
+            ${!isFav ? `<button class="btn btn-sec btn-sm" onclick="renameCustomDeck('${escapeHtml(d.id)}')" title="Переименовать">📝</button>` : ''}
+            ${!isFav ? `<button class="btn btn-danger btn-sm" onclick="deleteCustomDeck('${escapeHtml(d.id)}')" title="Удалить">🗑️</button>` : (d.ids.length ? `<button class="btn btn-sec btn-sm" onclick="clearCustomDeck('${escapeHtml(d.id)}')" title="Очистить">🧹</button>` : '')}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function renderDeckBuilderListOnly() {
+  const box = document.getElementById('deckBuilderScroll');
+  const deck = getDeckById(deckBuilderDeckId);
+  if (!box || !deck) return;
+  const q = deckBuilderSearch.toLowerCase().trim();
+  const filtered = items.filter(i => {
+    if (deckBuilderCat !== 'ALL' && i.cat !== deckBuilderCat) return false;
+    if (q && !i.ru.toLowerCase().includes(q) && !i.lat.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const inDeck = new Set(deck.ids);
+  if (!filtered.length) {
+    box.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted)">Ничего не найдено</div>`;
+    return;
+  }
+  box.innerHTML = filtered.map(it => {
+    const hasP = itemHasPhoto(it);
+    return `<label class="check-row">
+      <input type="checkbox" ${inDeck.has(it.id) ? 'checked' : ''} onchange="toggleItemInDeckBuilder('${it.id}', this.checked)">
+      <div style="flex:1;min-width:0">
+        <div style="font-weight:600">${escapeHtml(it.ru)}</div>
+        <div style="font-size:0.78rem;color:var(--muted);font-style:italic">${escapeHtml(it.lat)} • ${escapeHtml(it.cat)}${hasP ? ' • 📷' : ''}</div>
+      </div>
+    </label>`;
+  }).join('');
+}
+
+function toggleItemInDeckBuilder(itemId, checked) {
+  const deck = getDeckById(deckBuilderDeckId);
+  if (!deck) return;
+  const idx = deck.ids.indexOf(itemId);
+  if (checked && idx < 0) deck.ids.push(itemId);
+  if (!checked && idx >= 0) deck.ids.splice(idx, 1);
+  saveCustomDecks();
+  refreshCardActionButtons(itemId);
+  const cntSpan = document.querySelector('#decksModalBody span[style*="var(--primary)"]');
+  if (cntSpan) cntSpan.textContent = `Выбрано в колоде: ${deck.ids.length}`;
+}
+
+function bulkToggleDeckBuilder(add) {
+  const deck = getDeckById(deckBuilderDeckId);
+  if (!deck) return;
+  const q = deckBuilderSearch.toLowerCase().trim();
+  const filtered = items.filter(i => {
+    if (deckBuilderCat !== 'ALL' && i.cat !== deckBuilderCat) return false;
+    if (q && !i.ru.toLowerCase().includes(q) && !i.lat.toLowerCase().includes(q)) return false;
+    return true;
+  });
+  const set = new Set(deck.ids);
+  for (const it of filtered) {
+    if (add) set.add(it.id);
+    else set.delete(it.id);
+  }
+  deck.ids = [...set];
+  saveCustomDecks();
+  renderDecksModalBody();
+}
+
+function createNewDeck() {
+  const inp = document.getElementById('newDeckNameInput');
+  const name = inp ? inp.value.trim() : '';
+  if (!name) return;
+  const id = 'd_' + Date.now();
+  customDecks.push({ id, name, ids: [] });
+  saveCustomDecks();
+  deckBuilderDeckId = id;
+  deckBuilderSearch = '';
+  renderDecksModalBody();
+}
+
+function renameCustomDeck(deckId) {
+  const d = getDeckById(deckId);
+  if (!d || d.id === 'fav') return;
+  const next = prompt('Новое название колоды:', d.name);
+  if (next && next.trim()) {
+    d.name = next.trim();
+    saveCustomDecks();
+    renderDecksModalBody();
+  }
+}
+
+function deleteCustomDeck(deckId) {
+  if (deckId === 'fav') return;
+  const d = getDeckById(deckId);
+  if (!d || !confirm(`Удалить колоду «${d.name}»?`)) return;
+  customDecks = customDecks.filter(x => x.id !== deckId);
+  const qSel = document.getElementById('quizCategory');
+  if (qSel && qSel.value === 'deck:' + deckId) qSel.value = 'ALL';
+  saveCustomDecks();
+  renderDecksModalBody();
+  startNextQuestion();
+}
+
+function clearCustomDeck(deckId) {
+  const d = getDeckById(deckId);
+  if (!d || !confirm(`Очистить все карточки из «${d.name}»?`)) return;
+  d.ids = [];
+  saveCustomDecks();
+  renderDecksModalBody();
+  startNextQuestion();
+}
+
+function trainDeck(deckId) {
+  closeDecksModal();
+  const qSel = document.getElementById('quizCategory');
+  if (qSel) qSel.value = 'deck:' + deckId;
+  const fSel = document.getElementById('quizFilter');
+  if (fSel && fSel.value === 'browse') {
+    // Остаёмся в атласе, если человек открыл из атласа, либо переходим в тренажер — лучше сразу в тренажер, если есть фото
+    const deck = getDeckById(deckId);
+    const hasAnyPhoto = deck && deck.ids.some(id => itemHasPhoto(items.find(i => i.id === id)));
+    if (hasAnyPhoto) fSel.value = 'with_img';
+  }
+  startNextQuestion();
+}
+
+// Модалка изученных карточек
+function openLearnedModal() {
+  renderLearnedModalBody();
+  document.getElementById('learnedModal').classList.remove('hidden');
+}
+
+function closeLearnedModal() {
+  document.getElementById('learnedModal').classList.add('hidden');
+}
+
+function renderLearnedModalBody() {
+  const body = document.getElementById('learnedModalBody');
+  if (!body) return;
+  const pool = getSelectedPoolItems();
+  const learnedInPool = pool.filter(i => learned.has(i.id));
+  const learnedAll = items.filter(i => learned.has(i.id));
+  const q = learnedSearch.toLowerCase().trim();
+  const shown = learnedAll.filter(i => !q || i.ru.toLowerCase().includes(q) || i.lat.toLowerCase().includes(q));
+
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+      <span style="font-size:0.86rem;color:var(--muted)">Всего изучено: <b>${learnedAll.length}</b> • В текущем разделе/колоде: <b>${learnedInPool.length} из ${pool.length}</b></span>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        ${learnedInPool.length ? `<button class="btn btn-sec btn-sm" onclick="resetLearnedInCurrentPool()">🔄 Сбросить в текущем разделе</button>` : ''}
+        ${learnedAll.length ? `<button class="btn btn-danger btn-sm" onclick="resetAllLearned()">🗑️ Сбросить все</button>` : ''}
+      </div>
+    </div>
+    ${learnedAll.length ? `<input type="text" value="${escapeHtml(learnedSearch)}" placeholder="Поиск по изученным..." oninput="learnedSearch=this.value;renderLearnedModalBody()" style="margin-bottom:8px;padding:8px 10px">` : ''}
+    <div class="dialog-scroll">
+      ${!learnedAll.length
+        ? `<div style="text-align:center;padding:18px;color:var(--muted)">Пока нет изученных карточек. Отмечайте знакомые структуры кнопкой «✅ Изучено» в атласе или тренажёре.</div>`
+        : (!shown.length
+          ? `<div style="text-align:center;padding:16px;color:var(--muted)">По запросу ничего не найдено</div>`
+          : shown.map(it => `<div class="mistake-row">
+              <span><b>${escapeHtml(it.ru)}</b> <i style="color:var(--muted)">(${escapeHtml(it.lat)})</i></span>
+              <button class="btn btn-sec btn-sm" onclick="unmarkLearnedFromModal('${it.id}')">↩️ Вернуть</button>
+            </div>`).join(''))}
+    </div>
+  `;
+}
+
+function unmarkLearnedFromModal(id) {
+  learned.delete(id);
+  saveLearned();
+  refreshCardActionButtons(id);
+  renderLearnedModalBody();
+}
+
+function resetLearnedInCurrentPool() {
+  const pool = getSelectedPoolItems();
+  for (const it of pool) learned.delete(it.id);
+  saveLearned();
+  renderLearnedModalBody();
+  startNextQuestion();
+}
+
+function resetAllLearned() {
+  if (!confirm('Сбросить отметку «Изучено» у всех карточек?')) return;
+  learned.clear();
+  saveLearned();
+  renderLearnedModalBody();
+  startNextQuestion();
+}
+
 // === 4. ПРОСМОТР КАРТОЧЕК (АТЛАС) И ТРЕНАЖЕР ===
+function buildBrowseImgHtml(it) {
+  const imgs = getItemImgs(it);
+  const chunk = staticManifest ? staticChunkByItemId.get(it.id) : null;
+  if (imgs.length) {
+    const rawIdx = cardPhotoIdx.get(it.id) || 0;
+    const idx = Math.max(0, Math.min(rawIdx, imgs.length - 1));
+    cardPhotoIdx.set(it.id, idx);
+    const navHtml = imgs.length > 1
+      ? `<button type="button" class="photo-nav-btn photo-nav-prev" onclick="stepBrowsePhoto('${it.id}', -1, event)" title="Предыдущее фото">◀</button>
+         <button type="button" class="photo-nav-btn photo-nav-next" onclick="stepBrowsePhoto('${it.id}', 1, event)" title="Следующее фото">▶</button>
+         <span class="photo-counter">${idx + 1} / ${imgs.length}</span>`
+      : '';
+    return `<img src="${imgs[idx]}" loading="lazy" alt="${escapeHtml(it.ru)}" onclick="zoomImage('${it.id}', event, ${idx}, true)">
+      ${navHtml}
+      <button type="button" class="zoom-btn" onclick="zoomImage('${it.id}', event, ${idx}, true)">🔍 Лупа</button>`;
+  }
+  if (chunk && !loadedStaticChunks.has(chunk.file)) {
+    return `<div class="browse-no-img" data-lazy-chunk="${chunk.file}">Загрузка фото...</div>`;
+  }
+  return `<div class="browse-no-img">Фото пока не загружено</div>`;
+}
+
+function stepBrowsePhoto(itemId, delta, e) {
+  if (e) e.stopPropagation();
+  const it = items.find(i => i.id === itemId);
+  const imgs = getItemImgs(it);
+  if (imgs.length <= 1) return;
+  const cur = cardPhotoIdx.get(itemId) || 0;
+  const next = (cur + delta + imgs.length) % imgs.length;
+  cardPhotoIdx.set(itemId, next);
+  const wrap = document.querySelector(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`);
+  if (wrap) wrap.innerHTML = buildBrowseImgHtml(it);
+}
+
 function renderBrowseMode(sectionPool) {
+  const rWrap = document.getElementById('statRoundWrap');
+  if (rWrap) rWrap.classList.add('hidden');
   const box = document.getElementById('quizContent');
   box.innerHTML = `
     <div class="browse-bar">
-      <input type="text" id="browseSearchInput" value="${browseSearch.replace(/"/g, '&quot;')}" placeholder="Поиск по русскому или латинскому названию..." oninput="browseSearch=this.value;updateBrowseGrid()" style="flex:1;min-width:220px">
+      <input type="text" id="browseSearchInput" value="${escapeHtml(browseSearch)}" placeholder="Поиск по русскому или латинскому названию..." oninput="browseSearch=this.value;updateBrowseGrid()" style="flex:1;min-width:210px">
+      <div class="filter-pills">
+        <button type="button" class="filter-pill ${browseSubFilter === 'all' ? 'active' : ''}" onclick="setBrowseSubFilter('all')">Все</button>
+        <button type="button" class="filter-pill ${browseSubFilter === 'unlearned' ? 'active' : ''}" onclick="setBrowseSubFilter('unlearned')">Неизученные</button>
+        <button type="button" class="filter-pill ${browseSubFilter === 'learned' ? 'active' : ''}" onclick="setBrowseSubFilter('learned')">Изученные</button>
+        <button type="button" class="filter-pill ${browseSubFilter === 'fav' ? 'active' : ''}" onclick="setBrowseSubFilter('fav')">⭐ Избранное</button>
+      </div>
       <span id="browseCountLbl" style="font-size:0.84rem;color:var(--muted);font-weight:600"></span>
     </div>
     <div id="browseCardsGrid"></div>
@@ -2120,14 +2825,22 @@ function renderBrowseMode(sectionPool) {
   updateBrowseGrid(sectionPool);
 }
 
+function setBrowseSubFilter(f) {
+  browseSubFilter = f;
+  renderBrowseMode();
+}
+
 function updateBrowseGrid(explicitPool) {
   const grid = document.getElementById('browseCardsGrid');
   if (!grid) return;
   const cat = document.getElementById('quizCategory').value;
-  const basePool = explicitPool || items.filter(i => cat === 'ALL' || i.cat === cat);
+  const basePool = explicitPool || getSelectedPoolItems();
   const q = browseSearch.toLowerCase().trim();
 
   const filtered = basePool.filter(i => {
+    if (browseSubFilter === 'unlearned' && learned.has(i.id)) return false;
+    if (browseSubFilter === 'learned' && !learned.has(i.id)) return false;
+    if (browseSubFilter === 'fav' && !isInDeck('fav', i.id)) return false;
     if (q && !i.ru.toLowerCase().includes(q) && !i.lat.toLowerCase().includes(q)) return false;
     return true;
   });
@@ -2137,28 +2850,30 @@ function updateBrowseGrid(explicitPool) {
 
   if (!filtered.length) {
     grid.className = '';
-    grid.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)"><h3>По запросу ничего не найдено</h3></div>`;
+    if (cat.startsWith('deck:') && !basePool.length) {
+      const deckId = cat.slice(5);
+      grid.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+        <h3>В этой колоде пока нет карточек</h3>
+        <p style="margin:8px 0 14px">Откройте сбор колоды, чтобы быстро отметить нужные структуры галочками.</p>
+        <button class="btn" onclick="openDecksModal('${escapeHtml(deckId)}')">➕ Добавить карточки в колоду</button>
+      </div>`;
+    } else {
+      grid.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)"><h3>По выбранному фильтру ничего не найдено</h3></div>`;
+    }
     return;
   }
 
   grid.className = 'browse-grid';
   grid.innerHTML = filtered.map(it => {
-    let imgHtml;
-    const chunk = staticManifest ? staticChunkByItemId.get(it.id) : null;
-    if (it.img) {
-      imgHtml = `<img src="${it.img}" loading="lazy" alt="${it.ru.replace(/"/g, '&quot;')}" onclick="zoomImage('${it.id}', event)">
-        <button class="zoom-btn" onclick="zoomImage('${it.id}', event)">🔍 Лупа</button>`;
-    } else if (chunk && !loadedStaticChunks.has(chunk.file)) {
-      imgHtml = `<div class="browse-no-img" data-lazy-chunk="${chunk.file}">Загрузка фото...</div>`;
-    } else {
-      imgHtml = `<div class="browse-no-img">Фото пока не загружено</div>`;
-    }
+    const isLr = learned.has(it.id);
+    const hasMulti = getItemImgs(it).length > 1;
     return `
-    <div class="browse-card" data-item-id="${it.id}">
-      <div class="browse-img-wrap">${imgHtml}</div>
+    <div class="browse-card ${isLr ? 'is-learned' : ''}" data-item-id="${it.id}">
+      <div class="browse-img-wrap ${hasMulti ? 'has-multi' : ''}">${buildBrowseImgHtml(it)}</div>
       <div class="browse-body">
-        <div class="browse-ru">${it.ru}</div>
-        <div class="browse-lat">${it.lat}</div>
+        <div class="browse-ru">${escapeHtml(it.ru)}</div>
+        <div class="browse-lat">${escapeHtml(it.lat)}</div>
+        <div class="card-actions">${buildCardActionsHtml(it.id, false, false)}</div>
       </div>
     </div>`;
   }).join('');
@@ -2193,7 +2908,7 @@ async function startNextQuestion() {
   const token = ++quizQuestionToken;
   const cat = document.getElementById('quizCategory').value;
   const filter = document.getElementById('quizFilter').value;
-  let pool = items.filter(i => cat === 'ALL' || i.cat === cat);
+  let pool = getSelectedPoolItems();
 
   const withPhotoCount = pool.filter(itemHasPhoto).length;
   document.getElementById('statWithPhoto').textContent = `${withPhotoCount} из ${pool.length}`;
@@ -2209,13 +2924,39 @@ async function startNextQuestion() {
     pool = pool.filter(i => mistakes.has(i.id));
   }
 
+  const totalBeforeLearnedFilter = pool.length;
+  if (hideLearned && filter !== 'mistakes') {
+    pool = pool.filter(i => !learned.has(i.id));
+  }
+
+  const rWrap = document.getElementById('statRoundWrap');
   const box = document.getElementById('quizContent');
   if (!pool.length) {
+    if (rWrap) rWrap.classList.add('hidden');
     if (filter === 'mistakes') {
       box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
         <h3>Список ошибок пуст!</h3>
         <p style="margin:8px 0 14px">Вы разобрали все свои ошибки.</p>
         <button class="btn" onclick="document.getElementById('quizFilter').value='with_img';startNextQuestion()">Перейти к тренажеру</button>
+      </div>`;
+    } else if (hideLearned && totalBeforeLearnedFilter > 0) {
+      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+        <h3>🎉 Все карточки здесь уже изучены!</h3>
+        <p style="margin:8px 0 14px">Вы отметили изученными все ${totalBeforeLearnedFilter} карточек в этом разделе/колоде.</p>
+        <div class="row" style="justify-content:center">
+          <button class="btn" onclick="resetLearnedInCurrentPool()">🔄 Сбросить «Изучено» здесь</button>
+          <button class="btn btn-sec" onclick="toggleHideLearned(false)">👁️ Показать изученные</button>
+        </div>
+      </div>`;
+    } else if (cat.startsWith('deck:')) {
+      const deckId = cat.slice(5);
+      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+        <h3>В этой колоде нет карточек с фото</h3>
+        <p style="margin:8px 0 14px">Добавьте нужные структуры в колоду или откройте режим «Просмотр карточек».</p>
+        <div class="row" style="justify-content:center">
+          <button class="btn" onclick="openDecksModal('${escapeHtml(deckId)}')">➕ Добавить карточки в колоду</button>
+          <button class="btn btn-sec" onclick="document.getElementById('quizFilter').value='browse';startNextQuestion()">Открыть атлас</button>
+        </div>
       </div>`;
     } else {
       box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
@@ -2227,13 +2968,34 @@ async function startNextQuestion() {
     return;
   }
 
-  currentQuizItem = pool[Math.floor(Math.random() * pool.length)];
+  // Умная очередь без повторов: пока не показаны все карточки круга, старые не повторяются
+  const scopeKey = `${cat}|${filter}`;
+  if (scopeKey !== roundScopeKey) {
+    roundScopeKey = scopeKey;
+    seenInRound.clear();
+  }
+  const prevId = currentQuizItem ? currentQuizItem.id : null;
+  let unseen = pool.filter(i => !seenInRound.has(i.id));
+  if (!unseen.length) {
+    for (const it of pool) seenInRound.delete(it.id);
+    unseen = pool.length > 1 ? pool.filter(i => i.id !== prevId) : pool.slice();
+  }
+  currentQuizItem = unseen[Math.floor(Math.random() * unseen.length)];
+  seenInRound.add(currentQuizItem.id);
+  currentQuizPhotoIdx = 0;
+
+  if (rWrap) {
+    const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
+    rWrap.classList.remove('hidden');
+    const rLbl = document.getElementById('statRound');
+    if (rLbl) rLbl.textContent = `${seenCount} / ${pool.length}`;
+  }
 
   // Если включен статический режим и нужный пакет с фото еще не загружен — подгружаем только его
   if (staticManifest && itemHasPhoto(currentQuizItem) && !currentQuizItem.img) {
     const ch = staticChunkByItemId.get(currentQuizItem.id);
     if (ch && !loadedStaticChunks.has(ch.file)) {
-      box.innerHTML = `<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фото раздела «${currentQuizItem.cat}»...</div>`;
+      box.innerHTML = `<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фото раздела «${escapeHtml(currentQuizItem.cat)}»...</div>`;
       const res = await ensureStaticChunkLoaded(ch);
       if (token !== quizQuestionToken) return;
       if (!res.ok) {
@@ -2268,10 +3030,16 @@ async function startNextQuestion() {
 
   stageShowPassed = !currentQuizItem.img;
   lastAnswerWrong = false;
+  quizChoicePhotoSrc.clear();
 
   if (!stageShowPassed && filter !== 'reverse') {
     const distractors = pickSmartDistractors(currentQuizItem, 2, true);
     currentChoices = [currentQuizItem, ...distractors].sort(() => Math.random() - 0.5);
+    for (const ch of currentChoices) {
+      const chImgs = getItemImgs(ch);
+      const rIdx = chImgs.length > 1 ? Math.floor(Math.random() * chImgs.length) : 0;
+      quizChoicePhotoSrc.set(ch.id, { src: chImgs[rIdx] || ch.img, idx: rIdx });
+    }
   } else {
     currentChoices = [currentQuizItem];
   }
@@ -2279,46 +3047,77 @@ async function startNextQuestion() {
   renderQuizArena();
 }
 
+function buildQuizSinglePhotoHtml(it) {
+  const imgs = getItemImgs(it);
+  const idx = Math.max(0, Math.min(currentQuizPhotoIdx, imgs.length - 1));
+  currentQuizPhotoIdx = idx;
+  const navHtml = imgs.length > 1
+    ? `<button type="button" class="photo-nav-btn photo-nav-prev" onclick="stepQuizPhoto(-1, event)" title="Предыдущее фото">◀</button>
+       <button type="button" class="photo-nav-btn photo-nav-next" onclick="stepQuizPhoto(1, event)" title="Следующее фото">▶</button>
+       <span class="photo-counter">${idx + 1} / ${imgs.length}</span>`
+    : '';
+  return `<img src="${imgs[idx]}" onclick="zoomImage('${it.id}', event, ${idx}, true)" style="cursor:zoom-in">
+    ${navHtml}
+    <button type="button" class="zoom-btn" onclick="zoomImage('${it.id}', event, ${idx}, true)">🔍 Лупа</button>`;
+}
+
+function stepQuizPhoto(delta, e) {
+  if (e) e.stopPropagation();
+  if (!currentQuizItem) return;
+  const imgs = getItemImgs(currentQuizItem);
+  if (imgs.length <= 1) return;
+  currentQuizPhotoIdx = (currentQuizPhotoIdx + delta + imgs.length) % imgs.length;
+  const box = document.getElementById('quizSingleImgBox');
+  if (box) box.innerHTML = buildQuizSinglePhotoHtml(currentQuizItem);
+}
+
 function renderQuizArena() {
   const filter = document.getElementById('quizFilter').value;
   const box = document.getElementById('quizContent');
 
   if (filter === 'reverse' && currentQuizItem.img) {
+    const imgs = getItemImgs(currentQuizItem);
+    const hasMulti = imgs.length > 1;
+    const multiHint = hasMulti ? ` • Фото: ${imgs.length} (свайп или ◀ ▶)` : '';
     box.innerHTML = `
-      <div class="quiz-subtitle">Раздел: <b>${currentQuizItem.cat}</b> • Назовите выделенную структуру по-русски и по-латыни</div>
+      <div class="quiz-subtitle">Раздел: <b>${escapeHtml(currentQuizItem.cat)}</b> • Назовите структуру по-русски и по-латыни${multiHint}</div>
+      <div class="quiz-card-actions">${buildCardActionsHtml(currentQuizItem.id, true, true)}</div>
       <div style="max-width:480px;margin:0 auto 14px">
-        <div class="img-choice correct" style="cursor:default">
-          <img src="${currentQuizItem.img}" onclick="zoomImage('${currentQuizItem.id}', event)" style="cursor:zoom-in">
-          <button class="zoom-btn" onclick="zoomImage('${currentQuizItem.id}', event)">🔍 Лупа</button>
+        <div class="img-choice correct ${hasMulti ? 'has-multi' : ''}" id="quizSingleImgBox" style="cursor:default">
+          ${buildQuizSinglePhotoHtml(currentQuizItem)}
         </div>
       </div>
       <div id="latinStepContainer"></div>
     `;
+    attachQuizPhotoSwipe();
     stageShowPassed = true;
     renderLatinStep();
     return;
   }
 
   let html = `
-    <div style="text-align:center"><span class="badge">${currentQuizItem.cat}</span></div>
-    <div class="quiz-title">${currentQuizItem.ru}</div>
+    <div style="text-align:center"><span class="badge">${escapeHtml(currentQuizItem.cat)}</span></div>
+    <div class="quiz-title">${escapeHtml(currentQuizItem.ru)}</div>
+    <div class="quiz-card-actions">${buildCardActionsHtml(currentQuizItem.id, true, false)}</div>
   `;
 
   if (currentQuizItem.img && currentChoices.length > 1) {
     html += `<div class="quiz-subtitle">Этап 1 («Покажи»): выберите препарат, где выделена эта структура</div>
     <div class="img-grid">
-      ${currentChoices.map((ch, idx) => `
+      ${currentChoices.map((ch, idx) => {
+        const picked = quizChoicePhotoSrc.get(ch.id) || { src: ch.img, idx: 0 };
+        return `
         <div class="img-choice" id="choice-${ch.id}" onclick="selectImageChoice('${ch.id}')">
-          <img src="${ch.img}" alt="Вариант ${idx + 1}">
-          <button class="zoom-btn" onclick="zoomImage('${ch.id}', event)">🔍 Лупа</button>
-        </div>
-      `).join('')}
+          <img src="${picked.src}" alt="Вариант ${idx + 1}">
+          <button type="button" class="zoom-btn" onclick="zoomImage('${ch.id}', event, ${picked.idx}, false)">🔍 Лупа</button>
+        </div>`;
+      }).join('')}
     </div>`;
   } else if (currentQuizItem.img) {
+    const hasMulti = getItemImgs(currentQuizItem).length > 1;
     html += `<div style="max-width:420px;margin:10px auto">
-      <div class="img-choice correct">
-        <img src="${currentQuizItem.img}" onclick="zoomImage('${currentQuizItem.id}', event)" style="cursor:zoom-in">
-        <button class="zoom-btn" onclick="zoomImage('${currentQuizItem.id}', event)">🔍 Лупа</button>
+      <div class="img-choice correct ${hasMulti ? 'has-multi' : ''}" id="quizSingleImgBox">
+        ${buildQuizSinglePhotoHtml(currentQuizItem)}
       </div>
     </div>`;
     stageShowPassed = true;
@@ -2328,7 +3127,58 @@ function renderQuizArena() {
 
   html += `<div id="latinStepContainer"></div>`;
   box.innerHTML = html;
+  attachQuizPhotoSwipe();
   if (stageShowPassed) renderLatinStep();
+}
+
+// Свайп влево/вправо для смены фото — работает ТОЛЬКО в режимах обучения (в атласе отключен, чтобы не мешать прокрутке) и строго блокируется при открытой лупе
+let quizSwipeSuppressClickUntil = 0;
+
+function isAnyModalOpen() {
+  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unsavedModal', 'clearMistakesModal']
+    .some(id => {
+      const el = document.getElementById(id);
+      return el && !el.classList.contains('hidden');
+    });
+}
+
+function attachQuizPhotoSwipe() {
+  const el = document.getElementById('quizSingleImgBox');
+  if (!el || el.dataset.swipeBound === '1') return;
+  el.dataset.swipeBound = '1';
+
+  let sx = 0, sy = 0, st = 0, tracking = false;
+
+  el.addEventListener('touchstart', e => {
+    if (isAnyModalOpen() || e.touches.length !== 1) { tracking = false; return; }
+    if (!currentQuizItem || getItemImgs(currentQuizItem).length <= 1) { tracking = false; return; }
+    if (document.getElementById('quizFilter').value === 'browse') { tracking = false; return; }
+    sx = e.touches[0].clientX;
+    sy = e.touches[0].clientY;
+    st = Date.now();
+    tracking = true;
+  }, { passive: true });
+
+  el.addEventListener('touchmove', e => {
+    if (!tracking) return;
+    if (isAnyModalOpen() || e.touches.length !== 1) { tracking = false; return; }
+  }, { passive: true });
+
+  el.addEventListener('touchend', e => {
+    if (!tracking) return;
+    tracking = false;
+    if (isAnyModalOpen() || !e.changedTouches || !e.changedTouches.length) return;
+    const dx = e.changedTouches[0].clientX - sx;
+    const dy = e.changedTouches[0].clientY - sy;
+    const dt = Date.now() - st;
+    // Защита от случайных свайпов: четкое горизонтальное движение >= 50px, минимум в 1.8 раза шире вертикального и быстрее 650мс
+    if (dt <= 650 && Math.abs(dx) >= 50 && Math.abs(dy) < 60 && Math.abs(dx) > Math.abs(dy) * 1.8) {
+      quizSwipeSuppressClickUntil = Date.now() + 350;
+      stepQuizPhoto(dx < 0 ? 1 : -1);
+    }
+  }, { passive: true });
+
+  el.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
 }
 
 function selectImageChoice(id) {
@@ -2337,6 +3187,16 @@ function selectImageChoice(id) {
   if (id === currentQuizItem.id) {
     el.classList.add('correct');
     stageShowPassed = true;
+    // Если у верной структуры несколько фото — разрешаем листать все её фото после угадывания
+    const imgs = getItemImgs(currentQuizItem);
+    if (imgs.length > 1) {
+      const picked = quizChoicePhotoSrc.get(currentQuizItem.id);
+      currentQuizPhotoIdx = picked ? picked.idx : 0;
+      el.id = 'quizSingleImgBox';
+      el.classList.add('has-multi');
+      el.innerHTML = buildQuizSinglePhotoHtml(currentQuizItem);
+      attachQuizPhotoSwipe();
+    }
     renderLatinStep();
   } else {
     el.classList.add('wrong');
@@ -2350,14 +3210,43 @@ function selectImageChoice(id) {
 let zoomScale = 1, panX = 0, panY = 0;
 let isPanning = false, panStartX = 0, panStartY = 0, panMoved = false;
 let initialPinchDist = 0, initialPinchScale = 1, lastTapTime = 0;
+let zoomGalleryImgs = [], zoomGalleryIdx = 0;
 
-function zoomImage(id, e) {
-  if (e) e.stopPropagation();
-  const it = items.find(i => i.id === id);
-  if (!it || !it.img) return;
+function updateZoomGalleryUI() {
+  const prevBtn = document.getElementById('zoomPrevBtn');
+  const nextBtn = document.getElementById('zoomNextBtn');
+  const info = document.getElementById('zoomGalleryInfo');
+  const multi = zoomGalleryImgs.length > 1;
+  if (prevBtn) prevBtn.classList.toggle('hidden', !multi);
+  if (nextBtn) nextBtn.classList.toggle('hidden', !multi);
+  if (info) {
+    info.classList.toggle('hidden', !multi);
+    info.textContent = `${zoomGalleryIdx + 1} / ${zoomGalleryImgs.length}`;
+  }
+}
+
+function stepZoomGallery(delta) {
+  if (zoomGalleryImgs.length <= 1) return;
+  zoomGalleryIdx = (zoomGalleryIdx + delta + zoomGalleryImgs.length) % zoomGalleryImgs.length;
   const img = document.getElementById('zoomImg');
-  img.src = it.img;
+  if (img) img.src = zoomGalleryImgs[zoomGalleryIdx];
   resetZoomTransform();
+  updateZoomGalleryUI();
+}
+
+function zoomImage(id, e, imgIdx = 0, allowGallery = true) {
+  if (e) e.stopPropagation();
+  if (Date.now() < quizSwipeSuppressClickUntil) return;
+  const it = items.find(i => i.id === id);
+  const imgs = getItemImgs(it);
+  if (!imgs.length) return;
+  const idx = Math.max(0, Math.min(imgIdx || 0, imgs.length - 1));
+  zoomGalleryImgs = allowGallery ? imgs : [imgs[idx]];
+  zoomGalleryIdx = allowGallery ? idx : 0;
+  const img = document.getElementById('zoomImg');
+  img.src = zoomGalleryImgs[zoomGalleryIdx];
+  resetZoomTransform();
+  updateZoomGalleryUI();
   document.getElementById('zoomModal').classList.remove('hidden');
 }
 
@@ -2397,9 +3286,16 @@ function setupInteractiveZoom() {
   const img = document.getElementById('zoomImg');
   if (!modal || !vp || !img) return;
 
-  vp.addEventListener('click', e => {
-    if (e.target === vp && !panMoved) closeZoomModal();
-  });
+  const stage = document.getElementById('zoomStage');
+  if (stage) {
+    stage.addEventListener('click', e => {
+      if ((e.target === stage || e.target === vp) && !panMoved) closeZoomModal();
+    });
+  } else {
+    vp.addEventListener('click', e => {
+      if (e.target === vp && !panMoved) closeZoomModal();
+    });
+  }
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
       if (!modal.classList.contains('hidden')) closeZoomModal();
@@ -2407,6 +3303,15 @@ function setupInteractiveZoom() {
       if (um && !um.classList.contains('hidden')) resolveUnsavedModal('stay');
       const cm = document.getElementById('clearMistakesModal');
       if (cm && !cm.classList.contains('hidden')) closeClearMistakesModal();
+      const dm = document.getElementById('decksModal');
+      if (dm && !dm.classList.contains('hidden')) closeDecksModal();
+      const dp = document.getElementById('deckPickerModal');
+      if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
+      const lm = document.getElementById('learnedModal');
+      if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
+    } else if (!modal.classList.contains('hidden')) {
+      if (e.key === 'ArrowLeft') stepZoomGallery(-1);
+      if (e.key === 'ArrowRight') stepZoomGallery(1);
     }
   });
 
@@ -2601,8 +3506,11 @@ function checkLatinInput() {
 
     if (ruOk && latOk) {
       recordResult(true);
-      fb.innerHTML = `<div class="feedback ok">✅ Верно! <b>${currentQuizItem.ru}</b> — <i>${currentQuizItem.lat}</i></div>
-        <div style="margin-top:10px"><button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button></div>`;
+      fb.innerHTML = `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i></div>
+        <div class="row" style="margin-top:10px">
+          <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+          ${!learned.has(currentQuizItem.id) ? `<button class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
+        </div>`;
     } else {
       recordResult(false);
       fb.innerHTML = `<div class="feedback err">
@@ -2619,8 +3527,11 @@ function checkLatinInput() {
 
   if (latOk) {
     recordResult(true);
-    fb.innerHTML = `<div class="feedback ok">✅ Верно! <b>${currentQuizItem.lat}</b> (${currentQuizItem.ru})</div>
-      <div style="margin-top:10px"><button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button></div>`;
+    fb.innerHTML = `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.lat)}</b> (${escapeHtml(currentQuizItem.ru)})</div>
+      <div class="row" style="margin-top:10px">
+        <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        ${!learned.has(currentQuizItem.id) ? `<button class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
+      </div>`;
   } else {
     recordResult(false);
     fb.innerHTML = `<div class="feedback err">❌ Не совпало. Эталон в базе: <b>${currentQuizItem.lat}</b></div>
@@ -2647,7 +3558,10 @@ function checkLatinMC(id) {
   if (id === currentQuizItem.id) {
     btn.classList.add('correct');
     recordResult(true);
-    fb.innerHTML = `<div style="margin-top:10px"><button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button></div>`;
+    fb.innerHTML = `<div class="row" style="margin-top:10px">
+      <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+      ${!learned.has(currentQuizItem.id) ? `<button class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
+    </div>`;
   } else {
     btn.classList.add('wrong');
     const rightBtn = document.getElementById('mc-' + currentQuizItem.id);
@@ -2665,6 +3579,7 @@ function revealFlashcard() {
   fb.innerHTML = `<div class="feedback ok" style="font-size:1.15rem;margin-bottom:10px"><b>${currentQuizItem.lat}</b><br><span style="font-size:0.9rem">${currentQuizItem.ru}</span></div>
     <div class="row" style="justify-content:center">
       <button class="btn btn-success" onclick="recordResult(true);startNextQuestion()">👍 Знал</button>
+      ${!learned.has(currentQuizItem.id) ? `<button class="btn" onclick="recordResult(true);markLearnedAndNext()">✅ В изученные</button>` : ''}
       <button class="btn btn-danger" onclick="recordResult(false);startNextQuestion()">👎 Повторить ещё</button>
     </div>`;
 }
@@ -2816,15 +3731,20 @@ function renderEditorList() {
   });
 
   const listEl = document.getElementById('structList');
-  listEl.innerHTML = filtered.map(i => `
+  listEl.innerHTML = filtered.map(i => {
+    const cnt = getItemImgs(i).length;
+    return `
     <div class="struct-item ${i.id === currentEdId ? 'active' : ''}" onclick="selectItemForEdit('${i.id}')">
       <div>
-        <div>${i.ru}</div>
-        <div style="font-size:0.78rem;color:var(--muted);font-style:italic">${i.lat}</div>
+        <div>${escapeHtml(i.ru)}</div>
+        <div style="font-size:0.78rem;color:var(--muted);font-style:italic">${escapeHtml(i.lat)}</div>
       </div>
-      <span class="status-dot ${i.img ? 'dot-yes' : 'dot-no'}" title="${i.img ? 'Фото загружено' : 'Свободно'}"></span>
-    </div>
-  `).join('');
+      <div style="display:flex;align-items:center;gap:5px;flex-shrink:0">
+        ${cnt > 1 ? `<span class="photo-count-tag">${cnt}📷</span>` : ''}
+        <span class="status-dot ${cnt ? 'dot-yes' : 'dot-no'}" title="${cnt ? 'Фото: ' + cnt : 'Свободно'}"></span>
+      </div>
+    </div>`;
+  }).join('');
 
   if (!currentEdId && filtered.length) selectItemForEdit(filtered[0].id);
 }
@@ -2837,11 +3757,93 @@ function hasUnsavedEditorChanges() {
   return edBaseChanged || shapesChanged;
 }
 
+function renderEdPhotosBar() {
+  const bar = document.getElementById('edPhotosBar');
+  if (!bar) return;
+  const it = items.find(i => i.id === currentEdId);
+  if (!it) { bar.innerHTML = ''; return; }
+  const imgs = getItemImgs(it);
+  const isNewSlot = edPhotoIdx >= imgs.length;
+
+  const slotsHtml = imgs.map((src, idx) => `
+    <div class="ed-photo-slot ${idx === edPhotoIdx ? 'active' : ''}" onclick="selectEdPhotoSlot(${idx})" title="Фото ${idx + 1}">
+      <img src="${src}" alt="Фото ${idx + 1}">
+      <span class="ed-photo-num">${idx + 1}</span>
+    </div>
+  `).join('');
+
+  bar.innerHTML = `
+    <span style="font-size:0.82rem;font-weight:700;color:var(--muted);margin-right:4px">Фото структуры (${imgs.length}):</span>
+    ${slotsHtml}
+    <button type="button" class="ed-photo-add ${isNewSlot && imgs.length > 0 ? 'active' : ''}" onclick="selectEdPhotoSlot(${imgs.length})">➕ Добавить фото</button>
+  `;
+
+  const mainBtn = document.getElementById('makeMainPhotoBtn');
+  if (mainBtn) mainBtn.classList.toggle('hidden', !(edPhotoIdx > 0 && edPhotoIdx < imgs.length));
+  const delBtn = document.getElementById('deletePhotoBtn');
+  if (delBtn) delBtn.textContent = imgs.length > 1 ? `Удалить фото №${edPhotoIdx + 1}` : 'Удалить фото у структуры';
+}
+
+function selectEdPhotoSlot(idx) {
+  const it = items.find(i => i.id === currentEdId);
+  if (!it) return;
+  if (idx === edPhotoIdx) return;
+  if (hasUnsavedEditorChanges()) {
+    pendingPhotoIdx = idx;
+    pendingEdId = null;
+    pendingTab = null;
+    document.getElementById('unsavedModal').classList.remove('hidden');
+    return;
+  }
+  applySelectEdPhotoSlot(idx);
+}
+
+function applySelectEdPhotoSlot(idx) {
+  const it = items.find(i => i.id === currentEdId);
+  if (!it) return;
+  const imgs = getItemImgs(it);
+  edPhotoIdx = Math.max(0, Math.min(idx, imgs.length));
+  edBaseChanged = false;
+  edSavedShapesJson = '[]';
+  shapes = [];
+  redoStack = [];
+  updateRedoBtn();
+  resetEdZoom();
+  if (edPhotoIdx < imgs.length) {
+    loadImageToCanvas(imgs[edPhotoIdx], false);
+  } else {
+    baseImage = null;
+    redrawCanvas();
+  }
+  renderEdPhotosBar();
+}
+
+async function makeCurrentPhotoPrimary() {
+  const it = items.find(i => i.id === currentEdId);
+  if (!it) return;
+  const imgs = getItemImgs(it).slice();
+  if (edPhotoIdx <= 0 || edPhotoIdx >= imgs.length) return;
+  if (hasUnsavedEditorChanges() && baseImage) {
+    imgs[edPhotoIdx] = canvas.toDataURL('image/jpeg', 0.75);
+    edBaseChanged = false;
+    edSavedShapesJson = JSON.stringify(shapes);
+  }
+  const [picked] = imgs.splice(edPhotoIdx, 1);
+  imgs.unshift(picked);
+  setItemImgs(it, imgs);
+  edPhotoIdx = 0;
+  saveLocal();
+  renderEdPhotosBar();
+  renderEditorList();
+  if (firebaseUrl) await pushItemToFirebase(it);
+}
+
 function selectItemForEdit(id) {
   if (id === currentEdId) return;
   if (currentEdId && hasUnsavedEditorChanges()) {
     pendingEdId = id;
     pendingTab = null;
+    pendingPhotoIdx = null;
     document.getElementById('unsavedModal').classList.remove('hidden');
     return;
   }
@@ -2853,20 +3855,24 @@ async function resolveUnsavedModal(action) {
   if (modal) modal.classList.add('hidden');
   const targetId = pendingEdId;
   const targetTab = pendingTab;
+  const targetPhoto = pendingPhotoIdx;
   pendingEdId = null;
   pendingTab = null;
-  if (action === 'stay' || (!targetId && !targetTab)) return;
+  pendingPhotoIdx = null;
+  if (action === 'stay' || (!targetId && !targetTab && targetPhoto === null)) return;
   if (action === 'save') {
     await saveCurrentCard();
   } else if (action === 'discard' && targetTab && currentEdId) {
     applySelectItemForEdit(currentEdId);
   }
   if (targetId) applySelectItemForEdit(targetId);
+  else if (targetPhoto !== null) applySelectEdPhotoSlot(targetPhoto);
   if (targetTab) applySwitchTab(targetTab);
 }
 
 function applySelectItemForEdit(id) {
   currentEdId = id;
+  edPhotoIdx = 0;
   edBaseChanged = false;
   edSavedShapesJson = '[]';
   const it = items.find(i => i.id === id);
@@ -2878,12 +3884,14 @@ function applySelectItemForEdit(id) {
   redoStack = [];
   updateRedoBtn();
   resetEdZoom();
-  if (it.img) {
-    loadImageToCanvas(it.img, false);
+  const imgs = getItemImgs(it);
+  if (imgs.length) {
+    loadImageToCanvas(imgs[0], false);
   } else {
     baseImage = null;
     redrawCanvas();
   }
+  renderEdPhotosBar();
   renderEditorList();
 }
 
@@ -3163,6 +4171,7 @@ function handleImageUpload(e) {
   const reader = new FileReader();
   reader.onload = ev => loadImageToCanvas(ev.target.result, true);
   reader.readAsDataURL(file);
+  e.target.value = '';
 }
 
 window.addEventListener('paste', e => {
@@ -3252,16 +4261,25 @@ async function saveCurrentCard() {
   const it = items.find(i => i.id === currentEdId);
   if (!it) return;
   if (baseImage) {
-    it.img = canvas.toDataURL('image/jpeg', 0.75);
+    const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+    const imgs = getItemImgs(it).slice();
+    if (edPhotoIdx < imgs.length) {
+      imgs[edPhotoIdx] = dataUrl;
+    } else {
+      imgs.push(dataUrl);
+      edPhotoIdx = imgs.length - 1;
+    }
+    setItemImgs(it, imgs);
   }
   edBaseChanged = false;
   edSavedShapesJson = JSON.stringify(shapes);
   saveLocal();
+  renderEdPhotosBar();
   renderEditorList();
 
   const saveBtn = document.getElementById('saveCardBtn');
   if (saveBtn) {
-    const oldText = '💾 Сохранить карточку (в базу и облако)';
+    const oldText = '💾 Сохранить фото (в базу и облако)';
     saveBtn.innerHTML = '✅ Сохранено!';
     setTimeout(() => { saveBtn.innerHTML = oldText; }, 1200);
   }
@@ -3274,16 +4292,26 @@ async function saveCurrentCard() {
 async function deleteCurrentPhoto() {
   const it = items.find(i => i.id === currentEdId);
   if (!it) return;
-  it.img = null;
-  baseImage = null;
+  const imgs = getItemImgs(it).slice();
+  if (edPhotoIdx < imgs.length) {
+    imgs.splice(edPhotoIdx, 1);
+    setItemImgs(it, imgs);
+  }
+  edPhotoIdx = Math.max(0, Math.min(edPhotoIdx, imgs.length - 1));
   shapes = [];
   redoStack = [];
   updateRedoBtn();
   resetEdZoom();
   edBaseChanged = false;
   edSavedShapesJson = '[]';
-  redrawCanvas();
+  if (imgs.length) {
+    loadImageToCanvas(imgs[edPhotoIdx], false);
+  } else {
+    baseImage = null;
+    redrawCanvas();
+  }
   saveLocal();
+  renderEdPhotosBar();
   renderEditorList();
   if (firebaseUrl) await pushItemToFirebase(it);
 }
@@ -3314,24 +4342,27 @@ async function syncFromFirebase() {
         if (!data || !data.ru) continue;
         const targetRu = data.ru.trim().toLowerCase();
         const existing = items.find(i => i.cat === data.cat && i.ru.trim().toLowerCase() === targetRu);
+        const cImgs = extractImgsFromData(data);
         if (existing) {
-          if (data.img) existing.img = data.img;
+          if (cImgs.length) setItemImgs(existing, cImgs);
           if (data.lat) existing.lat = data.lat;
           if (existing.id !== id) needsCloudReindex = true;
         } else {
-          items.push({ id, cat: data.cat || 'Остеология', ru: data.ru, lat: data.lat || '', img: data.img || null });
+          items.push({ id, cat: data.cat || 'Остеология', ru: data.ru, lat: data.lat || '', img: cImgs[0] || null, imgs: cImgs });
         }
       }
       saveLocal();
       populateCategorySelects();
       renderEditorList();
+      if (currentEdId) applySelectItemForEdit(currentEdId);
       startNextQuestion();
 
       if (needsCloudReindex) {
         const cleanCloud = {};
         for (const it of items) {
-          if (it.img) {
-            cleanCloud[it.id] = { cat: it.cat, ru: it.ru, lat: it.lat, img: it.img };
+          const itImgs = getItemImgs(it);
+          if (itImgs.length) {
+            cleanCloud[it.id] = { cat: it.cat, ru: it.ru, lat: it.lat, img: itImgs[0], imgs: itImgs.length > 1 ? itImgs : null };
           }
         }
         await fetch(`${firebaseUrl}/cards.json`, {
@@ -3353,11 +4384,12 @@ async function syncFromFirebase() {
 
 async function pushItemToFirebase(it) {
   if (!firebaseUrl) return;
+  const itImgs = getItemImgs(it);
   try {
     await fetch(`${firebaseUrl}/cards/${it.id}.json`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ cat: it.cat, ru: it.ru, lat: it.lat, img: it.img })
+      body: JSON.stringify({ cat: it.cat, ru: it.ru, lat: it.lat, img: itImgs[0] || null, imgs: itImgs.length > 1 ? itImgs : null })
     });
   } catch (e) {}
 }
@@ -3434,11 +4466,15 @@ async function exportStaticSectionsZip() {
       };
 
       for (const it of catItems) {
-        const entrySize = (it.img ? it.img.length : 0) + (it.ru ? it.ru.length * 2 : 0) + 64;
+        const itImgs = getItemImgs(it);
+        const imgsLen = itImgs.reduce((sum, s) => sum + s.length, 0);
+        const entrySize = imgsLen + (it.ru ? it.ru.length * 2 : 0) + 96;
         if (curIds.length > 0 && (curBytes + entrySize > MAX_CHUNK_BYTES)) {
           flushChunk();
         }
-        curCards[it.id] = { ru: it.ru, img: it.img };
+        const entryObj = { ru: it.ru, img: itImgs[0] };
+        if (itImgs.length > 1) entryObj.imgs = itImgs;
+        curCards[it.id] = entryObj;
         curIds.push(it.id);
         curBytes += entrySize;
       }
@@ -3478,15 +4514,16 @@ async function downloadStandaloneHtml() {
   const packed = {};
   for (const it of items) {
     if (!packed[it.cat]) packed[it.cat] = [];
-    packed[it.cat].push([it.ru, it.lat, it.img]);
+    const itImgs = getItemImgs(it);
+    packed[it.cat].push([it.ru, it.lat, itImgs.length > 1 ? itImgs : (itImgs[0] || null)]);
   }
 
   const clone = document.documentElement.cloneNode(true);
-  ['structList', 'quizContent', 'mistakesDrawer', 'mediaStrip'].forEach(id => {
+  ['structList', 'quizContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'scrollTopBtn', 'edZoomResetBtn'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
@@ -3543,10 +4580,12 @@ function importJsonBackup(e) {
       let added = 0;
       for (const inc of imported) {
         const match = items.find(i => (i.ru === inc.ru && i.cat === inc.cat) || i.id === inc.id);
+        const incImgs = extractImgsFromData(inc);
         if (match) {
-          if (inc.img) { match.img = inc.img; added++; }
+          if (incImgs.length) { setItemImgs(match, incImgs); added++; }
           if (inc.lat) match.lat = inc.lat;
         } else {
+          setItemImgs(inc, incImgs);
           items.push(inc);
           added++;
         }
@@ -3568,10 +4607,10 @@ function importBulkText() {
   for (const line of lines) {
     const parts = line.split('|').map(s => s.trim()).filter(Boolean);
     if (parts.length >= 3) {
-      items.push({ id: 'u_' + Date.now() + '_' + (count++), cat: parts[0], ru: parts[1], lat: parts[2], img: null });
+      items.push({ id: 'u_' + Date.now() + '_' + (count++), cat: parts[0], ru: parts[1], lat: parts[2], img: null, imgs: [] });
     } else if (parts.length === 2) {
       const cat = document.getElementById('edCategory').value === 'ALL' ? 'Остеология' : document.getElementById('edCategory').value;
-      items.push({ id: 'u_' + Date.now() + '_' + (count++), cat, ru: parts[0], lat: parts[1], img: null });
+      items.push({ id: 'u_' + Date.now() + '_' + (count++), cat, ru: parts[0], lat: parts[1], img: null, imgs: [] });
     }
   }
   saveLocal();
