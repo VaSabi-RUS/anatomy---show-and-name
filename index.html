@@ -2311,10 +2311,161 @@ function getAnatomicalRegionTag(it) {
   return cat;
 }
 
+const LATIN_HEAD_SINGULAR = {
+  musculi: 'musculus', arteriae: 'arteria', venae: 'vena', nervi: 'nervus',
+  ligamenta: 'ligamentum', articulationes: 'articulatio', foramina: 'foramen',
+  sulci: 'sulcus', gyri: 'gyrus', dentes: 'dens', papillae: 'papilla',
+  plicae: 'plica', cartilagines: 'cartilago', columnae: 'columna',
+  ganglia: 'ganglion', rami: 'ramus', nodi: 'nodus', colliculi: 'colliculus',
+  impressiones: 'impressio', alveoli: 'alveolus', appendices: 'appendix',
+  fimbriae: 'fimbria', trabeculae: 'trabecula', chordae: 'chorda',
+  striae: 'stria', ossa: 'os', cornua: 'cornu', foveae: 'fovea',
+  fossae: 'fossa', canales: 'canalis', labia: 'labium', calices: 'calix',
+  lobuli: 'lobulus', lobi: 'lobus', ventriculi: 'ventriculus',
+  pedunculi: 'pedunculus', nuclei: 'nucleus', valvae: 'valva',
+  tubera: 'tuber', tubercula: 'tuberculum', spinae: 'spina',
+  cristae: 'crista', lineae: 'linea', incisurae: 'incisura',
+  fissurae: 'fissura', suturae: 'sutura', membranae: 'membrana',
+  bursae: 'bursa', fasciae: 'fascia', glandulae: 'glandula',
+  tonsillae: 'tonsilla', menisci: 'meniscus', disci: 'discus',
+  anuli: 'anulus', ostia: 'ostium'
+};
+
+const LATIN_STRUCT_FAMILY = (() => {
+  const groups = {
+    opening: ['foramen','hiatus','apertura','ostium','porus','aditus','rima','anulus'],
+    depression: ['fossa','fovea','impressio','cavitas','excavatio','recessus','bursa','sinus','ventriculus','atrium','vestibulum'],
+    groove: ['sulcus','fissura','incisura','linea','crista','taenia','plica'],
+    passage: ['canalis','meatus','ductus','aqueductus','tuba','tractus','funiculus'],
+    prominence: ['processus','tuberculum','tuber','tuberositas','spina','eminentia','protuberantia','prominentia','condylus','epicondylus','trochanter','malleolus','colliculus','torus','cornu','sustentaculum'],
+    connective: ['ligamentum','membrana','retinaculum','aponeurosis','fascia','galea','capsula','septum','labrum','meniscus','discus','tunica','chorda','falx','tentorium','velum'],
+    joint: ['articulatio','symphysis','sutura'],
+    vessel_art: ['arteria','truncus','arcus','ramus','aorta','bulbus','circulus'],
+    vessel_vein: ['vena','sinus'],
+    nerve: ['nervus','ganglion','plexus','truncus','ramus','chiasma'],
+    brain_surf: ['gyrus','lobulus','lobus','hemispherium','cortex','pedunculus','commissura','nucleus','substantia'],
+    part: ['pars','corpus','caput','collum','basis','apex','radix','cauda','fundus','cervix','isthmus','facies','margo','angulus','paries','lamina','ala','crus','venter','corona','dorsum','flexura','hilum','porta','trigonum','lacuna'],
+    gland_lymph: ['glandula','tonsilla','nodus','vesicula']
+  };
+  const map = {};
+  for (const [fam, list] of Object.entries(groups)) {
+    for (const w of list) map[w] = fam;
+  }
+  return map;
+})();
+
+const LATIN_DIR_MODS = new Set([
+  'superior','inferior','anterior','posterior','medialis','lateralis','major','minor',
+  'longus','brevis','medius','media','dexter','dextra','sinister','sinistra',
+  'internus','interna','externus','externa','superficialis','profundus','profunda',
+  'anterius','posterius','superius','inferius','majus','minus','magnus','magna',
+  'parva','parvus','ossis','et','pars'
+]);
+
+function getLatinStructureInfo(lat) {
+  const cleaned = (lat || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z\s]/g, ' ').trim();
+  const words = cleaned ? cleaned.split(/\s+/) : [];
+  const rawHead = words[0] || '';
+  const head = LATIN_HEAD_SINGULAR[rawHead] || rawHead;
+  const family = LATIN_STRUCT_FAMILY[head] || '';
+  const mods = words.slice(1).filter(w => w.length >= 3);
+  return { words, rawHead, head, family, mods, norm: words.join(' ') };
+}
+
+function pickSmartLatinDistractors(targetItem, count = 3) {
+  const tInfo = getLatinStructureInfo(targetItem.lat);
+  const tIdx = items.indexOf(targetItem);
+  const tTag = getAnatomicalRegionTag(targetItem);
+  const isSingle = tInfo.words.length === 1;
+
+  const seenNorms = new Set([tInfo.norm]);
+  const scored = [];
+
+  for (const cand of items) {
+    if (cand.id === targetItem.id) continue;
+    const cInfo = getLatinStructureInfo(cand.lat);
+    if (!cInfo.norm || seenNorms.has(cInfo.norm)) continue;
+    seenNorms.add(cInfo.norm);
+
+    const cSingle = cInfo.words.length === 1;
+    const sameHead = (isSingle && cSingle) || (!isSingle && !cSingle && cInfo.head === tInfo.head);
+    let score = 0;
+
+    // 1. Совпадение главного латинского слова (ligamentum к ligamentum, articulatio к articulatio и т.д.)
+    if (sameHead) {
+      score += 1000;
+      if (!isSingle && cInfo.rawHead === tInfo.rawHead) score += 60;
+    } else if (!isSingle && !cSingle && tInfo.family && cInfo.family === tInfo.family) {
+      score += 480;
+    }
+
+    // 2. Тот же раздел и та же анатомическая область
+    if (cand.cat === targetItem.cat) {
+      score += 240;
+      if (getAnatomicalRegionTag(cand) === tTag) score += 220;
+      const dist = Math.abs(items.indexOf(cand) - tIdx);
+      score += Math.max(0, 80 - dist * 2);
+    }
+
+    // 3. Похожие латинские определения и общие корни (coracoacromiale ~ coracohumerale и т.п.)
+    for (const tw of tInfo.mods) {
+      for (const cw of cInfo.mods) {
+        if (tw === cw) {
+          score += LATIN_DIR_MODS.has(tw) ? 70 : 220;
+        } else if (tw.length >= 5 && cw.length >= 5 && tw.slice(0, 5) === cw.slice(0, 5)) {
+          score += 130;
+        }
+      }
+    }
+
+    // 4. Похожая длина термина в словах
+    const wDiff = Math.abs(tInfo.words.length - cInfo.words.length);
+    if (wDiff === 0) score += 80;
+    else if (wDiff === 1) score += 30;
+
+    scored.push({ cand, sameHead, score: score + Math.random() * 55 });
+  }
+
+  scored.sort((a, b) => b.score - a.score);
+
+  // Сначала берём варианты с тем же главным словом (чтобы не подмешивать articulatio к ligamentum)
+  const highTier = scored.filter(x => x.sameHead);
+  if (highTier.length >= count) {
+    const cutoff = highTier[count - 1].score - 170;
+    const pool = highTier.slice(0, Math.min(count + 3, highTier.length))
+      .filter(x => x.score >= cutoff)
+      .map(x => x.cand);
+    pool.sort(() => Math.random() - 0.5);
+    return pool.slice(0, count);
+  }
+
+  // Если точных совпадений по главному слову меньше 3 (например, sutura или meniscus) — берём их все, а остаток добираем из ближайших
+  const selected = highTier.map(x => x.cand);
+  const need = count - selected.length;
+  const rest = scored.filter(x => !x.sameHead);
+  if (rest.length <= need) return [...selected, ...rest.map(x => x.cand)];
+  const cutoff = rest[need - 1].score - 170;
+  const pool = rest.slice(0, Math.min(need + 3, rest.length))
+    .filter(x => x.score >= cutoff)
+    .map(x => x.cand);
+  pool.sort(() => Math.random() - 0.5);
+  return [...selected, ...pool.slice(0, need)];
+}
+
 function pickSmartDistractors(targetItem, count = 2, requireImg = true) {
+  const tLatInfo = getLatinStructureInfo(targetItem.lat);
   let pool = items.filter(i => (!requireImg || i.img) && i.id !== targetItem.id && i.cat === targetItem.cat);
   if (pool.length < count) {
     pool = items.filter(i => (!requireImg || i.img) && i.id !== targetItem.id);
+  }
+  if (!requireImg) {
+    const seen = new Set([tLatInfo.norm]);
+    pool = pool.filter(i => {
+      const n = getLatinStructureInfo(i.lat).norm;
+      if (!n || seen.has(n)) return false;
+      seen.add(n);
+      return true;
+    });
   }
   if (pool.length <= count) return pool;
 
@@ -2328,6 +2479,15 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true) {
     const dist = Math.abs(candIdx - targetIdx);
     let score = 0;
     if (getAnatomicalRegionTag(cand) === targetTag) score += 500;
+    if (!requireImg) {
+      const cLatInfo = getLatinStructureInfo(cand.lat);
+      if (tLatInfo.words.length > 1 && cLatInfo.words.length > 1) {
+        if (cLatInfo.head === tLatInfo.head) score += 220;
+        else if (tLatInfo.family && cLatInfo.family === tLatInfo.family) score += 90;
+      } else if (tLatInfo.words.length === 1 && cLatInfo.words.length === 1) {
+        score += 180;
+      }
+    }
     const candLower = cand.ru.toLowerCase();
     const candLatLower = cand.lat.toLowerCase();
     for (const w of targetWords) {
@@ -3465,7 +3625,9 @@ function renderLatinStep() {
       setTimeout(() => { const inp = document.getElementById('latinInput'); if (inp) inp.focus(); }, 50);
     }
   } else if (mode === 'mc') {
-    const distractors = pickSmartDistractors(currentQuizItem, 3, false);
+    const distractors = isReverse
+      ? pickSmartDistractors(currentQuizItem, 3, false)
+      : pickSmartLatinDistractors(currentQuizItem, 3);
     const opts = [currentQuizItem, ...distractors].sort(() => Math.random() - 0.5);
     container.innerHTML = `
       <div class="latin-box">
