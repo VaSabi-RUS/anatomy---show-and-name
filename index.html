@@ -3197,8 +3197,7 @@ async function startNextQuestion() {
     currentChoices = [currentQuizItem, ...distractors].sort(() => Math.random() - 0.5);
     for (const ch of currentChoices) {
       const chImgs = getItemImgs(ch);
-      const rIdx = chImgs.length > 1 ? Math.floor(Math.random() * chImgs.length) : 0;
-      quizChoicePhotoSrc.set(ch.id, { src: chImgs[rIdx] || ch.img, idx: rIdx });
+      quizChoicePhotoSrc.set(ch.id, { src: chImgs[0] || ch.img, idx: 0 });
     }
   } else {
     currentChoices = [currentQuizItem];
@@ -3229,6 +3228,36 @@ function stepQuizPhoto(delta, e) {
   currentQuizPhotoIdx = (currentQuizPhotoIdx + delta + imgs.length) % imgs.length;
   const box = document.getElementById('quizSingleImgBox');
   if (box) box.innerHTML = buildQuizSinglePhotoHtml(currentQuizItem);
+}
+
+function buildQuizChoiceHtml(ch, orderIdx) {
+  const imgs = getItemImgs(ch);
+  const picked = quizChoicePhotoSrc.get(ch.id) || { src: imgs[0] || ch.img, idx: 0 };
+  const idx = Math.max(0, Math.min(picked.idx || 0, Math.max(0, imgs.length - 1)));
+  const src = imgs[idx] || picked.src || ch.img;
+  quizChoicePhotoSrc.set(ch.id, { src, idx });
+  const navHtml = imgs.length > 1
+    ? `<button type="button" class="photo-nav-btn photo-nav-prev" onclick="stepQuizChoicePhoto('${ch.id}', -1, event)" title="Предыдущее фото">◀</button>
+       <button type="button" class="photo-nav-btn photo-nav-next" onclick="stepQuizChoicePhoto('${ch.id}', 1, event)" title="Следующее фото">▶</button>
+       <span class="photo-counter">${idx + 1} / ${imgs.length}</span>`
+    : '';
+  return `<img src="${src}" alt="Вариант ${(orderIdx || 0) + 1}">
+    ${navHtml}
+    <button type="button" class="zoom-btn" onclick="zoomImage('${ch.id}', event, ${idx}, true)">🔍 Лупа</button>`;
+}
+
+function stepQuizChoicePhoto(itemId, delta, e) {
+  if (e) e.stopPropagation();
+  const orderIdx = currentChoices.findIndex(c => c.id === itemId);
+  const ch = orderIdx >= 0 ? currentChoices[orderIdx] : items.find(i => i.id === itemId);
+  if (!ch) return;
+  const imgs = getItemImgs(ch);
+  if (imgs.length <= 1) return;
+  const cur = (quizChoicePhotoSrc.get(itemId) || { idx: 0 }).idx || 0;
+  const next = (cur + delta + imgs.length) % imgs.length;
+  quizChoicePhotoSrc.set(itemId, { src: imgs[next], idx: next });
+  const el = document.getElementById('choice-' + itemId);
+  if (el) el.innerHTML = buildQuizChoiceHtml(ch, orderIdx);
 }
 
 function renderQuizArena() {
@@ -3265,11 +3294,10 @@ function renderQuizArena() {
     html += `<div class="quiz-subtitle">Этап 1 («Покажи»): выберите препарат, где выделена эта структура</div>
     <div class="img-grid">
       ${currentChoices.map((ch, idx) => {
-        const picked = quizChoicePhotoSrc.get(ch.id) || { src: ch.img, idx: 0 };
+        const hasMulti = getItemImgs(ch).length > 1;
         return `
-        <div class="img-choice" id="choice-${ch.id}" onclick="selectImageChoice('${ch.id}')">
-          <img src="${picked.src}" alt="Вариант ${idx + 1}">
-          <button type="button" class="zoom-btn" onclick="zoomImage('${ch.id}', event, ${picked.idx}, false)">🔍 Лупа</button>
+        <div class="img-choice ${hasMulti ? 'has-multi' : ''}" id="choice-${ch.id}" data-choice-id="${ch.id}" onclick="selectImageChoice('${ch.id}', event)">
+          ${buildQuizChoiceHtml(ch, idx)}
         </div>`;
       }).join('')}
     </div>`;
@@ -3302,8 +3330,7 @@ function isAnyModalOpen() {
     });
 }
 
-function attachQuizPhotoSwipe() {
-  const el = document.getElementById('quizSingleImgBox');
+function bindSwipeToPhotoBox(el, getPhotoCount, onStep) {
   if (!el || el.dataset.swipeBound === '1') return;
   el.dataset.swipeBound = '1';
 
@@ -3311,7 +3338,7 @@ function attachQuizPhotoSwipe() {
 
   el.addEventListener('touchstart', e => {
     if (isAnyModalOpen() || e.touches.length !== 1) { tracking = false; return; }
-    if (!currentQuizItem || getItemImgs(currentQuizItem).length <= 1) { tracking = false; return; }
+    if (getPhotoCount() <= 1) { tracking = false; return; }
     if (document.getElementById('quizFilter').value === 'browse') { tracking = false; return; }
     sx = e.touches[0].clientX;
     sy = e.touches[0].clientY;
@@ -3334,29 +3361,54 @@ function attachQuizPhotoSwipe() {
     // Защита от случайных свайпов: четкое горизонтальное движение >= 50px, минимум в 1.8 раза шире вертикального и быстрее 650мс
     if (dt <= 650 && Math.abs(dx) >= 50 && Math.abs(dy) < 60 && Math.abs(dx) > Math.abs(dy) * 1.8) {
       quizSwipeSuppressClickUntil = Date.now() + 350;
-      stepQuizPhoto(dx < 0 ? 1 : -1);
+      onStep(dx < 0 ? 1 : -1);
     }
   }, { passive: true });
 
   el.addEventListener('touchcancel', () => { tracking = false; }, { passive: true });
 }
 
-function selectImageChoice(id) {
-  if (stageShowPassed) return;
+function attachQuizPhotoSwipe() {
+  const singleEl = document.getElementById('quizSingleImgBox');
+  if (singleEl) {
+    bindSwipeToPhotoBox(
+      singleEl,
+      () => currentQuizItem ? getItemImgs(currentQuizItem).length : 0,
+      delta => stepQuizPhoto(delta)
+    );
+  }
+  document.querySelectorAll('#quizContent .img-choice.has-multi[data-choice-id]').forEach(el => {
+    const cid = el.getAttribute('data-choice-id');
+    bindSwipeToPhotoBox(
+      el,
+      () => {
+        const ch = currentChoices.find(c => c.id === cid);
+        return ch ? getItemImgs(ch).length : 0;
+      },
+      delta => stepQuizChoicePhoto(cid, delta)
+    );
+  });
+}
+
+function selectImageChoice(id, e) {
+  if (Date.now() < quizSwipeSuppressClickUntil) return;
+  if (e && e.target && (e.target.closest('.photo-nav-btn') || e.target.closest('.zoom-btn'))) return;
   const el = document.getElementById('choice-' + id);
+  if (!el) return;
+  // Если у карточки несколько фото — случайный тап в боковые поля рядом со стрелками не засчитываем как выбор
+  if (e && el.classList.contains('has-multi') && typeof e.clientX === 'number') {
+    const rect = el.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    if (relX < 38 || relX > rect.width - 38) return;
+  }
+  if (stageShowPassed) {
+    const picked = quizChoicePhotoSrc.get(id) || { idx: 0 };
+    zoomImage(id, e, picked.idx || 0, true);
+    return;
+  }
   if (id === currentQuizItem.id) {
     el.classList.add('correct');
     stageShowPassed = true;
-    // Если у верной структуры несколько фото — разрешаем листать все её фото после угадывания
-    const imgs = getItemImgs(currentQuizItem);
-    if (imgs.length > 1) {
-      const picked = quizChoicePhotoSrc.get(currentQuizItem.id);
-      currentQuizPhotoIdx = picked ? picked.idx : 0;
-      el.id = 'quizSingleImgBox';
-      el.classList.add('has-multi');
-      el.innerHTML = buildQuizSinglePhotoHtml(currentQuizItem);
-      attachQuizPhotoSwipe();
-    }
     renderLatinStep();
   } else {
     el.classList.add('wrong');
