@@ -31,7 +31,7 @@
   .card { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 20px; margin-bottom: 16px; box-shadow: 0 1px 3px rgba(0,0,0,0.03); }
   .row { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; }
   .col { flex: 1; min-width: 260px; }
-  select, input[type="text"], textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
+  select, input[type="text"], input[type="password"], textarea { width: 100%; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 0.95rem; background: #fff; }
   .btn { padding: 10px 16px; border-radius: 8px; border: none; font-weight: 600; font-size: 0.92rem; cursor: pointer; background: var(--primary); color: #fff; transition: 0.15s; display: inline-flex; align-items: center; justify-content: center; gap: 6px; text-decoration: none; }
   .btn:hover { background: var(--primary-hover); }
   .btn-sec { background: #e2e8f0; color: var(--text); }
@@ -1652,6 +1652,7 @@ let deferredRepeats = {}; // scopeKey -> [{ id, dueAt }]
 let quizStepCounter = 0;
 let recentQuizHistory = []; // last 3 shown items for anti-clumping
 let questionAddedImgConfusions = []; // img confusions added during current question (for rollback on override)
+let questionAddedLatinConfusions = []; // latin confusions added during current question (for rollback on override)
 
 function saveMistakes() {
   safeSetLS('anat_mistakes', JSON.stringify([...mistakes]));
@@ -1699,6 +1700,7 @@ function addLatinConfusion(targetId, wrongId) {
   const list = Array.isArray(latinConfusions[targetId]) ? latinConfusions[targetId].filter(x => x !== wrongId) : [];
   list.unshift(wrongId);
   latinConfusions[targetId] = list.slice(0, 3);
+  if (!questionAddedLatinConfusions.includes(wrongId)) questionAddedLatinConfusions.push(wrongId);
   saveLatinConfusions();
 }
 
@@ -1716,6 +1718,16 @@ function rollbackQuestionImgConfusions(targetId) {
   else delete imgConfusions[targetId];
   questionAddedImgConfusions = [];
   saveImgConfusions();
+}
+
+function rollbackQuestionLatinConfusions(targetId) {
+  if (!targetId || !questionAddedLatinConfusions.length || !Array.isArray(latinConfusions[targetId])) return;
+  const rm = new Set(questionAddedLatinConfusions);
+  const next = latinConfusions[targetId].filter(id => !rm.has(id));
+  if (next.length) latinConfusions[targetId] = next;
+  else delete latinConfusions[targetId];
+  questionAddedLatinConfusions = [];
+  saveLatinConfusions();
 }
 
 function scheduleDeferredRepeat(itemId) {
@@ -2136,12 +2148,17 @@ function retryStaticChunk(file) {
 }
 
 async function loadAllStaticSections() {
-  if (!staticManifest) return;
+  if (!staticManifest) return { total: 0, failed: 0 };
   const allChunks = [...staticChunksByFile.values()].filter(ch => !loadedStaticChunks.has(ch.file));
+  let failed = 0;
   // Грузим небольшими пачками по 4 файла, чтобы не перегружать мобильную сеть
   for (let i = 0; i < allChunks.length; i += 4) {
-    await Promise.all(allChunks.slice(i, i + 4).map(ch => ensureStaticChunkLoaded(ch)));
+    const results = await Promise.all(allChunks.slice(i, i + 4).map(ch => ensureStaticChunkLoaded(ch)));
+    for (const r of results) {
+      if (r && !r.ok) failed++;
+    }
   }
+  return { total: allChunks.length, failed };
 }
 
 
@@ -2151,6 +2168,7 @@ let localProgressUpdatedAt = parseInt(safeGetLS('anat_progress_ts_v1', '0'), 10)
 let accountDirty = safeGetLS('anat_progress_dirty_v1', '0') === '1';
 let accountSyncTimer = null;
 let isAccountSyncing = false;
+let activeAccountSyncPromise = null;
 let lastAccountPullAt = 0;
 let accountSyncState = 'idle'; // idle | pending | syncing | ok | err
 let accountSyncNote = '';
@@ -2466,6 +2484,10 @@ function applyProgressState(norm, ts, opts = {}) {
   if (roundScopeKey) {
     seenInRound = new Set(Array.isArray(roundProgressByScope[roundScopeKey]) ? roundProgressByScope[roundScopeKey] : []);
   }
+  if (opts.forceReloadQuestion) {
+    deferredRepeats = {};
+    recentQuizHistory = [];
+  }
   persistAllProgressLocal(ts || norm.updatedAt || Date.now(), Boolean(opts.markDirty));
   syncHideLearnedUI();
   populateCategorySelects();
@@ -2555,127 +2577,175 @@ async function putAccountPayloadToCloud(uid, payload) {
   return { ok: false, error: lastErr };
 }
 
+async function _doPushAccountProgress(snapUid, snapLogin, skipPullCheck = false) {
+  // Быстрая 15-байтная проверка: не обновил ли прогресс другой девайс
+  if (!skipPullCheck && Date.now() - lastAccountPullAt > 30000) {
+    const tsRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${snapUid}/updatedAt.json`, 0, 8000);
+    if (!authAccount || authAccount.uid !== snapUid) return { ok: false, error: 'Выполнен выход из аккаунта' };
+    if (tsRes.ok && typeof tsRes.data === 'number' && tsRes.data > (authAccount.lastSyncedAt || 0)) {
+      const cloudRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${snapUid}.json`, 1, 15000);
+      if (!authAccount || authAccount.uid !== snapUid) return { ok: false, error: 'Выполнен выход из аккаунта' };
+      if (cloudRes.ok && cloudRes.data) {
+        const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt));
+        const cloudNorm = normalizeProgressPayload(cloudRes.data);
+        const merged = mergeProgressNormalized(localNorm, cloudNorm);
+        applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
+      }
+    }
+    lastAccountPullAt = Date.now();
+  }
+
+  if (!authAccount || authAccount.uid !== snapUid) return { ok: false, error: 'Выполнен выход из аккаунта' };
+  const nowTs = Math.max(Date.now(), localProgressUpdatedAt);
+  const payload = buildProgressPayload(nowTs, snapLogin);
+  const putRes = await putAccountPayloadToCloud(snapUid, payload);
+  if (!authAccount || authAccount.uid !== snapUid) return { ok: false, error: 'Выполнен выход из аккаунта' };
+
+  if (!putRes.ok) {
+    accountSyncState = 'err';
+    accountSyncNote = `Ошибка сохранения (${putRes.error})`;
+    updateAccountHeaderUI();
+    return putRes;
+  }
+
+  authAccount.lastSyncedAt = nowTs;
+  saveAuthAccount();
+  lastAccountPullAt = Date.now();
+
+  if (localProgressUpdatedAt <= nowTs) {
+    localProgressUpdatedAt = nowTs;
+    accountDirty = false;
+    safeSetLS('anat_progress_ts_v1', String(nowTs));
+    safeSetLS('anat_progress_dirty_v1', '0');
+    accountSyncState = 'ok';
+    accountSyncNote = `Синхронизировано в ${formatSyncTime(nowTs)}`;
+  } else {
+    // Пока шёл запрос, пользователь успел сделать новый ход — планируем доотправку
+    accountDirty = true;
+    safeSetLS('anat_progress_dirty_v1', '1');
+    accountSyncState = 'pending';
+    accountSyncNote = 'Есть несохранённые изменения...';
+    if (accountSyncTimer) clearTimeout(accountSyncTimer);
+    accountSyncTimer = setTimeout(() => {
+      accountSyncTimer = null;
+      pushAccountProgress(false);
+    }, 1200);
+  }
+  updateAccountHeaderUI();
+  refreshAccountModalIfOpen();
+  return { ok: true };
+}
+
 async function pushAccountProgress(force = false) {
   if (!authAccount || !firebaseUrl) return { ok: false, error: 'Облако недоступно' };
+  if (activeAccountSyncPromise) {
+    if (!force) return activeAccountSyncPromise;
+    try { await activeAccountSyncPromise; } catch (e) {}
+    if (!authAccount || !firebaseUrl) return { ok: false, error: 'Облако недоступно' };
+    if (!accountDirty) return { ok: true };
+  }
   if (!force && !accountDirty) return { ok: true };
-  if (isAccountSyncing) return { ok: true };
+
+  const snapUid = authAccount.uid;
+  const snapLogin = authAccount.login;
   isAccountSyncing = true;
   accountSyncState = 'syncing';
   accountSyncNote = 'Синхронизация...';
   updateAccountHeaderUI();
 
-  try {
-    // Быстрая 15-байтная проверка: не обновил ли прогресс другой девайс
-    if (Date.now() - lastAccountPullAt > 30000) {
-      const tsRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}/updatedAt.json`, 0, 8000);
-      if (tsRes.ok && typeof tsRes.data === 'number' && tsRes.data > (authAccount.lastSyncedAt || 0)) {
-        const cloudRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}.json`, 1, 15000);
-        if (cloudRes.ok && cloudRes.data) {
-          const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt));
-          const cloudNorm = normalizeProgressPayload(cloudRes.data);
-          const merged = mergeProgressNormalized(localNorm, cloudNorm);
-          applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
-        }
-      }
-      lastAccountPullAt = Date.now();
+  const p = (async () => {
+    try {
+      return await _doPushAccountProgress(snapUid, snapLogin, false);
+    } finally {
+      isAccountSyncing = false;
+      if (activeAccountSyncPromise === p) activeAccountSyncPromise = null;
     }
-
-    const nowTs = Math.max(Date.now(), localProgressUpdatedAt);
-    const payload = buildProgressPayload(nowTs, authAccount.login);
-    const putRes = await putAccountPayloadToCloud(authAccount.uid, payload);
-    if (!putRes.ok) {
-      accountSyncState = 'err';
-      accountSyncNote = `Ошибка сохранения (${putRes.error})`;
-      updateAccountHeaderUI();
-      return putRes;
-    }
-
-    localProgressUpdatedAt = nowTs;
-    accountDirty = false;
-    authAccount.lastSyncedAt = nowTs;
-    safeSetLS('anat_progress_ts_v1', String(nowTs));
-    safeSetLS('anat_progress_dirty_v1', '0');
-    saveAuthAccount();
-    lastAccountPullAt = Date.now();
-    accountSyncState = 'ok';
-    accountSyncNote = `Синхронизировано в ${formatSyncTime(nowTs)}`;
-    updateAccountHeaderUI();
-    refreshAccountModalIfOpen();
-    return { ok: true };
-  } finally {
-    isAccountSyncing = false;
-  }
+  })();
+  activeAccountSyncPromise = p;
+  return p;
 }
 
 async function pullAccountProgress(silent = true) {
   if (!authAccount || !firebaseUrl) return { ok: false, error: 'Облако недоступно' };
-  if (isAccountSyncing) return { ok: true };
+  if (activeAccountSyncPromise) {
+    if (silent) return activeAccountSyncPromise;
+    try { await activeAccountSyncPromise; } catch (e) {}
+    if (!authAccount || !firebaseUrl) return { ok: false, error: 'Облако недоступно' };
+  }
+
+  const snapUid = authAccount.uid;
+  const snapLogin = authAccount.login;
   isAccountSyncing = true;
   if (!silent) {
     accountSyncState = 'syncing';
     accountSyncNote = 'Проверка облака...';
     updateAccountHeaderUI();
   }
-  try {
-    const tsRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}/updatedAt.json`, silent ? 0 : 1, 10000);
-    if (!tsRes.ok) {
-      if (!silent) {
-        accountSyncState = 'err';
-        accountSyncNote = `Нет связи (${tsRes.error})`;
-        updateAccountHeaderUI();
+
+  const p = (async () => {
+    try {
+      const tsRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${snapUid}/updatedAt.json`, silent ? 0 : 1, 10000);
+      if (!authAccount || authAccount.uid !== snapUid) return { ok: false, error: 'Выполнен выход из аккаунта' };
+      if (!tsRes.ok) {
+        if (!silent) {
+          accountSyncState = 'err';
+          accountSyncNote = `Нет связи (${tsRes.error})`;
+          updateAccountHeaderUI();
+        }
+        return tsRes;
       }
-      return tsRes;
-    }
-    lastAccountPullAt = Date.now();
-    const remoteTs = typeof tsRes.data === 'number' ? tsRes.data : 0;
+      lastAccountPullAt = Date.now();
+      const remoteTs = typeof tsRes.data === 'number' ? tsRes.data : 0;
 
-    if (!remoteTs) {
-      isAccountSyncing = false;
-      return await pushAccountProgress(true);
-    }
+      if (!remoteTs) {
+        return await _doPushAccountProgress(snapUid, snapLogin, true);
+      }
 
-    if (remoteTs <= (authAccount.lastSyncedAt || 0) && remoteTs <= localProgressUpdatedAt) {
+      if (remoteTs <= (authAccount.lastSyncedAt || 0) && remoteTs <= localProgressUpdatedAt) {
+        if (accountDirty) {
+          return await _doPushAccountProgress(snapUid, snapLogin, true);
+        }
+        accountSyncState = 'ok';
+        accountSyncNote = `Актуально (${formatSyncTime(authAccount.lastSyncedAt || remoteTs)})`;
+        updateAccountHeaderUI();
+        refreshAccountModalIfOpen();
+        return { ok: true };
+      }
+
+      const cloudRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${snapUid}.json`, 1, 15000);
+      if (!authAccount || authAccount.uid !== snapUid) return { ok: false, error: 'Выполнен выход из аккаунта' };
+      if (!cloudRes.ok || !cloudRes.data) {
+        if (!silent) {
+          accountSyncState = 'err';
+          accountSyncNote = `Ошибка загрузки (${cloudRes.error || 'пусто'})`;
+          updateAccountHeaderUI();
+        }
+        return { ok: false, error: cloudRes.error || 'Ошибка загрузки' };
+      }
+
+      const cloudNorm = normalizeProgressPayload(cloudRes.data);
       if (accountDirty) {
-        isAccountSyncing = false;
-        return await pushAccountProgress(true);
-      }
-      accountSyncState = 'ok';
-      accountSyncNote = `Актуально (${formatSyncTime(authAccount.lastSyncedAt || remoteTs)})`;
-      updateAccountHeaderUI();
-      refreshAccountModalIfOpen();
-      return { ok: true };
-    }
-
-    const cloudRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}.json`, 1, 15000);
-    if (!cloudRes.ok || !cloudRes.data) {
-      if (!silent) {
-        accountSyncState = 'err';
-        accountSyncNote = `Ошибка загрузки (${cloudRes.error || 'пусто'})`;
+        const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt));
+        const merged = mergeProgressNormalized(localNorm, cloudNorm);
+        applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
+        return await _doPushAccountProgress(snapUid, snapLogin, true);
+      } else {
+        applyProgressState(cloudNorm, remoteTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: false });
+        authAccount.lastSyncedAt = remoteTs;
+        saveAuthAccount();
+        accountSyncState = 'ok';
+        accountSyncNote = `Загружено из облака (${formatSyncTime(remoteTs)})`;
         updateAccountHeaderUI();
+        refreshAccountModalIfOpen();
+        return { ok: true };
       }
-      return { ok: false, error: cloudRes.error || 'Ошибка загрузки' };
-    }
-
-    const cloudNorm = normalizeProgressPayload(cloudRes.data);
-    if (accountDirty) {
-      const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt));
-      const merged = mergeProgressNormalized(localNorm, cloudNorm);
-      applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
+    } finally {
       isAccountSyncing = false;
-      return await pushAccountProgress(true);
-    } else {
-      applyProgressState(cloudNorm, remoteTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: false });
-      authAccount.lastSyncedAt = remoteTs;
-      saveAuthAccount();
-      accountSyncState = 'ok';
-      accountSyncNote = `Загружено из облака (${formatSyncTime(remoteTs)})`;
-      updateAccountHeaderUI();
-      refreshAccountModalIfOpen();
-      return { ok: true };
+      if (activeAccountSyncPromise === p) activeAccountSyncPromise = null;
     }
-  } finally {
-    isAccountSyncing = false;
-  }
+  })();
+  activeAccountSyncPromise = p;
+  return p;
 }
 
 function flushAccountProgressKeepalive() {
@@ -2980,26 +3050,26 @@ async function submitAccountAuth() {
         return;
       }
 
+      const nowTs = Date.now();
+      const payload = buildProgressPayload(nowTs, rawLogin);
+      const putRes = await putAccountPayloadToCloud(uid, payload);
+      if (!putRes.ok) {
+        accountFormMsg = { type: 'err', text: `Не удалось сохранить профиль в облако (${putRes.error}). Попробуйте ещё раз.` };
+        return;
+      }
+
       const reserveRes = await fetch(`${firebaseUrl}/user_names/${rawLogin}.json`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: 'true'
       });
       if (!reserveRes.ok) {
-        accountFormMsg = {
-          type: 'err',
-          text: (reserveRes.status === 401 || reserveRes.status === 403)
-            ? 'Этот логин уже занят. Выберите другой.'
-            : `Ошибка регистрации (HTTP ${reserveRes.status}).`
-        };
-        return;
-      }
-
-      const nowTs = Date.now();
-      const payload = buildProgressPayload(nowTs, rawLogin);
-      const putRes = await putAccountPayloadToCloud(uid, payload);
-      if (!putRes.ok) {
-        accountFormMsg = { type: 'err', text: `Логин создан, но не удалось загрузить прогресс (${putRes.error}). Попробуйте войти.` };
+        if (reserveRes.status === 401 || reserveRes.status === 403) {
+          try { await fetch(`${firebaseUrl}/users/${uid}.json`, { method: 'DELETE' }); } catch (e) {}
+          accountFormMsg = { type: 'err', text: 'Этот логин уже занят. Выберите другой.' };
+          return;
+        }
+        accountFormMsg = { type: 'err', text: `Ошибка завершения регистрации (HTTP ${reserveRes.status}). Попробуйте войти.` };
         return;
       }
 
@@ -3145,9 +3215,13 @@ async function logoutAccount() {
   if (accountSyncTimer) { clearTimeout(accountSyncTimer); accountSyncTimer = null; }
   renderAccountModalBody();
   try {
-    if (accountDirty && firebaseUrl) {
+    if (activeAccountSyncPromise) {
+      try { await activeAccountSyncPromise; } catch (e) {}
+    }
+    if (accountDirty && firebaseUrl && authAccount) {
       await pushAccountProgress(true);
     }
+    if (!authAccount) return;
     const prevLogin = authAccount.login;
     authAccount = null;
     accountDirty = false;
@@ -3166,11 +3240,13 @@ async function logoutAccount() {
 function exportProgressJson() {
   const payload = buildProgressPayload(Date.now());
   const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = blobUrl;
   const nameSuffix = authAccount ? '_' + authAccount.login : '';
   a.download = `anatomy_progress${nameSuffix}.json`;
   a.click();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 }
 
 function importProgressJson(e) {
@@ -3387,7 +3463,7 @@ function renderMistakesDrawer() {
         <button class="btn btn-sec btn-sm" onclick="toggleMistakesDrawer()">Скрыть</button>
       </div>
     </div>
-    <input type="text" id="mistakesSearchInput" value="${mistakesSearch.replace(/"/g, '&quot;')}" placeholder="Поиск по списку ошибок (рус / лат)..." oninput="mistakesSearch=this.value;updateMistakesList()" style="margin-bottom:8px">
+    <input type="text" id="mistakesSearchInput" value="${escapeHtml(mistakesSearch)}" placeholder="Поиск по списку ошибок (рус / лат)..." oninput="mistakesSearch=this.value;updateMistakesList()" style="margin-bottom:8px">
     <div id="mistakesListContainer" style="max-height:220px;overflow-y:auto"></div>
   `;
   updateMistakesList();
@@ -4913,6 +4989,7 @@ async function startNextQuestion() {
   });
   if (recentQuizHistory.length > 3) recentQuizHistory.pop();
   questionAddedImgConfusions = [];
+  questionAddedLatinConfusions = [];
 
   if (rWrap) {
     const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
@@ -5216,7 +5293,7 @@ function overrideImageMistake() {
 // === 4.5. ИНТЕРАКТИВНАЯ ЛУПА (ПК: ЗУМ + ПЕРЕТАСКИВАНИЕ, МОБИЛЬНЫЕ: АВТОСБРОС МАСШТАБА) ===
 let zoomScale = 1, panX = 0, panY = 0;
 let isPanning = false, panStartX = 0, panStartY = 0, panMoved = false;
-let initialPinchDist = 0, initialPinchScale = 1, lastTapTime = 0;
+let initialPinchDist = 0, initialPinchScale = 1, lastTapTime = 0, lastZoomTouchAt = 0;
 let zoomGalleryImgs = [], zoomGalleryIdx = 0;
 
 function updateZoomGalleryUI() {
@@ -5269,9 +5346,20 @@ function closeZoomModal() {
   }
 }
 
+function clampZoomPan() {
+  if (zoomScale <= 1) { panX = 0; panY = 0; return; }
+  const vp = document.getElementById('zoomViewport');
+  const img = document.getElementById('zoomImg');
+  const maxX = Math.max((img ? img.offsetWidth : 300) * (zoomScale - 1) * 0.55, (vp ? vp.clientWidth : 300) * 0.45);
+  const maxY = Math.max((img ? img.offsetHeight : 300) * (zoomScale - 1) * 0.55, (vp ? vp.clientHeight : 300) * 0.45);
+  panX = Math.max(-maxX, Math.min(maxX, panX));
+  panY = Math.max(-maxY, Math.min(maxY, panY));
+}
+
 function applyZoomTransform() {
   const img = document.getElementById('zoomImg');
   if (!img) return;
+  clampZoomPan();
   img.style.transform = `translate(${panX}px, ${panY}px) scale(${zoomScale})`;
   img.style.cursor = isPanning ? 'grabbing' : (zoomScale > 1 ? 'grab' : 'zoom-in');
 }
@@ -5331,6 +5419,7 @@ function setupInteractiveZoom() {
   }, { passive: false });
 
   img.addEventListener('mousedown', e => {
+    if (Date.now() - lastZoomTouchAt < 600) return;
     e.preventDefault();
     isPanning = true;
     panMoved = false;
@@ -5340,7 +5429,7 @@ function setupInteractiveZoom() {
   });
 
   window.addEventListener('mousemove', e => {
-    if (!isPanning) return;
+    if (!isPanning || Date.now() - lastZoomTouchAt < 600) return;
     if (Math.abs(e.clientX - panStartX - panX) > 4 || Math.abs(e.clientY - panStartY - panY) > 4) {
       panMoved = true;
     }
@@ -5352,7 +5441,7 @@ function setupInteractiveZoom() {
   });
 
   window.addEventListener('mouseup', e => {
-    if (!isPanning) return;
+    if (!isPanning || Date.now() - lastZoomTouchAt < 600) return;
     isPanning = false;
     const wasMoved = panMoved;
     if (!wasMoved && e.target === img) {
@@ -5372,20 +5461,27 @@ function setupInteractiveZoom() {
   });
 
   vp.addEventListener('touchstart', e => {
+    lastZoomTouchAt = Date.now();
     if (e.touches.length === 2) {
       initialPinchDist = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
       );
       initialPinchScale = zoomScale;
+      lastTapTime = 0;
+      panMoved = true;
     } else if (e.touches.length === 1) {
+      panMoved = false;
       const now = Date.now();
-      if (now - lastTapTime < 280) {
+      if (e.target === img && now - lastTapTime < 280) {
         zoomScale = zoomScale > 1 ? 1 : 2.5;
         panX = 0; panY = 0;
+        lastTapTime = 0;
+        panMoved = true;
         applyZoomTransform();
+      } else {
+        lastTapTime = now;
       }
-      lastTapTime = now;
       isPanning = true;
       panStartX = e.touches[0].clientX - panX;
       panStartY = e.touches[0].clientY - panY;
@@ -5393,8 +5489,10 @@ function setupInteractiveZoom() {
   }, { passive: true });
 
   vp.addEventListener('touchmove', e => {
+    lastZoomTouchAt = Date.now();
     if (e.touches.length === 2 && initialPinchDist > 0) {
       e.preventDefault();
+      panMoved = true;
       const dist = Math.hypot(
         e.touches[0].clientX - e.touches[1].clientX,
         e.touches[0].clientY - e.touches[1].clientY
@@ -5404,41 +5502,185 @@ function setupInteractiveZoom() {
       applyZoomTransform();
     } else if (e.touches.length === 1 && isPanning && zoomScale > 1) {
       e.preventDefault();
+      if (Math.abs(e.touches[0].clientX - panStartX - panX) > 4 || Math.abs(e.touches[0].clientY - panStartY - panY) > 4) {
+        panMoved = true;
+      }
       panX = e.touches[0].clientX - panStartX;
       panY = e.touches[0].clientY - panStartY;
       applyZoomTransform();
     }
   }, { passive: false });
 
-  vp.addEventListener('touchend', () => { isPanning = false; initialPinchDist = 0; });
+  vp.addEventListener('touchend', e => {
+    lastZoomTouchAt = Date.now();
+    if (e.touches.length === 1 && zoomScale > 1) {
+      initialPinchDist = 0;
+      isPanning = true;
+      panStartX = e.touches[0].clientX - panX;
+      panStartY = e.touches[0].clientY - panY;
+    } else if (e.touches.length === 0) {
+      isPanning = false;
+      initialPinchDist = 0;
+      if (panMoved) setTimeout(() => { panMoved = false; }, 350);
+    }
+  });
 }
 
 // === 5. ЭТАП 2 («НАЗОВИ» — ПРОВЕРКА ЛАТЫНИ) ===
-function normalizeLatin(str) {
-  return (str || '').toLowerCase()
-    .replace(/\(.*?\)/g, '')
-    .replace(/\bmm?\.\s*/g, 'musculus ')
-    .replace(/\baa?\.\s*/g, 'arteria ')
-    .replace(/\bvv?\.\s*/g, 'vena ')
-    .replace(/\bnn?\.\s*/g, 'nervus ')
-    .replace(/\bligg?\.\s*/g, 'ligamentum ')
-    .replace(/\bgland\.\s*/g, 'glandula ')
-    .replace(/\bgangl\.\s*/g, 'ganglion ')
+function normalizeLatin(str, stripParens = false) {
+  let s = (str || '').toLowerCase();
+  if (stripParens) s = s.replace(/\(.*?\)/g, ' ');
+  return s
+    .replace(/\bmm\.\s*/g, 'musculi ')
+    .replace(/\bm\.\s*/g, 'musculus ')
+    .replace(/\baa\.\s*/g, 'arteriae ')
+    .replace(/\ba\.\s*/g, 'arteria ')
+    .replace(/\bvv\.\s*/g, 'venae ')
+    .replace(/\bv\.\s*/g, 'vena ')
+    .replace(/\bnn\.\s*/g, 'nervi ')
+    .replace(/\bn\.\s*/g, 'nervus ')
+    .replace(/\bligg\.\s*/g, 'ligamenta ')
+    .replace(/\blig\.\s*/g, 'ligamentum ')
+    .replace(/\bgland\.\s*|\bgl\.\s*/g, 'glandula ')
+    .replace(/\bgangll\.\s*/g, 'ganglia ')
+    .replace(/\bgangl\.\s*|\bggl\.\s*/g, 'ganglion ')
     .replace(/\bproc\.\s*/g, 'processus ')
+    .replace(/\bforr\.\s*/g, 'foramina ')
     .replace(/\bfor\.\s*/g, 'foramen ')
     .replace(/\btub\.\s*/g, 'tuberculum ')
+    .replace(/\bartt\.\s*/g, 'articulationes ')
     .replace(/\bart\.\s*/g, 'articulatio ')
+    .replace(/\btr\.\s*/g, 'truncus ')
+    .replace(/\brr\.\s*/g, 'rami ')
+    .replace(/\br\.\s*/g, 'ramus ')
     .replace(/ae/g, 'e').replace(/oe/g, 'e')
     .replace(/[^a-z\s]/g, ' ')
     .replace(/\s+/g, ' ').trim();
 }
 
-function normalizeRussian(str) {
-  return (str || '').toLowerCase()
-    .replace(/ё/g, 'е')
-    .replace(/\(.*?\)/g, '')
+const LATIN_SIDE_WORDS = new Set(['dexter', 'sinister', 'dextra', 'sinistra', 'et']);
+
+function getValidLatinVariants(lat) {
+  const out = new Set();
+  const raw = String(lat || '').trim();
+  const base = raw.replace(/\s*\([^)]*\)/g, '').trim();
+  const nBase = normalizeLatin(base);
+  if (nBase) out.add(nBase);
+  const nAll = normalizeLatin(raw.replace(/[()]/g, ' '));
+  if (nAll) out.add(nAll);
+
+  const m = raw.match(/\(([^)]+)\)/);
+  if (m) {
+    const inner = m[1].trim();
+    const before = raw.slice(0, m.index).trim();
+    const after = raw.slice(m.index + m[0].length).trim();
+    const innerWords = inner.toLowerCase().split(/[\s,]+/).filter(Boolean);
+    const beforeWords = before ? before.split(/\s+/) : [];
+
+    if (innerWords.length && innerWords.every(w => LATIN_SIDE_WORDS.has(w))) {
+      for (const w of innerWords) {
+        if (w === 'et') continue;
+        const alt = (beforeWords.length && LATIN_SIDE_WORDS.has(beforeWords[beforeWords.length - 1].toLowerCase()))
+          ? [...beforeWords.slice(0, -1), w, after].filter(Boolean).join(' ')
+          : [before, w, after].filter(Boolean).join(' ');
+        const nAlt = normalizeLatin(alt);
+        if (nAlt) out.add(nAlt);
+      }
+    } else if (innerWords.length === 1) {
+      if (beforeWords.length) {
+        const alt = [...beforeWords.slice(0, -1), inner, after].filter(Boolean).join(' ');
+        const nAlt = normalizeLatin(alt);
+        if (nAlt) out.add(nAlt);
+      }
+      if (beforeWords.length <= 1 || inner.toLowerCase() === 'pyramis') {
+        const nIn = normalizeLatin(inner);
+        if (nIn) out.add(nIn);
+      }
+    } else if (innerWords.length > 1) {
+      const nIn = normalizeLatin(inner);
+      if (nIn) out.add(nIn);
+      if (beforeWords.length && innerWords[0] === 'molaris') {
+        const nComb = normalizeLatin(beforeWords[0] + ' ' + inner);
+        if (nComb) out.add(nComb);
+      }
+    }
+  }
+  return out;
+}
+
+function isLatinInputMatch(userInput, targetLat) {
+  const userNorm = normalizeLatin(userInput);
+  if (!userNorm) return false;
+  const variants = getValidLatinVariants(targetLat);
+  if (variants.has(userNorm)) return true;
+  // Допускаем, если студент написал "gangl." для множественного "ganglia"
+  if (userNorm.startsWith('ganglion ') && variants.has('ganglia ' + userNorm.slice(9))) return true;
+  return false;
+}
+
+function normalizeRussian(str, stripParens = false) {
+  let s = (str || '').toLowerCase().replace(/ё/g, 'е');
+  if (stripParens) s = s.replace(/\(.*?\)/g, ' ');
+  return s
     .replace(/[^а-яa-z0-9\s]/g, ' ')
     .replace(/\s+/g, ' ').trim();
+}
+
+const RU_PAREN_HINT_RX = /^(на |в |1 |2 |ii |iii |iv |v |vi |vii |ix |x |xi |xii |правая|правый|правого|левая|левый|левого|запяст|череп|позвоноч|кист|стоп|гортан|брюшин|мозг|сердц|колен|предсерд|бедр|межпозвон|печен|тверд|лучев|конечн|средний мозг|ромбовид|моста|четырехглав|преддвери)/i;
+
+function getValidRussianVariants(ru) {
+  const out = new Set();
+  const raw = String(ru || '').trim();
+  const base = raw.replace(/\s*\([^)]*\)/g, '').trim();
+  const nBase = normalizeRussian(base);
+  if (nBase) out.add(nBase);
+  const nAll = normalizeRussian(raw.replace(/[()]/g, ' '));
+  if (nAll) out.add(nAll);
+
+  // Варианты со слэшем (например: "Наружные/внутренние межреберные мышцы")
+  if (base.includes('/')) {
+    const tokens = base.split(/\s+/);
+    const slashIdx = tokens.findIndex(t => t.includes('/'));
+    if (slashIdx >= 0) {
+      for (const part of tokens[slashIdx].split('/')) {
+        if (!part) continue;
+        const alt = [...tokens.slice(0, slashIdx), part, ...tokens.slice(slashIdx + 1)].join(' ');
+        const nAlt = normalizeRussian(alt);
+        if (nAlt) out.add(nAlt);
+      }
+    }
+  }
+
+  // Синонимы в скобках (например: "Шопаров сустав", "сухожильный шлем", "каменистая часть височной кости")
+  const m = raw.match(/\(([^)]+)\)/);
+  if (m) {
+    const inner = m[1].trim();
+    const before = raw.slice(0, m.index).trim();
+    const after = raw.slice(m.index + m[0].length).trim();
+    if (inner && !RU_PAREN_HINT_RX.test(inner)) {
+      if (!after) {
+        const nIn = normalizeRussian(inner);
+        if (nIn && nIn.length >= 6) out.add(nIn);
+      } else {
+        const beforeWords = before ? before.split(/\s+/) : [];
+        const alt1 = [inner, after].join(' ');
+        const nAlt1 = normalizeRussian(alt1);
+        if (nAlt1) out.add(nAlt1);
+        if (beforeWords.length > 1) {
+          const alt2 = [...beforeWords.slice(0, -1), inner, after].join(' ');
+          const nAlt2 = normalizeRussian(alt2);
+          if (nAlt2) out.add(nAlt2);
+        }
+      }
+    }
+  }
+  return out;
+}
+
+function isRussianInputMatch(userInput, targetRu) {
+  const userNorm = normalizeRussian(userInput);
+  if (!userNorm) return false;
+  return getValidRussianVariants(targetRu).has(userNorm);
 }
 
 function renderLatinStep() {
@@ -5528,15 +5770,11 @@ function checkLatinInput() {
   const ruInp = document.getElementById('ruInput');
   const chkBtn = document.getElementById('checkLatinBtn');
 
-  const userNorm = normalizeLatin(inp.value);
-  const targetNorm = normalizeLatin(currentQuizItem.lat);
-  const latOk = Boolean(userNorm && (userNorm === targetNorm || (targetNorm.includes(userNorm) && userNorm.length >= 5)));
+  const latOk = isLatinInputMatch(inp.value, currentQuizItem.lat);
   const fb = document.getElementById('latinFeedback');
 
   if (isReverse) {
-    const userRu = normalizeRussian(ruInp ? ruInp.value : '');
-    const targetRu = normalizeRussian(currentQuizItem.ru);
-    const ruOk = Boolean(userRu && (userRu === targetRu || (targetRu.includes(userRu) && userRu.length >= 4)));
+    const ruOk = isRussianInputMatch(ruInp ? ruInp.value : '', currentQuizItem.ru);
 
     if (ruOk && latOk) {
       latinStepAnswered = true;
@@ -5616,8 +5854,17 @@ function overrideAsCorrect() {
   lastAnswerWrong = false;
   currentQuestionRecorded = true;
   cancelDeferredRepeat(currentQuizItem.id);
-  clearPersonalConfusion(currentQuizItem.id);
-  mistakes.delete(currentQuizItem.id);
+  const isMistakesMode = document.getElementById('quizFilter').value === 'mistakes';
+  if (isMistakesMode) {
+    mistakes.delete(currentQuizItem.id);
+    clearPersonalConfusion(currentQuizItem.id);
+  } else {
+    rollbackQuestionImgConfusions(currentQuizItem.id);
+    rollbackQuestionLatinConfusions(currentQuizItem.id);
+    if (!wasInMistakesBefore) {
+      mistakes.delete(currentQuizItem.id);
+    }
+  }
   saveSessionStats();
   saveMistakes();
   updateStatsUI();
@@ -5737,8 +5984,10 @@ function recordResult(isOk) {
       statCorrect++;
       currentQuestionRecorded = true;
     }
-    mistakes.delete(currentQuizItem.id);
-    clearPersonalConfusion(currentQuizItem.id);
+    if (document.getElementById('quizFilter').value === 'mistakes') {
+      mistakes.delete(currentQuizItem.id);
+      clearPersonalConfusion(currentQuizItem.id);
+    }
     cancelDeferredRepeat(currentQuizItem.id);
     lastAnswerWrong = false;
   }
@@ -5762,6 +6011,7 @@ const annotCtx = annotCanvas.getContext('2d');
 let baseImage = null;
 let shapes = [];
 let redoStack = [];
+let clearedShapesBackup = null;
 let currentTool = 'blackbox';
 let isDrawing = false, startX = 0, startY = 0, currentPath = [];
 let pendingText = null;
@@ -5935,6 +6185,7 @@ function commitPendingText() {
   pendingText = null;
   isDraggingText = false;
   if (inp) inp.value = '';
+  clearedShapesBackup = null;
   redoStack = [];
   updateRedoBtn();
   redrawCanvas();
@@ -6060,6 +6311,7 @@ function applySelectEdPhotoSlot(idx) {
   cancelPendingText();
   shapes = [];
   redoStack = [];
+  clearedShapesBackup = null;
   updateRedoBtn();
   resetEdZoom();
   if (edPhotoIdx < imgs.length) {
@@ -6138,6 +6390,7 @@ function applySelectItemForEdit(id) {
   cancelPendingText();
   shapes = [];
   redoStack = [];
+  clearedShapesBackup = null;
   updateRedoBtn();
   resetEdZoom();
   const imgs = getItemImgs(it);
@@ -6168,6 +6421,7 @@ function loadImageToCanvas(src, markDirty = false) {
     if (edTxtInp) edTxtInp.value = '';
     shapes = [];
     redoStack = [];
+    clearedShapesBackup = null;
     updateRedoBtn();
     resetEdZoom();
     if (markDirty) edBaseChanged = true;
@@ -6493,6 +6747,7 @@ function handleEdPointerEnd(e, isCancel) {
     shapes.push({ type: currentTool, pts: currentPath, color: col, width: wid }); addedShape = true;
   }
   if (addedShape) {
+    clearedShapesBackup = null;
     redoStack = [];
     updateRedoBtn();
   }
@@ -6513,7 +6768,16 @@ function undoCanvas() {
     cancelPendingText();
     return;
   }
+  if (!shapes.length && clearedShapesBackup && clearedShapesBackup.length) {
+    shapes = clearedShapesBackup;
+    clearedShapesBackup = null;
+    redoStack = [];
+    updateRedoBtn();
+    redrawCanvas();
+    return;
+  }
   if (!shapes.length) return;
+  clearedShapesBackup = null;
   redoStack.push(shapes.pop());
   updateRedoBtn();
   redrawCanvas();
@@ -6521,6 +6785,7 @@ function undoCanvas() {
 
 function redoCanvas() {
   if (!redoStack.length) return;
+  clearedShapesBackup = null;
   shapes.push(redoStack.pop());
   updateRedoBtn();
   redrawCanvas();
@@ -6528,6 +6793,7 @@ function redoCanvas() {
 
 function clearAnnotations() {
   cancelPendingText();
+  if (shapes.length) clearedShapesBackup = shapes.slice();
   shapes = [];
   redoStack = [];
   updateRedoBtn();
@@ -6683,6 +6949,7 @@ async function deleteCurrentPhoto() {
   cancelPendingText();
   shapes = [];
   redoStack = [];
+  clearedShapesBackup = null;
   updateRedoBtn();
   resetEdZoom();
   edBaseChanged = false;
@@ -6727,7 +6994,7 @@ async function syncFromFirebase() {
         const existing = items.find(i => i.cat === data.cat && i.ru.trim().toLowerCase() === targetRu);
         const cImgs = extractImgsFromData(data);
         if (existing) {
-          if (cImgs.length) setItemImgs(existing, cImgs);
+          setItemImgs(existing, cImgs);
           if (data.lat) existing.lat = data.lat;
           if (existing.id !== id) needsCloudReindex = true;
         } else {
@@ -6807,7 +7074,15 @@ async function exportStaticSectionsZip() {
   }
   try {
     await ensureJSZip();
-    if (staticManifest) await loadAllStaticSections();
+    if (staticManifest) {
+      const st = await loadAllStaticSections();
+      if (st && st.failed > 0) {
+        if (!confirm(`Не удалось загрузить ${st.failed} из ${st.total} пакетов фото. Продолжить экспорт без них?`)) {
+          if (btn) { btn.textContent = origText; btn.disabled = false; }
+          return;
+        }
+      }
+    }
 
     const totalAvailable = items.filter(i => i.img).length;
     if (!totalAvailable) {
@@ -6870,10 +7145,12 @@ async function exportStaticSectionsZip() {
     dataDir.file('manifest.json', JSON.stringify(manifest));
 
     const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE' });
+    const blobUrl = URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob);
+    a.href = blobUrl;
     a.download = 'data_sections.zip';
     a.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 
     if (btn) {
       btn.textContent = `✅ Архив скачан (${totalPhotos} фото, ${totalFiles} файлов)`;
@@ -6890,8 +7167,13 @@ async function downloadStandaloneHtml() {
   const origText = dlBtn ? dlBtn.textContent : '';
   if (staticManifest) {
     if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Загрузка всех разделов...'; }
-    await loadAllStaticSections();
+    const st = await loadAllStaticSections();
     if (dlBtn) { dlBtn.textContent = origText; dlBtn.disabled = false; }
+    if (st && st.failed > 0) {
+      if (!confirm(`Не удалось загрузить ${st.failed} из ${st.total} пакетов фото из-за сбоя сети. Скачать файл всё равно (часть фото будет отсутствовать)?`)) {
+        return;
+      }
+    }
   }
 
   const packed = {};
@@ -6912,6 +7194,8 @@ async function downloadStandaloneHtml() {
   });
   const expAccBtn = clone.querySelector('#accountHeaderBtn');
   if (expAccBtn) { expAccBtn.classList.remove('logged-in'); expAccBtn.textContent = '👤 Войти'; }
+  const expHideChip = clone.querySelector('#hideLearnedChip');
+  if (expHideChip) expHideChip.classList.remove('active');
   const expCanvas = clone.querySelector('#edCanvas');
   if (expCanvas) expCanvas.style.transform = '';
   const expRedoBtn = clone.querySelector('#redoBtn');
@@ -6948,21 +7232,25 @@ async function downloadStandaloneHtml() {
   const eTag = '/*' + '__DB_END__' + '*/';
   const replacement = `${sTag}\nconst SAVED_FIREBASE_URL = ${JSON.stringify(firebaseUrl || '')};\nconst INITIAL_COMPACT_DB = ${JSON.stringify(packed)};\n${eTag}`;
   const regex = new RegExp('\\/\\*__DB_START__\\*\\/[\\s\\S]*?\\/\\*__DB_END__\\*\\/');
-  htmlSource = '<!DOCTYPE html>\n' + htmlSource.replace(regex, replacement);
+  htmlSource = '<!DOCTYPE html>\n' + htmlSource.replace(regex, () => replacement);
 
   const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
+  const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = blobUrl;
   a.download = 'index.html';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 }
 
 function exportJsonBackup() {
   const blob = new Blob([JSON.stringify(items)], { type: 'application/json' });
+  const blobUrl = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob);
+  a.href = blobUrl;
   a.download = 'anatomy_backup.json';
   a.click();
+  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
 }
 
 function importJsonBackup(e) {
@@ -6972,16 +7260,26 @@ function importJsonBackup(e) {
   reader.onload = ev => {
     try {
       const imported = JSON.parse(ev.target.result);
+      if (!Array.isArray(imported)) throw new Error('Неверный формат');
       let added = 0;
+      const existingIds = new Set(items.map(i => i.id));
       for (const inc of imported) {
-        const match = items.find(i => (i.ru === inc.ru && i.cat === inc.cat) || i.id === inc.id);
+        if (!inc || typeof inc !== 'object') continue;
+        const incRu = typeof inc.ru === 'string' ? inc.ru.trim().toLowerCase() : '';
+        const match = (incRu && inc.cat)
+          ? items.find(i => i.cat === inc.cat && i.ru.trim().toLowerCase() === incRu)
+          : (inc.id ? items.find(i => i.id === inc.id) : null);
         const incImgs = extractImgsFromData(inc);
         if (match) {
           if (incImgs.length) { setItemImgs(match, incImgs); added++; }
           if (inc.lat) match.lat = inc.lat;
-        } else {
-          setItemImgs(inc, incImgs);
-          items.push(inc);
+        } else if (inc.ru) {
+          let newId = (inc.id && !existingIds.has(inc.id)) ? String(inc.id) : ('imp_' + Date.now() + '_' + (added));
+          while (existingIds.has(newId)) newId += '_1';
+          existingIds.add(newId);
+          const itemObj = { id: newId, cat: inc.cat || 'Остеология', ru: inc.ru, lat: inc.lat || '', img: null, imgs: [] };
+          setItemImgs(itemObj, incImgs);
+          items.push(itemObj);
           added++;
         }
       }
