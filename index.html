@@ -2867,9 +2867,9 @@ function renderAccountModalBody() {
         </div>
         <div class="row" style="gap:8px;justify-content:space-between">
           <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Бэкап (.JSON)</button>
+            <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Скачать данные (.JSON)</button>
             <label class="btn btn-sec btn-sm" style="cursor:pointer">
-              📂 Восстановить (.JSON)
+              📂 Загрузить данные (.JSON)
               <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
             </label>
           </div>
@@ -2919,11 +2919,11 @@ function renderAccountModalBody() {
       </button>
     </div>
     <div class="acc-divider">
-      <div style="font-size:0.8rem;font-weight:700;color:var(--muted);margin-bottom:6px">ЛОКАЛЬНЫЙ БЭКАП БЕЗ АККАУНТА</div>
+      <div style="font-size:0.8rem;font-weight:700;color:var(--muted);margin-bottom:6px">СОХРАНЕНИЕ ДАННЫХ БЕЗ АККАУНТА</div>
       <div class="row" style="gap:8px">
-        <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Сохранить прогресс в файл</button>
+        <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Скачать данные (.JSON)</button>
         <label class="btn btn-sec btn-sm" style="cursor:pointer">
-          📂 Загрузить из файла
+          📂 Загрузить данные (.JSON)
           <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
         </label>
       </div>
@@ -2934,7 +2934,7 @@ function renderAccountModalBody() {
 async function submitAccountAuth() {
   if (accountBusy) return;
   if (!firebaseUrl) {
-    accountFormMsg = { type: 'err', text: 'Облачная база не подключена — в офлайн-режиме используйте локальный бэкап в файл.' };
+    accountFormMsg = { type: 'err', text: 'Облачная база не подключена — в офлайн-режиме вы можете скачать или загрузить данные вручную.' };
     renderAccountModalBody();
     return;
   }
@@ -3181,7 +3181,7 @@ function importProgressJson(e) {
     try {
       const parsed = JSON.parse(ev.target.result);
       if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (!Array.isArray(parsed.learned) && !Array.isArray(parsed.mistakes) && !Array.isArray(parsed.customDecks))) {
-        accountFormMsg = { type: 'err', text: 'Этот файл не похож на резервную копию прогресса.' };
+        accountFormMsg = { type: 'err', text: 'Этот файл не похож на файл с данными прогресса.' };
         renderAccountModalBody();
         return;
       }
@@ -3191,7 +3191,7 @@ function importProgressJson(e) {
       if (authAccount && firebaseUrl) {
         await pushAccountProgress(true);
       }
-      accountFormMsg = { type: 'ok', text: `Прогресс восстановлен (изучено: ${norm.learned.length}, ошибок: ${norm.mistakes.length}, колод: ${norm.customDecks.length}).` };
+      accountFormMsg = { type: 'ok', text: `Данные загружены (изучено: ${norm.learned.length}, ошибок: ${norm.mistakes.length}, колод: ${norm.customDecks.length}).` };
       renderAccountModalBody();
     } catch (err) {
       accountFormMsg = { type: 'err', text: 'Ошибка чтения файла прогресса JSON.' };
