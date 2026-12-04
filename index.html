@@ -1567,13 +1567,14 @@ let hideLearned = localStorage.getItem('anat_hide_learned_v1') === '1';
 let customDecks = loadCustomDecks();
 let roundProgressByScope = loadJsonMap('anat_rounds_v1');
 let itemSeenCounts = loadJsonMap('anat_seen_counts_v1');
-let personalConfusions = loadJsonMap('anat_confusions_v1');
+let imgConfusions = loadJsonMap('anat_img_confusions_v1');
+let latinConfusions = loadJsonMap('anat_lat_confusions_v1');
 let seenInRound = new Set();
 let roundScopeKey = '';
 let deferredRepeats = {}; // scopeKey -> [{ id, dueAt }]
 let quizStepCounter = 0;
 let recentQuizHistory = []; // last 3 shown items for anti-clumping
-let questionAddedConfusions = []; // confusions added during current question (for rollback on override)
+let questionAddedImgConfusions = []; // img confusions added during current question (for rollback on override)
 
 function loadJsonMap(key) {
   try {
@@ -1592,33 +1593,45 @@ function saveItemSeenCounts() {
   try { localStorage.setItem('anat_seen_counts_v1', JSON.stringify(itemSeenCounts)); } catch (e) {}
 }
 
-function savePersonalConfusions() {
-  try { localStorage.setItem('anat_confusions_v1', JSON.stringify(personalConfusions)); } catch (e) {}
+function saveImgConfusions() {
+  try { localStorage.setItem('anat_img_confusions_v1', JSON.stringify(imgConfusions)); } catch (e) {}
 }
 
-function addPersonalConfusion(targetId, wrongId) {
+function saveLatinConfusions() {
+  try { localStorage.setItem('anat_lat_confusions_v1', JSON.stringify(latinConfusions)); } catch (e) {}
+}
+
+function addImgConfusion(targetId, wrongId) {
   if (!targetId || !wrongId || targetId === wrongId) return;
-  const list = Array.isArray(personalConfusions[targetId]) ? personalConfusions[targetId].filter(x => x !== wrongId) : [];
+  const list = Array.isArray(imgConfusions[targetId]) ? imgConfusions[targetId].filter(x => x !== wrongId) : [];
   list.unshift(wrongId);
-  personalConfusions[targetId] = list.slice(0, 3);
-  if (!questionAddedConfusions.includes(wrongId)) questionAddedConfusions.push(wrongId);
-  savePersonalConfusions();
+  imgConfusions[targetId] = list.slice(0, 3);
+  if (!questionAddedImgConfusions.includes(wrongId)) questionAddedImgConfusions.push(wrongId);
+  saveImgConfusions();
+}
+
+function addLatinConfusion(targetId, wrongId) {
+  if (!targetId || !wrongId || targetId === wrongId) return;
+  const list = Array.isArray(latinConfusions[targetId]) ? latinConfusions[targetId].filter(x => x !== wrongId) : [];
+  list.unshift(wrongId);
+  latinConfusions[targetId] = list.slice(0, 3);
+  saveLatinConfusions();
 }
 
 function clearPersonalConfusion(targetId) {
-  if (!targetId || !personalConfusions[targetId]) return;
-  delete personalConfusions[targetId];
-  savePersonalConfusions();
+  if (!targetId) return;
+  if (imgConfusions[targetId]) { delete imgConfusions[targetId]; saveImgConfusions(); }
+  if (latinConfusions[targetId]) { delete latinConfusions[targetId]; saveLatinConfusions(); }
 }
 
-function rollbackQuestionConfusions(targetId) {
-  if (!targetId || !questionAddedConfusions.length || !Array.isArray(personalConfusions[targetId])) return;
-  const rm = new Set(questionAddedConfusions);
-  const next = personalConfusions[targetId].filter(id => !rm.has(id));
-  if (next.length) personalConfusions[targetId] = next;
-  else delete personalConfusions[targetId];
-  questionAddedConfusions = [];
-  savePersonalConfusions();
+function rollbackQuestionImgConfusions(targetId) {
+  if (!targetId || !questionAddedImgConfusions.length || !Array.isArray(imgConfusions[targetId])) return;
+  const rm = new Set(questionAddedImgConfusions);
+  const next = imgConfusions[targetId].filter(id => !rm.has(id));
+  if (next.length) imgConfusions[targetId] = next;
+  else delete imgConfusions[targetId];
+  questionAddedImgConfusions = [];
+  saveImgConfusions();
 }
 
 function scheduleDeferredRepeat(itemId) {
@@ -1982,7 +1995,7 @@ async function initStaticData(hasEmbeddedPhotos) {
       badge.style.background = '#dcfce7';
       badge.style.color = '#166534';
     }
-    startNextQuestion();
+    if (activeTab === 'quiz') startNextQuestion();
     return true;
   } catch (e) {
     return false;
@@ -2249,7 +2262,7 @@ function updateMistakesList() {
   }
   listBox.innerHTML = filtered.map(it => `
     <div class="mistake-row">
-      <span><b>${it.ru}</b> <i style="color:var(--muted)">(${it.lat})</i></span>
+      <span><b>${escapeHtml(it.ru)}</b> <i style="color:var(--muted)">(${escapeHtml(it.lat)})</i></span>
       <button class="btn btn-sec btn-sm" onclick="removeSingleMistake('${it.id}')">✕ Убрать</button>
     </div>
   `).join('');
@@ -2257,6 +2270,9 @@ function updateMistakesList() {
 
 function removeSingleMistake(id) {
   mistakes.delete(id);
+  for (const k of Object.keys(deferredRepeats)) {
+    deferredRepeats[k] = deferredRepeats[k].filter(entry => entry.id !== id);
+  }
   localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
   updateMistakesOption();
   if (document.getElementById('quizFilter').value === 'mistakes') startNextQuestion();
@@ -2275,6 +2291,7 @@ function closeClearMistakesModal() {
 function clearAllMistakes() {
   closeClearMistakesModal();
   mistakes.clear();
+  deferredRepeats = {};
   mistakesSearch = '';
   statCorrect = 0;
   statWrong = 0;
@@ -2287,6 +2304,7 @@ function switchTab(tab) {
   if (tab !== activeTab && activeTab === 'editor' && hasUnsavedEditorChanges()) {
     pendingTab = tab;
     pendingEdId = null;
+    pendingPhotoIdx = null;
     document.getElementById('unsavedModal').classList.remove('hidden');
     return;
   }
@@ -2332,57 +2350,73 @@ function getAnatomicalRegionTag(it) {
   const cat = it.cat;
   let regions = null;
 
-  if (cat === 'Остеология' || cat === 'Артрология') {
+  if (cat === 'Остеология') {
     regions = [
-      ['verteb', /позвон|atlant|axis|vertebr|крестц|sacr|остистый отросток|поперечный отросток|суставной отросток|фиброзное кольцо|студенистое ядро|межостист|желтая связка|надостн.*связк/],
-      ['thorax_bone', /ребр|cost|грудин|stern|мечевидн|xiphoid/],
-      ['leg_foot', /большеберц|малоберц|лодыжк|tibi|fibul|malleol|таран|пяточ|предплюсн|плюсн|кубовидн|cuneiform|стоп|tali|calcane|tars|pedis|cuboideum|голен|подошв/],
+      ['sacrum', /крестц|sacr/],
+      ['verteb', /позвон|atlant|axis|vertebr|остистый отросток|поперечный отросток|суставной отросток/],
+      ['sternum', /грудин|stern|мечевидн|xiphoid/],
+      ['ribs', /ребр|cost/],
+      ['foot', /таран|пяточ|предплюсн|плюсн|кубовидн|cuneiform|стоп|\btali\b|calcane|tars|pedis|cuboideum/],
+      ['scapula', /лопатк|scapul|акромион|acromi|клювовидн/],
+      ['humerus', /плечев|humer/],
+      ['radius', /лучев|radi/],
+      ['ulna', /локтев|ulna|olecran/],
+      ['hand', /запяст|пястн|кист|фаланг.*кист|carpi|manus/],
+      ['pelvis', /тазов|подвздош|седалищ|лобков|вертлуж|запират|iliac|ischia|pubic|acetabul|obturat/],
+      ['femur', /бедрен|femor|вертел|trochant|надколен|patell/],
+      ['tibia_fibula', /большеберц|малоберц|лодыжк|tibi|fibul|malleol/],
+      ['temporal', /височн|temporal|барабан|tympan|сосцевид|mastoid|сонн.*канал|carotic|слухов|acustic/],
       ['mandible', /нижней челюст|mandibul|подбородоч|mental/],
       ['maxilla', /верхней челюст|maxill|гаймор|infraorbit/],
       ['frontal', /лобн|frontal|глабелл|glabell|надглазнич/],
       ['sphenoid', /клиновидн|sphenoid|седл|sell|гипофизар|крыловидн|pteryg|зрительный канал|круглое отверстие|овальное отверстие|остистое отверстие/],
-      ['temporal', /височн|temporal|барабан|tympan|сосцевид|mastoid|сонн.*канал|carotic|слухов|acustic/],
       ['occipital', /затылоч|occipit|подъязычного нерва/],
-      ['skull_other', /череп|crani|шов|sutura|решетчат|ethmoid|слезн.*кост|сошник|носов.*кост|небн.*кост|palatin|твердое небо|резцовый канал|хоан|скулов|синус|яремн.*отверст|рван|hyoid|подъязычной кости|глазничн.*щель|скат на черепе/],
+      ['skull_other', /череп|\bcrani|шов|sutura|решетчат|ethmoid|слезн.*кост|сошник|носов.*кост|небн.*кост|palatin|твердое небо|резцовый канал|хоан|скулов|синус|яремн.*отверст|рван|hyoid|подъязычной кости|глазничн.*щель|скат на черепе/]
+    ];
+  } else if (cat === 'Артрология') {
+    regions = [
+      ['skull_other', /череп|\bcrani|шов|sutura/],
+      ['pelvis', /тазов|тазобедр|головки бедренн|capitis femoris|подвздош|седалищ|лобков|вертлуж|запират|крестцово-|iliac|ischia|pubic|acetabul|obturat|sacro/],
+      ['verteb', /позвон|atlant|axis|vertebr|фиброзное кольцо|студенистое ядро|межостист|желтая связка|надостн.*связк/],
+      ['thorax_bone', /ребр|cost|грудин|stern/],
+      ['knee', /колен|надколен|мениск|крестообразн|patell|menisc|cruciat|genus/],
       ['shoulder', /лопатк|scapul|акромион|acromi|ключиц|clavicul|плечевого сустава|суставная губа|клювовидно/],
-      ['humerus', /плечев|humer/],
-      ['forearm_hand', /лучев|radi|локтев|ulna|olecran|предплеч|antebrach|запяст|пястн|кист|фаланг.*кист|carpi|manus/],
-      ['pelvis', /тазов|подвздош|седалищ|лобков|вертлуж|запират|тазобедр|iliac|ischia|pubic|acetabul|obturat|крестцово-/],
-      ['femur', /бедрен|femor|вертел|trochant|надколен|patell|колен|мениск|крестообразн/]
+      ['forearm_hand', /лучев|radi|локтев|ulna|предплеч|antebrach|запяст|carpi/],
+      ['leg_foot', /большеберц|малоберц|голен|стоп|предплюсн|плюсн|подошв|tibi|fibul|tars|plantar|cruris|bifurcat|deltoideum|голеностоп/]
     ];
   } else if (cat === 'Миология') {
     regions = [
-      ['head_neck_musc', /лестнич|scalen|подъязыч|hyoid|грудино-ключич|грудино-щит|жевательн|височн.*мышц|крыловидн.*мышц|круговая|скулов.*мышц|щечн|губ|шлем|aponeur|треугольник|лобное брюшко|двубрюшн/],
+      ['head_neck_musc', /лестнич|scalen|подъязыч|hyoid|грудино-ключич|грудино-щит|жевательн|височн.*мышц|крыловидн.*мышц|круговая|скулов.*мышц|щечн|губ|шлем|galea aponeurotica|треугольник|лобное брюшко|двубрюшн/],
       ['trunk_musc', /трапециевид|широчайш|ромбовид|выпрямляющ|лопатку|грудн.*мышц|зубчат|межребер|диафрагм|diaphragm|живот|abdomin|пахов|inguin|пищеводное|аортальное|полой вены/],
-      ['upper_limb_musc', /дельтовид|надостн|подостн|подлопаточ|кругл.*мышц|двуглав.*плеч|клювовидно|подмышечн|трехсторон|четырехсторон|плече-мышеч|локтев|запяст|пальцев.*кист|большого пальца.*кист|большой палец.*кист|пронатор|супинатор|мизинц|червеобразн|межкостн|удерживатель сгибател|удерживатель разгибател/],
-      ['lower_limb_musc', /пояснич|лакун|ягодич|glute|грушевид|piriform|портняж|четырехглав|приводящ|тонкая|гребенчат|бедр|полусухожил|полуперепонч|голен|икронож|камбаловид|стоп|малоберцов|большеберцов|подошвен|широкую фасцию|широкая фасция|подкожная щель/]
+      ['upper_limb_musc', /дельтовид|надостн|подостн|подлопаточ|кругл.*мышц|двуглав.*плеч|2-х главой.*плеч|bicipitis brachii|клювовидно|подмышечн|трехсторон|четырехсторон|плече-мышеч|локтев|запяст|пальцев.*кист|большого пальца.*кист|большой палец.*кист|pollicis|пронатор|супинатор|мизин|червеобразн|межкостн|удерживатель сгибател|удерживатель разгибател/],
+      ['lower_limb_musc', /пояснич|лакун|ягодич|glute|грушевид|piriform|портняж|четырехглав|приводящ|тонкая|гребенчат|бедр|полусухожил|полуперепонч|голен|икронож|камбаловид|стоп|малоберцов|большеберцов|подошвен|plantaris|широкую фасцию|широкая фасция|подкожная щель/]
     ];
   } else if (cat === 'Пищеварительная система') {
     regions = [
-      ['mouth_pharynx', /слюнн|зуб|резц|клык|dent|язык|lingua|миндалин|tonsill|неб|palat|глотк|pharyn|трубн|слуховой|пищевод|esophag/],
-      ['stomach', /желуд|gastr|привратник|pylor/],
-      ['intestine', /кишк|duoden|jejun|ile|caec|аппендикс|отросток|appendix|ободоч|colon|гаустр|лента|полулунные|прямая/],
+      ['mouth_pharynx', /слюнн|околоушн|зуб|резц|клык|dent|язык|lingua|миндалин|tonsill|неб|palat|глотк|pharyn|трубн|слуховой|пищевод|esophag/],
+      ['peritoneum', /брыжейк|mesent|mesocolon|mesoappendix|большой сальник|малый сальник|сальников.*отверсти|сумк|bursa|углублен|excavat|синус.*брюшин|латеральный канал/],
       ['liver_pancreas', /печен|hepat|желчн|biliar|пузырн|cystic|choledoch|поджелудоч|pancrea/],
-      ['peritoneum', /сальник|oment|брыжейк|mesent|mesocol|сумк|bursa|углублен|excavat|синус.*брюшин|латеральный канал/]
+      ['stomach', /желуд|gastr|привратник|pylor/],
+      ['intestine', /кишк|duoden|jejun|ile|caec|аппендикс|отросток|отростки|appendix|appendices|ободоч|colon|гаустр|лента|полулунные|прямая/]
     ];
   } else if (cat === 'Дыхательная система') {
     regions = [
-      ['nose_larynx', /носов|nasi|хоан|гортан|laryn|щитовидн|перстневид|черпаловид|надгортан|голосов|thyroid|cricoid|aryten|glott|преддверия/],
-      ['trachea_lungs', /трахе|trache|бронх|bronch|легк|pulmon|плевр|pleur/]
+      ['nose_larynx', /носов|nasi|хоан|гортан|laryn|щитовидн|щитоподъязыч|перстневид|черпаловид|надгортан|голосов|thyroid|thyrohyoid|cricoid|aryten|glott|преддверия/],
+      ['trachea_lungs', /трахе|trache|бронх|bronch|легк|pulmon|плевр|pleur|реберно-диафрагмальн|реберно-медиастинальн/]
     ];
   } else if (cat === 'Ангиология') {
     regions = [
-      ['heart', /сердц|cord|предсерд|atri|желудоч.*серд|ушко|auricul|клапан|valv|трабекул|сосочков|хорд|перикард|pericard|венечн|coronar|легочный ствол|легочная артерия|луковица аорты|восходящая часть аорты|дуга аорты/],
-      ['veins', /вен|vena|azygos|saphen|portae|jugular|cava/],
-      ['head_neck_art', /плечеголовн|сонн|carot|щитовидн|язычн|лицев|затылочн|височн|ушная|глоточн|верхнечелюстн|альвеолярн|менингеальн|мозгов|базилярн|позвоночн|виллизиев|глазн|подключичн|грудная артерия|щито-шейный|реберно-шейный|поперечная артерия шеи|надлопаточн/],
-      ['upper_limb_art', /подмышечн|латеральная грудная|подлопаточн|грудо-спинн|огибающая лопатку|плечев|лучев|локтев|ладонн|пальцев|пястн|большого пальца/],
+      ['heart', /сердц|cord|предсерд|atri|желудоч.*серд|межжелудочков|ушко|\bauricula\b|клапан|valv|трабекул|сосочков|хорд|перикард|pericard|венечн|coronar|легочный ствол|легочная артерия|луковица аорты|восходящая часть аорты|дуга аорты/],
+      ['veins', /\bvenae?\b|(?:^|[^а-яё])вен[аыуео]|azygos|saphen|portae|jugular|cava/],
+      ['head_neck_art', /плечеголовн|сонн|carot|щитовидн|язычн|лицев|затылочн|височн|ушная|глоточн|верхнечелюстн|альвеолярн|менингеальн|мозгов|базилярн|позвоночн|виллизиев|глазн|подключичн|внутренняя грудная артерия|щито-шейный|реберно-шейный|поперечная артерия шеи|надлопаточн/],
+      ['upper_limb_art', /подмышечн|латеральная грудная|подлопаточн|грудо-спинн|огибающая лопатку|плечев|плеча|brachii|лучев|локтев|ладонн|пальцев|пястн|большого пальца/],
       ['abdom_pelv_art', /грудная аорта|межреберн|брюшная аорта|поясничн|диафрагмальн|чревный|селезеночн|желудочн|печеночн|брыжеечн|тощекишеч|ободочн|сигмовид|прямокишечн|почечн|надпочечников|яичков|подвздошн|ягодичн|маточн|пупочн|запирательн|мочепузырн|надчревн/],
-      ['lower_limb_art', /бедренн|колен|подколенн|большеберцов|подошвенн|стоп/]
+      ['lower_limb_art', /бедренн|бедра|femor|колен|подколенн|большеберцов|подошвенн|стоп/]
     ];
   } else if (cat === 'Центральная нервная система') {
     regions = [
       ['spinal_meninges', /спинного мозга|серп|намет|синус/],
-      ['brainstem_cereb', /продолговат|мост|pont|пирамид|олив|мозжеч|cerebell|iv желудочек|ромбовидн|парус|древо жизни|зубчатое/],
+      ['brainstem_cereb', /продолговат|мост|pont|пирамид|олив|мозжеч|cerebell|iv желудоч|ромбовидн|парус|древо жизни|зубчатое/],
       ['midbrain_dienceph', /среднего мозга|mesencephal|холмик|collicul|ножка мозга|красное ядро|черное вещество|водопровод|межножков|заднее продыряв|промежуточн|таламус|thalam|коленчат|шишковид|эпиталам|зрительный перекрест|сосцевидное тело|серый бугор|воронка|iii желудочек|гипоталам|межжелудочков/],
       ['cortex_sulci_gyri', /полушар|щель большого|ямка большого|бороз|sulcus|sulci|извилин|gyrus|gyri|дольк|lobul|островок|insul|предклинье|клин|cuneus|крючок|обонятельн|переднее продыряв/],
       ['white_basal', /мозолист|callos|спайка|свод|fornix|перегородка|бокового желудочка|хвостат|чечевицеобразн|ограда|капсул/]
@@ -2426,7 +2460,7 @@ const LATIN_HEAD_SINGULAR = {
   fissurae: 'fissura', suturae: 'sutura', membranae: 'membrana',
   bursae: 'bursa', fasciae: 'fascia', glandulae: 'glandula',
   tonsillae: 'tonsilla', menisci: 'meniscus', disci: 'discus',
-  anuli: 'anulus', ostia: 'ostium'
+  anuli: 'anulus', ostia: 'ostium', haustra: 'haustrum'
 };
 
 const LATIN_STRUCT_FAMILY = (() => {
@@ -2447,7 +2481,9 @@ const LATIN_STRUCT_FAMILY = (() => {
   };
   const map = {};
   for (const [fam, list] of Object.entries(groups)) {
-    for (const w of list) map[w] = fam;
+    for (const w of list) {
+      if (!Object.prototype.hasOwnProperty.call(map, w)) map[w] = fam;
+    }
   }
   return map;
 })();
@@ -2656,12 +2692,14 @@ function pickSmartLatinDistractors(targetItem, count = 3) {
       }
     }
 
-    // 5. Близкая длина термина в словах
+    // 5. Близкая длина термина в словах (сильнее штрафуем большой разброс длины)
     const wDiff = Math.abs(tLen - cLen);
-    if (wDiff === 0) score += 90;
-    else if (wDiff === 1) score += 30;
+    if (wDiff === 0) score += 140;
+    else if (wDiff === 1) score += 20;
+    else score -= 80 * (wDiff - 1);
 
-    const rec = { cand, cInfo, sameHead, samePl, diffInfo, isTwin, score: score + Math.random() * 45 };
+    const sameFamily = Boolean(tInfo.family && cInfo.family === tInfo.family);
+    const rec = { cand, cInfo, sameCat, sameHead, samePl, sameFamily, wDiff, diffInfo, isTwin, score: score + Math.random() * 45 };
     scored.push(rec);
     byId.set(cand.id, rec);
   }
@@ -2679,32 +2717,48 @@ function pickSmartLatinDistractors(targetItem, count = 3) {
     return false;
   };
 
-  // Шаг 0: Подмешиваем личные «путаницы» (варианты, в которые пользователь уже ошибался на этой карточке)
-  const confList = Array.isArray(personalConfusions[targetItem.id]) ? personalConfusions[targetItem.id] : [];
+  // Шаг 0: Подмешиваем ТОЛЬКО латинские «путаницы» (с проверкой совместимости, чтобы не ломать тип/раздел)
+  const sameHeadSameCatCnt = scored.filter(r => r.sameHead && r.sameCat).length;
+  const confList = Array.isArray(latinConfusions[targetItem.id]) ? latinConfusions[targetItem.id] : [];
   for (const cid of confList.slice(0, 2)) {
     const rec = byId.get(cid);
-    if (rec) addPick(rec);
+    const compat = rec && (isStrict
+      ? rec.sameHead
+      : (sameHeadSameCatCnt >= count
+        ? (rec.sameHead || rec.isTwin)
+        : (rec.sameCat && (rec.sameHead || rec.sameFamily || rec.isTwin))));
+    if (compat) {
+      addPick(rec);
+    }
   }
 
   // Шаг 1: Для терминов от 3 слов строим матрицу 2x2 (анти-исключение) и закрепляем «близнецов»
   if (tLen >= 3) {
     // 1а. Нестрогое первое слово: матрица 2x2 с заменой первого слова (Basis/Apex ossis sacri + Basis/Apex pulmonis, Sulcus/Gyrus frontalis superior/inferior и т.п.)
-    if (!isStrict && picked.length === 0) {
-      const headTwins = scored.filter(r => r.diffInfo && r.diffInfo.type === 'sub1' && r.diffInfo.pos === 0);
+    const prePickedHeadTwin = (picked.length === 1 && picked[0].diffInfo && picked[0].diffInfo.type === 'sub1' && picked[0].diffInfo.pos === 0 && picked[0].samePl && (picked[0].sameCat || picked[0].sameFamily))
+      ? picked[0] : null;
+    if (!isStrict && (picked.length === 0 || prePickedHeadTwin)) {
+      const headTwins = scored.filter(r =>
+        r.diffInfo && r.diffInfo.type === 'sub1' && r.diffInfo.pos === 0 &&
+        r.samePl && (r.sameCat || r.sameFamily)
+      );
       if (headTwins.length >= count) {
-        for (const r of headTwins.slice(0, count)) addPick(r);
+        for (const r of headTwins) {
+          if (picked.length >= count) break;
+          addPick(r);
+        }
       } else if (headTwins.length > 0) {
-        const ht = headTwins[0];
+        const ht = prePickedHeadTwin || headTwins[0];
         const h1 = tInfo.head, h2 = ht.cInfo.head;
         const h2ByTail = new Map();
         for (const r of scored) {
-          if (r.cInfo.head === h2 && r.cand.id !== ht.cand.id && !h2ByTail.has(r.cInfo.tail)) {
+          if (r.cInfo.head === h2 && r.samePl && r.cand.id !== ht.cand.id && !h2ByTail.has(r.cInfo.tail)) {
             h2ByTail.set(r.cInfo.tail, r);
           }
         }
         let matrixPair = null;
         for (const b of scored) {
-          if (b.cInfo.head === h1) {
+          if (b.cInfo.head === h1 && b.samePl) {
             const c = h2ByTail.get(b.cInfo.tail);
             if (c) { matrixPair = [b, c]; break; }
           }
@@ -2714,8 +2768,10 @@ function pickSmartLatinDistractors(targetItem, count = 3) {
           addPick(matrixPair[0]);
           addPick(matrixPair[1]);
         } else {
-          const otherH1 = scored.find(r => r.cInfo.head === h1 && !pickedIds.has(r.cand.id));
-          const otherH2 = scored.find(r => r.cInfo.head === h2 && r.cand.id !== ht.cand.id);
+          const otherH1 = scored.find(r => r.cInfo.head === h1 && r.samePl && r.sameCat && !pickedIds.has(r.cand.id))
+            || scored.find(r => r.cInfo.head === h1 && r.samePl && !pickedIds.has(r.cand.id));
+          const otherH2 = scored.find(r => r.cInfo.head === h2 && r.samePl && r.sameCat && r.cand.id !== ht.cand.id)
+            || scored.find(r => r.cInfo.head === h2 && r.samePl && r.cand.id !== ht.cand.id);
           if (otherH1 && otherH2) {
             addPick(ht);
             addPick(otherH1);
@@ -2726,12 +2782,15 @@ function pickSmartLatinDistractors(targetItem, count = 3) {
     }
 
     // 1б. Матрица 2x2 внутри одного главного слова (Musculus pectoralis major/minor + teres major/minor, Arteria carotis/iliaca communis/externa)
-    if (picked.length === 0) {
-      const sameSub1 = scored.filter(r => r.sameHead && r.diffInfo && r.diffInfo.type === 'sub1');
+    const prePickedSameSub1 = (picked.length === 1 && picked[0].sameHead && picked[0].samePl && picked[0].diffInfo && picked[0].diffInfo.type === 'sub1')
+      ? picked[0] : null;
+    if (picked.length === 0 || prePickedSameSub1) {
+      const sameSub1 = scored.filter(r => r.sameHead && r.samePl && r.diffInfo && r.diffInfo.type === 'sub1');
       if (sameSub1.length >= 2) {
         const byNorm = new Map(scored.map(r => [r.cInfo.norm, r]));
+        const firstList = prePickedSameSub1 ? [prePickedSameSub1] : sameSub1;
         let foundMatrix = null;
-        for (const a of sameSub1) {
+        for (const a of firstList) {
           const pa = a.diffInfo.pos;
           for (const b of sameSub1) {
             const pb = b.diffInfo.pos;
@@ -2786,12 +2845,23 @@ function pickSmartLatinDistractors(targetItem, count = 3) {
   };
 
   if (isSingle) {
+    fillFrom(scored.filter(r => r.cInfo.words.length === 1 && r.sameCat));
     fillFrom(scored.filter(r => r.cInfo.words.length === 1));
-  } else {
-    if (tInfo.isPlural) {
-      fillFrom(scored.filter(r => r.sameHead && r.samePl));
-    }
+  } else if (isStrict) {
+    fillFrom(scored.filter(r => r.sameHead && r.samePl && r.sameCat));
+    fillFrom(scored.filter(r => r.sameHead && r.samePl));
+    fillFrom(scored.filter(r => r.sameHead && r.sameCat));
     fillFrom(scored.filter(r => r.sameHead));
+  } else {
+    // Для нестрогих общих слов (Lamina, Pars, Facies, Fissura, Cavitas и т.д.) сохраняем число и раздел, не тащим несвязанные термины из других разделов
+    fillFrom(scored.filter(r => r.sameHead && r.sameCat && r.samePl));
+    fillFrom(scored.filter(r => r.sameHead && r.sameCat));
+    fillFrom(scored.filter(r => r.sameCat && r.sameFamily && r.samePl && r.wDiff <= 1));
+    fillFrom(scored.filter(r => r.sameCat && r.sameFamily && r.wDiff <= 1));
+    fillFrom(scored.filter(r => r.sameCat && r.sameFamily));
+    fillFrom(scored.filter(r => r.sameHead && r.samePl && r.wDiff <= 1));
+    fillFrom(scored.filter(r => r.sameCat && r.samePl && r.wDiff <= 1));
+    fillFrom(scored.filter(r => r.sameCat));
   }
   fillFrom(scored);
 
@@ -2801,12 +2871,24 @@ function pickSmartLatinDistractors(targetItem, count = 3) {
 const ANATOMICAL_MACRO_REGION = {
   frontal: 'skull', sphenoid: 'skull', temporal: 'skull', occipital: 'skull',
   maxilla: 'skull', mandible: 'skull', skull_other: 'skull',
-  shoulder: 'upper_limb', humerus: 'upper_limb', forearm_hand: 'upper_limb',
-  pelvis: 'lower_limb', femur: 'lower_limb', leg_foot: 'lower_limb',
-  verteb: 'axial', thorax_bone: 'axial',
+  scapula: 'upper_limb', shoulder: 'upper_limb', humerus: 'upper_limb',
+  radius: 'upper_limb', ulna: 'upper_limb', hand: 'upper_limb', forearm_hand: 'upper_limb',
+  pelvis: 'lower_limb', femur: 'lower_limb', knee: 'lower_limb',
+  tibia_fibula: 'lower_limb', foot: 'lower_limb', leg_foot: 'lower_limb',
+  verteb: 'axial', sacrum: 'axial', ribs: 'axial', sternum: 'axial', thorax_bone: 'axial',
   brainstem_cereb: 'brainstem', midbrain_dienceph: 'brainstem',
   cortex_sulci_gyri: 'telenceph', white_basal: 'telenceph'
 };
+
+// Общие слова типов структур не должны перебивать совпадение самой кости/органа на картинках
+const GENERIC_STRUCT_WORDS = new Set([
+  'отросток','бугорок','бугор','бугристость','борозда','отверстие','отверстия',
+  'ямка','ямочка','канал','вырезка','щель','головка','шейка','тело','край',
+  'поверхность','линия','гребень','дуга','пластинка','мыщелок','надмыщелок','ость','выступ',
+  'processus','tuberculum','tuber','tuberositas','sulcus','foramen','foramina',
+  'fossa','fovea','canalis','incisura','fissura','caput','collum','corpus',
+  'margo','facies','linea','crista','arcus','lamina','condylus','epicondylus','spina','protuberantia'
+]);
 
 function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoadedImgs = false) {
   const tLatInfo = getLatinStructureInfo(targetItem.lat);
@@ -2829,8 +2911,8 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoad
   const targetIdx = items.indexOf(targetItem);
   const targetTag = getAnatomicalRegionTag(targetItem);
   const targetMacro = ANATOMICAL_MACRO_REGION[targetTag] || '';
-  const targetWords = targetItem.ru.toLowerCase().replace(/[().,]/g, '').split(/\s+/).filter(w => w.length >= 4 && !SMART_STOPWORDS.has(w));
-  const targetLatWords = targetItem.lat.toLowerCase().replace(/[().,]/g, '').split(/\s+/).filter(w => w.length >= 4 && !SMART_STOPWORDS.has(w));
+  const targetWords = targetItem.ru.toLowerCase().replace(/[().,]/g, '').split(/\s+/).filter(w => w.length >= 4 && !SMART_STOPWORDS.has(w) && !GENERIC_STRUCT_WORDS.has(w));
+  const targetLatWords = targetItem.lat.toLowerCase().replace(/[().,]/g, '').split(/\s+/).filter(w => w.length >= 4 && !SMART_STOPWORDS.has(w) && !GENERIC_STRUCT_WORDS.has(w));
 
   const scored = pool.map(cand => {
     const candIdx = items.indexOf(cand);
@@ -2840,25 +2922,28 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoad
     const cLatInfo = getLatinStructureInfo(cand.lat);
     let score = 0;
 
-    if (candTag === targetTag) score += 480;
-    else if (targetMacro && candMacro === targetMacro) score += 220;
+    // 1. Для картинок главный приоритет — та же самая кость / орган, чтобы нельзя было угадать просто по форме кости
+    if (candTag === targetTag) score += 900;
+    else if (targetMacro && candMacro === targetMacro) score += 260;
 
+    // 2. Тип структуры усиливает отбор ВНУТРИ той же кости/органа, не перебивая другую кость
     if (tLatInfo.words.length > 1 && cLatInfo.words.length > 1) {
-      if (cLatInfo.head === tLatInfo.head) score += 340;
-      else if (tLatInfo.family && cLatInfo.family === tLatInfo.family) score += 150;
+      if (cLatInfo.head === tLatInfo.head) score += 260;
+      else if (tLatInfo.family && cLatInfo.family === tLatInfo.family) score += 110;
     } else if (tLatInfo.words.length === 1 && cLatInfo.words.length === 1) {
-      score += 160;
+      score += 120;
     }
 
+    // 3. Совпадение специфических слов (название кости/органа/области), без двойного счёта «отросток/processus»
     const candLower = cand.ru.toLowerCase();
     const candLatLower = cand.lat.toLowerCase();
     for (const w of targetWords) {
-      if (candLower.includes(w)) score += 160;
+      if (candLower.includes(w)) score += 140;
     }
     for (const w of targetLatWords) {
-      if (candLatLower.includes(w)) score += 110;
+      if (candLatLower.includes(w)) score += 100;
     }
-    score += Math.max(0, 120 - dist * 2);
+    score += Math.max(0, 100 - dist * 2);
     return { cand, score: score + Math.random() * 40 };
   });
 
@@ -2867,11 +2952,16 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoad
   const locked = [];
   const lockedIds = new Set();
 
-  // Подмешиваем личную «путаницу» (если она есть среди доступных вариантов)
-  const confList = Array.isArray(personalConfusions[targetItem.id]) ? personalConfusions[targetItem.id] : [];
+  // Подмешиваем личную «путаницу» по препаратам (для выбора фото и обратного режима — только из той же кости/области, если там хватает вариантов)
+  const confList = Array.isArray(imgConfusions[targetItem.id]) ? imgConfusions[targetItem.id] : [];
+  const sameTagAvailCnt = scored.filter(x => getAnatomicalRegionTag(x.cand) === targetTag).length;
   for (const cid of confList.slice(0, 1)) {
     const match = scored.find(x => x.cand.id === cid);
-    if (match && locked.length < count) {
+    if (!match || locked.length >= count) continue;
+    const mTag = getAnatomicalRegionTag(match.cand);
+    const mMacro = ANATOMICAL_MACRO_REGION[mTag] || '';
+    const regionOk = (mTag === targetTag) || (sameTagAvailCnt < count && targetMacro && mMacro === targetMacro);
+    if (match.cand.cat === targetItem.cat && regionOk) {
       locked.push(match.cand);
       lockedIds.add(match.cand.id);
     }
@@ -3200,6 +3290,11 @@ function bulkToggleDeckBuilder(add) {
   deck.ids = [...set];
   saveCustomDecks();
   renderDecksModalBody();
+  if (document.getElementById('quizFilter').value === 'browse') {
+    updateBrowseGrid();
+  } else if (currentQuizItem) {
+    refreshCardActionButtons(currentQuizItem.id);
+  }
 }
 
 function createNewDeck() {
@@ -3276,8 +3371,6 @@ function renderLearnedModalBody() {
   const pool = getSelectedPoolItems();
   const learnedInPool = pool.filter(i => learned.has(i.id));
   const learnedAll = items.filter(i => learned.has(i.id));
-  const q = learnedSearch.toLowerCase().trim();
-  const shown = learnedAll.filter(i => !q || i.ru.toLowerCase().includes(q) || i.lat.toLowerCase().includes(q));
 
   body.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
@@ -3287,18 +3380,30 @@ function renderLearnedModalBody() {
         ${learnedAll.length ? `<button class="btn btn-danger btn-sm" onclick="resetAllLearned()">🗑️ Сбросить все</button>` : ''}
       </div>
     </div>
-    ${learnedAll.length ? `<input type="text" value="${escapeHtml(learnedSearch)}" placeholder="Поиск по изученным..." oninput="learnedSearch=this.value;renderLearnedModalBody()" style="margin-bottom:8px;padding:8px 10px">` : ''}
-    <div class="dialog-scroll">
-      ${!learnedAll.length
-        ? `<div style="text-align:center;padding:18px;color:var(--muted)">Пока нет изученных карточек. Отмечайте знакомые структуры кнопкой «✅ Изучено» в атласе или тренажёре.</div>`
-        : (!shown.length
-          ? `<div style="text-align:center;padding:16px;color:var(--muted)">По запросу ничего не найдено</div>`
-          : shown.map(it => `<div class="mistake-row">
-              <span><b>${escapeHtml(it.ru)}</b> <i style="color:var(--muted)">(${escapeHtml(it.lat)})</i></span>
-              <button class="btn btn-sec btn-sm" onclick="unmarkLearnedFromModal('${it.id}')">↩️ Вернуть</button>
-            </div>`).join(''))}
-    </div>
+    ${learnedAll.length ? `<input type="text" id="learnedSearchInput" value="${escapeHtml(learnedSearch)}" placeholder="Поиск по изученным..." oninput="learnedSearch=this.value;renderLearnedListOnly()" style="margin-bottom:8px;padding:8px 10px">` : ''}
+    <div id="learnedListScroll" class="dialog-scroll"></div>
   `;
+  renderLearnedListOnly();
+}
+
+function renderLearnedListOnly() {
+  const box = document.getElementById('learnedListScroll');
+  if (!box) return;
+  const learnedAll = items.filter(i => learned.has(i.id));
+  if (!learnedAll.length) {
+    box.innerHTML = `<div style="text-align:center;padding:18px;color:var(--muted)">Пока нет изученных карточек. Отмечайте знакомые структуры кнопкой «✅ Изучено» в атласе или тренажёре.</div>`;
+    return;
+  }
+  const q = learnedSearch.toLowerCase().trim();
+  const shown = learnedAll.filter(i => !q || i.ru.toLowerCase().includes(q) || i.lat.toLowerCase().includes(q));
+  if (!shown.length) {
+    box.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted)">По запросу ничего не найдено</div>`;
+    return;
+  }
+  box.innerHTML = shown.map(it => `<div class="mistake-row">
+    <span><b>${escapeHtml(it.ru)}</b> <i style="color:var(--muted)">(${escapeHtml(it.lat)})</i></span>
+    <button class="btn btn-sec btn-sm" onclick="unmarkLearnedFromModal('${it.id}')">↩️ Вернуть</button>
+  </div>`).join('');
 }
 
 function unmarkLearnedFromModal(id) {
@@ -3306,6 +3411,9 @@ function unmarkLearnedFromModal(id) {
   saveLearned();
   refreshCardActionButtons(id);
   renderLearnedModalBody();
+  if (document.getElementById('quizFilter').value === 'browse' && (browseSubFilter === 'learned' || browseSubFilter === 'unlearned')) {
+    updateBrowseGrid();
+  }
 }
 
 function resetLearnedInCurrentPool() {
@@ -3468,6 +3576,7 @@ async function startNextQuestion() {
   document.getElementById('statWithPhoto').textContent = `${withPhotoCount} из ${pool.length}`;
 
   if (filter === 'browse') {
+    currentQuizItem = null;
     renderBrowseMode(pool);
     return;
   }
@@ -3486,6 +3595,7 @@ async function startNextQuestion() {
   const rWrap = document.getElementById('statRoundWrap');
   const box = document.getElementById('quizContent');
   if (!pool.length) {
+    currentQuizItem = null;
     if (rWrap) rWrap.classList.add('hidden');
     if (filter === 'mistakes') {
       box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
@@ -3533,13 +3643,15 @@ async function startNextQuestion() {
   const prevId = currentQuizItem ? currentQuizItem.id : null;
 
   let chosenItem = null;
+  let chosenFromDeferredId = null;
+  let needRoundReset = false;
   // 1. Проверяем, не пора ли вернуть ошибочную карточку на отложенный повтор внутри круга (через 4-7 ходов)
   if (filter !== 'mistakes' && pool.length >= 4 && Array.isArray(deferredRepeats[scopeKey]) && deferredRepeats[scopeKey].length) {
     const poolById = new Map(pool.map(i => [i.id, i]));
-    const dueIdx = deferredRepeats[scopeKey].findIndex(entry => entry.dueAt <= quizStepCounter && poolById.has(entry.id) && entry.id !== prevId);
-    if (dueIdx >= 0) {
-      const [dueEntry] = deferredRepeats[scopeKey].splice(dueIdx, 1);
+    const dueEntry = deferredRepeats[scopeKey].find(entry => entry.dueAt <= quizStepCounter && poolById.has(entry.id) && entry.id !== prevId);
+    if (dueEntry) {
       chosenItem = poolById.get(dueEntry.id);
+      chosenFromDeferredId = dueEntry.id;
     }
   }
 
@@ -3547,7 +3659,7 @@ async function startNextQuestion() {
   if (!chosenItem) {
     let unseen = pool.filter(i => !seenInRound.has(i.id));
     if (!unseen.length) {
-      for (const it of pool) seenInRound.delete(it.id);
+      needRoundReset = true;
       unseen = pool.length > 1 ? pool.filter(i => i.id !== prevId) : pool.slice();
     }
     if (unseen.length === 1) {
@@ -3602,6 +3714,44 @@ async function startNextQuestion() {
     }
   }
 
+  // Заранее подбираем 2 самых близких варианта среди ВСЕХ карточек с фото (не ограничиваясь одним загруженным пакетом)
+  const wantChoices = itemHasPhoto(chosenItem) && filter !== 'reverse';
+  let plannedDistractors = wantChoices ? pickSmartDistractors(chosenItem, 2, true, false) : [];
+
+  // Если включен статический режим — подгружаем пакеты для текущей карточки и её 2 вариантов параллельно
+  if (staticManifest && itemHasPhoto(chosenItem)) {
+    const neededMap = new Map();
+    for (const it of [chosenItem, ...plannedDistractors]) {
+      if (it && !it.img) {
+        const ch = staticChunkByItemId.get(it.id);
+        if (ch && !loadedStaticChunks.has(ch.file)) neededMap.set(ch.file, ch);
+      }
+    }
+    if (neededMap.size) {
+      box.innerHTML = `<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фото раздела «${escapeHtml(chosenItem.cat)}»...</div>`;
+      const neededList = [...neededMap.values()];
+      const results = await Promise.all(neededList.map(ch => ensureStaticChunkLoaded(ch)));
+      if (token !== quizQuestionToken) return;
+      if (!chosenItem.img) {
+        const mainChunk = staticChunkByItemId.get(chosenItem.id);
+        const failRes = results.find(r => r && !r.ok && (!mainChunk || r.file === mainChunk.file)) || results.find(r => r && !r.ok);
+        box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--danger)">
+          <h3>Не удалось загрузить фото</h3>
+          <p style="margin:8px 0 14px;color:var(--muted);font-size:0.9rem">Файл <code>data/${mainChunk ? mainChunk.file : ''}</code>: ${failRes ? failRes.error : 'Ошибка загрузки'}</p>
+          <button class="btn" onclick="startNextQuestion()">🔄 Повторить</button>
+        </div>`;
+        return;
+      }
+    }
+  }
+
+  // Фиксируем карточку в прогрессе круга только после успешной загрузки её фото
+  if (chosenFromDeferredId && Array.isArray(deferredRepeats[scopeKey])) {
+    deferredRepeats[scopeKey] = deferredRepeats[scopeKey].filter(entry => entry.id !== chosenFromDeferredId);
+  }
+  if (needRoundReset) {
+    for (const it of pool) seenInRound.delete(it.id);
+  }
   currentQuizItem = chosenItem;
   seenInRound.add(currentQuizItem.id);
   saveRoundProgress();
@@ -3614,44 +3764,13 @@ async function startNextQuestion() {
     roots: getItemCoreRoots(currentQuizItem)
   });
   if (recentQuizHistory.length > 3) recentQuizHistory.pop();
-  questionAddedConfusions = [];
+  questionAddedImgConfusions = [];
 
   if (rWrap) {
     const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
     rWrap.classList.remove('hidden');
     const rLbl = document.getElementById('statRound');
     if (rLbl) rLbl.textContent = `${seenCount} / ${pool.length}`;
-  }
-
-  // Заранее подбираем 2 самых близких варианта среди ВСЕХ карточек с фото (не ограничиваясь одним загруженным пакетом)
-  const wantChoices = itemHasPhoto(currentQuizItem) && filter !== 'reverse';
-  let plannedDistractors = wantChoices ? pickSmartDistractors(currentQuizItem, 2, true, false) : [];
-
-  // Если включен статический режим — подгружаем пакеты для текущей карточки и её 2 вариантов параллельно
-  if (staticManifest && itemHasPhoto(currentQuizItem)) {
-    const neededMap = new Map();
-    for (const it of [currentQuizItem, ...plannedDistractors]) {
-      if (it && !it.img) {
-        const ch = staticChunkByItemId.get(it.id);
-        if (ch && !loadedStaticChunks.has(ch.file)) neededMap.set(ch.file, ch);
-      }
-    }
-    if (neededMap.size) {
-      box.innerHTML = `<div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фото раздела «${escapeHtml(currentQuizItem.cat)}»...</div>`;
-      const neededList = [...neededMap.values()];
-      const results = await Promise.all(neededList.map(ch => ensureStaticChunkLoaded(ch)));
-      if (token !== quizQuestionToken) return;
-      if (!currentQuizItem.img) {
-        const mainChunk = staticChunkByItemId.get(currentQuizItem.id);
-        const failRes = results.find(r => r && !r.ok && (!mainChunk || r.file === mainChunk.file)) || results.find(r => r && !r.ok);
-        box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--danger)">
-          <h3>Не удалось загрузить фото</h3>
-          <p style="margin:8px 0 14px;color:var(--muted);font-size:0.9rem">Файл <code>data/${mainChunk ? mainChunk.file : ''}</code>: ${failRes ? failRes.error : 'Ошибка загрузки'}</p>
-          <button class="btn" onclick="startNextQuestion()">🔄 Повторить</button>
-        </div>`;
-        return;
-      }
-    }
   }
 
   stageShowPassed = !currentQuizItem.img;
@@ -3895,7 +4014,7 @@ function selectImageChoice(id, e) {
     renderLatinStep();
   } else {
     el.classList.add('wrong');
-    addPersonalConfusion(currentQuizItem.id, id);
+    addImgConfusion(currentQuizItem.id, id);
     recordResult(false);
     if (imgFb) {
       imgFb.innerHTML = `<div class="latin-box" style="margin-top:0;margin-bottom:14px">
@@ -3922,7 +4041,7 @@ function revealImageAnswer() {
 }
 
 function overrideImageMistake() {
-  if (!currentQuizItem) return;
+  if (!currentQuizItem || stageShowPassed) return;
   if (currentQuestionRecorded) {
     statWrong = Math.max(0, statWrong - 1);
   }
@@ -3930,7 +4049,7 @@ function overrideImageMistake() {
   lastAnswerWrong = false;
   currentQuestionRecorded = false;
   cancelDeferredRepeat(currentQuizItem.id);
-  rollbackQuestionConfusions(currentQuizItem.id);
+  rollbackQuestionImgConfusions(currentQuizItem.id);
   if (!wasInMistakesBefore) {
     mistakes.delete(currentQuizItem.id);
     localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
@@ -4009,7 +4128,7 @@ function applyZoomTransform() {
 }
 
 function resetZoomTransform() {
-  zoomScale = 1; panX = 0; panY = 0; isPanning = false;
+  zoomScale = 1; panX = 0; panY = 0; isPanning = false; panMoved = false;
   applyZoomTransform();
 }
 
@@ -4037,18 +4156,18 @@ function setupInteractiveZoom() {
   }
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
-      if (!modal.classList.contains('hidden')) closeZoomModal();
       const um = document.getElementById('unsavedModal');
-      if (um && !um.classList.contains('hidden')) resolveUnsavedModal('stay');
       const cm = document.getElementById('clearMistakesModal');
-      if (cm && !cm.classList.contains('hidden')) closeClearMistakesModal();
-      const dm = document.getElementById('decksModal');
-      if (dm && !dm.classList.contains('hidden')) closeDecksModal();
       const dp = document.getElementById('deckPickerModal');
-      if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
+      const dm = document.getElementById('decksModal');
       const lm = document.getElementById('learnedModal');
-      if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
-      if (typeof pendingText !== 'undefined' && pendingText) cancelPendingText();
+      if (!modal.classList.contains('hidden')) closeZoomModal();
+      else if (um && !um.classList.contains('hidden')) resolveUnsavedModal('stay');
+      else if (cm && !cm.classList.contains('hidden')) closeClearMistakesModal();
+      else if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
+      else if (dm && !dm.classList.contains('hidden')) closeDecksModal();
+      else if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
+      else if (typeof pendingText !== 'undefined' && pendingText) cancelPendingText();
     } else if (!modal.classList.contains('hidden')) {
       if (e.key === 'ArrowLeft') stepZoomGallery(-1);
       if (e.key === 'ArrowRight') stepZoomGallery(1);
@@ -4084,7 +4203,8 @@ function setupInteractiveZoom() {
   window.addEventListener('mouseup', e => {
     if (!isPanning) return;
     isPanning = false;
-    if (!panMoved && e.target === img) {
+    const wasMoved = panMoved;
+    if (!wasMoved && e.target === img) {
       if (zoomScale === 1) {
         const rect = img.getBoundingClientRect();
         const cx = rect.left + rect.width / 2;
@@ -4097,6 +4217,7 @@ function setupInteractiveZoom() {
       }
     }
     applyZoomTransform();
+    if (wasMoved) setTimeout(() => { panMoved = false; }, 0);
   });
 
   vp.addEventListener('touchstart', e => {
@@ -4171,7 +4292,7 @@ function normalizeRussian(str) {
 
 function renderLatinStep() {
   const container = document.getElementById('latinStepContainer');
-  if (!container || !stageShowPassed || latinStepAnswered) return;
+  if (!container || !currentQuizItem || !stageShowPassed || latinStepAnswered) return;
   const mode = document.getElementById('latinMode').value;
   const isReverse = document.getElementById('quizFilter').value === 'reverse';
 
@@ -4335,7 +4456,7 @@ function restoreFullMcLabel(btn, item) {
 }
 
 function overrideAsCorrect() {
-  if (!lastAnswerWrong && !currentQuestionWrong) return;
+  if (!currentQuizItem || (!lastAnswerWrong && !currentQuestionWrong)) return;
   if (currentQuestionRecorded) {
     statWrong = Math.max(0, statWrong - 1);
   }
@@ -4403,7 +4524,11 @@ function checkLatinMC(id) {
   } else {
     btn.classList.add('wrong');
     btn.disabled = true;
-    addPersonalConfusion(currentQuizItem.id, id);
+    if (document.getElementById('quizFilter').value === 'reverse') {
+      addImgConfusion(currentQuizItem.id, id);
+    } else {
+      addLatinConfusion(currentQuizItem.id, id);
+    }
     recordResult(false);
     fb.innerHTML = `<div class="feedback err">❌ Неверно — попробуйте ещё раз (карточка добавлена в ошибки).</div>
       <div class="row" style="margin-top:10px">
@@ -4799,6 +4924,7 @@ async function makeCurrentPhotoPrimary() {
   const imgs = getItemImgs(it).slice();
   if (edPhotoIdx <= 0 || edPhotoIdx >= imgs.length) return;
   if (pendingText && (pendingText.text || '').trim()) commitPendingText();
+  else if (pendingText) cancelPendingText();
   if (hasUnsavedEditorChanges() && baseImage) {
     imgs[edPhotoIdx] = canvas.toDataURL('image/jpeg', 0.75);
     edBaseChanged = false;
@@ -5098,10 +5224,11 @@ canvasWrap.addEventListener('pointerdown', e => {
       bg: getActiveTextBg(),
       _preview: true
     };
+    startX = pos.x;
+    startY = pos.y;
     isDraggingText = true;
     drawPointerId = e.pointerId;
     redrawCanvas();
-    if (inp) setTimeout(() => inp.focus(), 10);
     return;
   }
   isDrawing = true;
@@ -5154,14 +5281,6 @@ window.addEventListener('pointermove', e => {
     return;
   }
 
-  if (isDraggingText && e.pointerId === drawPointerId) {
-    isDraggingText = false;
-    drawPointerId = null;
-    const inp = document.getElementById('edTextInput');
-    if (inp) inp.focus();
-    return;
-  }
-
   if (!isDrawing || e.pointerId !== drawPointerId) return;
   const pos = getCanvasCoords(e);
   const col = getActiveToolColor();
@@ -5183,6 +5302,18 @@ function handleEdPointerEnd(e, isCancel) {
   }
   if (activePointers.size === 0) {
     wasMultiTouch = false;
+  }
+
+  if (isDraggingText && e.pointerId === drawPointerId) {
+    isDraggingText = false;
+    drawPointerId = null;
+    if (!isCancel) {
+      const inp = document.getElementById('edTextInput');
+      if (inp && (e.pointerType === 'mouse' || !inp.value.trim())) {
+        inp.focus();
+      }
+    }
+    return;
   }
 
   if (!isDrawing || e.pointerId !== drawPointerId) return;
@@ -5260,13 +5391,17 @@ function handleImageUpload(e) {
 }
 
 window.addEventListener('paste', e => {
-  const itemsClip = (e.clipboardData || e.originalEvent.clipboardData).items;
-  for (const item of itemsClip) {
-    if (item.type.indexOf('image') === 0) {
+  if (activeTab !== 'editor') return;
+  const clip = e.clipboardData || (e.originalEvent && e.originalEvent.clipboardData);
+  if (!clip || !clip.items) return;
+  for (const item of clip.items) {
+    if (item.type && item.type.indexOf('image') === 0) {
       const blob = item.getAsFile();
+      if (!blob) continue;
       const reader = new FileReader();
       reader.onload = ev => loadImageToCanvas(ev.target.result, true);
       reader.readAsDataURL(blob);
+      break;
     }
   }
 });
@@ -5297,6 +5432,8 @@ async function handlePptxUpload(e) {
     if (!mediaFiles.length) strip.innerHTML = '<span>В презентации не найдено картинок.</span>';
   } catch (err) {
     strip.innerHTML = '<span>Ошибка чтения PPTX.</span>';
+  } finally {
+    e.target.value = '';
   }
 }
 
@@ -5316,6 +5453,8 @@ async function handlePdfUpload(e) {
     renderPdfPageToCanvas();
   } catch (err) {
     document.getElementById('mediaStrip').innerHTML = '<span>Ошибка загрузки PDF. Проверьте интернет.</span>';
+  } finally {
+    e.target.value = '';
   }
 }
 
@@ -5445,8 +5584,8 @@ async function syncFromFirebase() {
       saveLocal();
       populateCategorySelects();
       renderEditorList();
-      if (currentEdId) applySelectItemForEdit(currentEdId);
-      startNextQuestion();
+      if (currentEdId && !hasUnsavedEditorChanges()) applySelectItemForEdit(currentEdId);
+      if (activeTab === 'quiz') startNextQuestion();
 
       if (needsCloudReindex) {
         const cleanCloud = {};
@@ -5622,6 +5761,16 @@ async function downloadStandaloneHtml() {
   if (expCanvas) expCanvas.style.transform = '';
   const expRedoBtn = clone.querySelector('#redoBtn');
   if (expRedoBtn) expRedoBtn.setAttribute('disabled', '');
+  const expTextInp = clone.querySelector('#edTextInput');
+  if (expTextInp) expTextInp.setAttribute('value', '');
+  const expBadge = clone.querySelector('#cloudBadge');
+  if (expBadge) { expBadge.textContent = 'Локальный режим'; expBadge.removeAttribute('style'); }
+  const expCloudMsg = clone.querySelector('#cloudStatusMsg');
+  if (expCloudMsg) expCloudMsg.textContent = '';
+  ['statCorrect', 'statWrong', 'statWithPhoto'].forEach(id => {
+    const el = clone.querySelector('#' + id);
+    if (el) el.textContent = '0';
+  });
 
   ['quiz','editor','cloud'].forEach((t, i) => {
     const tabEl = clone.querySelector('#tab-' + t);
@@ -5688,6 +5837,7 @@ function importJsonBackup(e) {
     } catch (err) { alert('Ошибка чтения файла JSON'); }
   };
   reader.readAsText(file);
+  e.target.value = '';
 }
 
 function importBulkText() {
