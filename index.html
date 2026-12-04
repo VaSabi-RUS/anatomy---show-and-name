@@ -171,6 +171,34 @@
   .zoom-hint { position: fixed; bottom: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.7); color: #fff; padding: 6px 14px; border-radius: 99px; font-size: 0.8rem; pointer-events: none; z-index: 120; max-width: 94vw; text-align: center; }
   .scroll-top-btn { position: fixed; right: 16px; bottom: 20px; z-index: 60; padding: 10px 14px; border-radius: 99px; border: none; background: var(--primary); color: #fff; font-weight: 700; font-size: 0.88rem; cursor: pointer; box-shadow: 0 4px 14px rgba(37,99,235,0.35); transition: 0.15s; }
   .scroll-top-btn:hover { background: var(--primary-hover); transform: translateY(-2px); }
+
+  /* Личный кабинет и облачная синхронизация */
+  .account-btn { border: 1px solid var(--border); background: #fff; color: var(--text); padding: 8px 13px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px; max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .account-btn:hover { border-color: var(--primary); color: var(--primary); background: #eff6ff; }
+  .account-btn.logged-in { background: #eff6ff; border-color: #93c5fd; color: #1d4ed8; }
+  .acc-sync-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--success); }
+  .acc-sync-dot.pending { background: var(--warning); }
+  .acc-sync-dot.err { background: var(--danger); }
+  .acc-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #f1f5f9; padding: 4px; border-radius: 10px; }
+  .acc-tab-btn { border: none; background: transparent; color: var(--muted); padding: 8px 10px; border-radius: 8px; font-weight: 700; font-size: 0.88rem; cursor: pointer; transition: 0.15s; }
+  .acc-tab-btn.active { background: #fff; color: var(--primary); box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+  .acc-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+  .acc-field label { font-size: 0.8rem; font-weight: 700; color: var(--muted); }
+  .pw-row { display: flex; gap: 6px; align-items: center; }
+  .pw-row input { flex: 1; }
+  .acc-msg { padding: 10px 12px; border-radius: 8px; font-size: 0.86rem; font-weight: 600; margin-bottom: 10px; }
+  .acc-msg.ok { background: #dcfce7; color: #14532d; }
+  .acc-msg.err { background: #fee2e2; color: #7f1d1d; }
+  .acc-msg.info { background: #eff6ff; color: #1e40af; }
+  .acc-profile-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 12px 14px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; }
+  .acc-stat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .acc-stat-tile { background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 12px; }
+  .acc-stat-val { font-size: 1.15rem; font-weight: 800; color: var(--text); }
+  .acc-stat-lbl { font-size: 0.78rem; color: var(--muted); font-weight: 600; }
+  .acc-cat-row { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: #fff; font-size: 0.84rem; }
+  .acc-cat-bar { height: 6px; background: #e2e8f0; border-radius: 99px; overflow: hidden; }
+  .acc-cat-bar-fill { height: 100%; background: var(--success); border-radius: 99px; transition: width 0.2s; }
+  .acc-divider { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
 </style>
 </head>
 <body>
@@ -185,6 +213,7 @@
       <button class="tab-btn active" onclick="switchTab('quiz')">Тренажер</button>
       <button class="tab-btn" onclick="switchTab('editor')">Редактор для добровольцев</button>
       <button class="tab-btn" onclick="switchTab('cloud')">Облако и Скачивание HTML</button>
+      <button type="button" class="account-btn" id="accountHeaderBtn" onclick="openAccountModal()" title="Личный кабинет и синхронизация прогресса">👤 Войти</button>
     </div>
   </div>
 </header>
@@ -489,6 +518,17 @@
       <button class="btn btn-sec btn-sm" onclick="closeLearnedModal()">✕ Закрыть</button>
     </div>
     <div id="learnedModalBody"></div>
+  </div>
+</div>
+
+<!-- Личный кабинет и облачная синхронизация прогресса -->
+<div id="accountModal" class="dialog-modal hidden" onclick="if(event.target===this)closeAccountModal()">
+  <div class="dialog-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.12rem" id="accountModalTitle">👤 Личный кабинет</h3>
+      <button type="button" class="btn btn-sec btn-sm" onclick="closeAccountModal()">✕ Закрыть</button>
+    </div>
+    <div id="accountModalBody"></div>
   </div>
 </div>
 
@@ -1560,10 +1600,47 @@ const INITIAL_COMPACT_DB = {
 /*__DB_END__*/
 
 // === 2. СОСТОЯНИЕ И ИНИЦИАЛИЗАЦИЯ ===
+function safeGetLS(key, fallback = '') {
+  try {
+    const v = localStorage.getItem(key);
+    return v === null ? fallback : v;
+  } catch (e) { return fallback; }
+}
+
+function safeSetLS(key, val) {
+  try { localStorage.setItem(key, val); } catch (e) {}
+}
+
+function safeRemoveLS(key) {
+  try { localStorage.removeItem(key); } catch (e) {}
+}
+
+function loadJsonArray(key) {
+  try {
+    const parsed = JSON.parse(safeGetLS(key, '[]') || '[]');
+    return Array.isArray(parsed) ? parsed : [];
+  } catch (e) { return []; }
+}
+
+function loadJsonMap(key) {
+  try {
+    const parsed = JSON.parse(safeGetLS(key, '{}') || '{}');
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+function loadSessionStats() {
+  const m = loadJsonMap('anat_stats_v1');
+  return {
+    correct: Math.max(0, parseInt(m.correct, 10) || 0),
+    wrong: Math.max(0, parseInt(m.wrong, 10) || 0)
+  };
+}
+
 let items = [];
-let mistakes = new Set(JSON.parse(localStorage.getItem('anat_mistakes') || '[]'));
-let learned = new Set(JSON.parse(localStorage.getItem('anat_learned_v1') || '[]'));
-let hideLearned = localStorage.getItem('anat_hide_learned_v1') === '1';
+let mistakes = new Set(loadJsonArray('anat_mistakes'));
+let learned = new Set(loadJsonArray('anat_learned_v1'));
+let hideLearned = safeGetLS('anat_hide_learned_v1', '0') === '1';
 let customDecks = loadCustomDecks();
 let roundProgressByScope = loadJsonMap('anat_rounds_v1');
 let itemSeenCounts = loadJsonMap('anat_seen_counts_v1');
@@ -1576,29 +1653,36 @@ let quizStepCounter = 0;
 let recentQuizHistory = []; // last 3 shown items for anti-clumping
 let questionAddedImgConfusions = []; // img confusions added during current question (for rollback on override)
 
-function loadJsonMap(key) {
-  try {
-    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
-    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
-  } catch (e) { return {}; }
+function saveMistakes() {
+  safeSetLS('anat_mistakes', JSON.stringify([...mistakes]));
+  markProgressDirty();
+}
+
+function saveSessionStats() {
+  safeSetLS('anat_stats_v1', JSON.stringify({ correct: statCorrect, wrong: statWrong }));
+  markProgressDirty();
 }
 
 function saveRoundProgress() {
   if (!roundScopeKey) return;
   roundProgressByScope[roundScopeKey] = [...seenInRound];
-  try { localStorage.setItem('anat_rounds_v1', JSON.stringify(roundProgressByScope)); } catch (e) {}
+  safeSetLS('anat_rounds_v1', JSON.stringify(roundProgressByScope));
+  markProgressDirty();
 }
 
 function saveItemSeenCounts() {
-  try { localStorage.setItem('anat_seen_counts_v1', JSON.stringify(itemSeenCounts)); } catch (e) {}
+  safeSetLS('anat_seen_counts_v1', JSON.stringify(itemSeenCounts));
+  markProgressDirty();
 }
 
 function saveImgConfusions() {
-  try { localStorage.setItem('anat_img_confusions_v1', JSON.stringify(imgConfusions)); } catch (e) {}
+  safeSetLS('anat_img_confusions_v1', JSON.stringify(imgConfusions));
+  markProgressDirty();
 }
 
 function saveLatinConfusions() {
-  try { localStorage.setItem('anat_lat_confusions_v1', JSON.stringify(latinConfusions)); } catch (e) {}
+  safeSetLS('anat_lat_confusions_v1', JSON.stringify(latinConfusions));
+  markProgressDirty();
 }
 
 function addImgConfusion(targetId, wrongId) {
@@ -1655,7 +1739,8 @@ function resetCurrentRound() {
     seenInRound.clear();
     delete roundProgressByScope[roundScopeKey];
     delete deferredRepeats[roundScopeKey];
-    try { localStorage.setItem('anat_rounds_v1', JSON.stringify(roundProgressByScope)); } catch (e) {}
+    safeSetLS('anat_rounds_v1', JSON.stringify(roundProgressByScope));
+    markProgressDirty();
   }
   recentQuizHistory = [];
   startNextQuestion();
@@ -1670,8 +1755,9 @@ let deckBuilderCat = 'ALL';
 let deckBuilderSearch = '';
 let learnedSearch = '';
 
-let firebaseUrl = ((typeof SAVED_FIREBASE_URL !== 'undefined' && SAVED_FIREBASE_URL) || localStorage.getItem('anat_fb_url') || '').trim().replace(/\/+$/, '');
-let statCorrect = 0, statWrong = 0;
+let firebaseUrl = ((typeof SAVED_FIREBASE_URL !== 'undefined' && SAVED_FIREBASE_URL) || safeGetLS('anat_fb_url', '') || '').trim().replace(/\/+$/, '');
+const _initStats = loadSessionStats();
+let statCorrect = _initStats.correct, statWrong = _initStats.wrong;
 let currentQuizItem = null, currentChoices = [], stageShowPassed = false, lastAnswerWrong = false;
 let currentQuestionWrong = false, currentQuestionRecorded = false, latinStepAnswered = false, wasInMistakesBefore = false;
 let activeTab = 'quiz';
@@ -1688,7 +1774,7 @@ let mistakesSearch = '';
 function loadCustomDecks() {
   let list = [];
   try {
-    const parsed = JSON.parse(localStorage.getItem('anat_decks_v1') || '[]');
+    const parsed = JSON.parse(safeGetLS('anat_decks_v1', '[]') || '[]');
     if (Array.isArray(parsed)) {
       list = parsed.filter(d => d && d.id && d.name).map(d => ({
         id: String(d.id),
@@ -1704,13 +1790,15 @@ function loadCustomDecks() {
 }
 
 function saveCustomDecks() {
-  try { localStorage.setItem('anat_decks_v1', JSON.stringify(customDecks)); } catch (e) {}
+  safeSetLS('anat_decks_v1', JSON.stringify(customDecks));
+  markProgressDirty();
   populateCategorySelects();
   updateDecksBadge();
 }
 
 function saveLearned() {
-  try { localStorage.setItem('anat_learned_v1', JSON.stringify([...learned])); } catch (e) {}
+  safeSetLS('anat_learned_v1', JSON.stringify([...learned]));
+  markProgressDirty();
   updateLearnedBadge();
 }
 
@@ -1787,7 +1875,7 @@ const DEFAULT_TOOL_SETTINGS = {
 function loadToolSettings() {
   const res = {};
   let saved = {};
-  try { saved = JSON.parse(localStorage.getItem('anat_tool_settings_v2') || '{}'); } catch (e) {}
+  try { saved = JSON.parse(safeGetLS('anat_tool_settings_v2', '{}') || '{}'); } catch (e) {}
   for (const [k, def] of Object.entries(DEFAULT_TOOL_SETTINGS)) {
     res[k] = Object.assign({}, def, (saved && typeof saved[k] === 'object' && saved[k]) ? saved[k] : {});
   }
@@ -2047,13 +2135,6 @@ function retryStaticChunk(file) {
   ensureStaticChunkLoaded(file);
 }
 
-async function ensureStaticItemLoaded(item) {
-  if (!staticManifest || !item || item.img) return { ok: true };
-  const chunk = staticChunkByItemId.get(item.id);
-  if (!chunk) return { ok: true };
-  return ensureStaticChunkLoaded(chunk);
-}
-
 async function loadAllStaticSections() {
   if (!staticManifest) return;
   const allChunks = [...staticChunksByFile.values()].filter(ch => !loadedStaticChunks.has(ch.file));
@@ -2061,6 +2142,1064 @@ async function loadAllStaticSections() {
   for (let i = 0; i < allChunks.length; i += 4) {
     await Promise.all(allChunks.slice(i, i + 4).map(ch => ensureStaticChunkLoaded(ch)));
   }
+}
+
+
+// === 2.5. ЛИЧНЫЙ КАБИНЕТ И ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ ПРОГРЕССА ===
+let authAccount = loadSavedAccount();
+let localProgressUpdatedAt = parseInt(safeGetLS('anat_progress_ts_v1', '0'), 10) || 0;
+let accountDirty = safeGetLS('anat_progress_dirty_v1', '0') === '1';
+let accountSyncTimer = null;
+let isAccountSyncing = false;
+let lastAccountPullAt = 0;
+let accountSyncState = 'idle'; // idle | pending | syncing | ok | err
+let accountSyncNote = '';
+let accountAuthTab = 'login'; // login | register
+let accountDraftLogin = '';
+let accountFormMsg = null;
+let pendingLoginMerge = null; // { login, uid, cloudNorm, cloudTs }
+let accountBusy = false;
+let showAccountSections = false;
+
+function loadSavedAccount() {
+  try {
+    const parsed = JSON.parse(safeGetLS('anat_account_v1', 'null') || 'null');
+    if (parsed && typeof parsed.login === 'string' && typeof parsed.uid === 'string' && /^[0-9a-f]{64}$/.test(parsed.uid)) {
+      return {
+        login: parsed.login,
+        uid: parsed.uid,
+        lastSyncedAt: Number(parsed.lastSyncedAt) || 0
+      };
+    }
+  } catch (e) {}
+  return null;
+}
+
+function saveAuthAccount() {
+  if (authAccount) safeSetLS('anat_account_v1', JSON.stringify(authAccount));
+  else safeRemoveLS('anat_account_v1');
+}
+
+function sha256FallbackHex(str) {
+  const bytes = [];
+  for (let i = 0; i < str.length; i++) {
+    let code = str.charCodeAt(i);
+    if (code >= 0xd800 && code <= 0xdbff && i + 1 < str.length) {
+      const next = str.charCodeAt(i + 1);
+      if (next >= 0xdc00 && next <= 0xdfff) {
+        code = ((code - 0xd800) << 10) + (next - 0xdc00) + 0x10000;
+        i++;
+      }
+    }
+    if (code < 0x80) {
+      bytes.push(code);
+    } else if (code < 0x800) {
+      bytes.push(0xc0 | (code >> 6), 0x80 | (code & 0x3f));
+    } else if (code < 0x10000) {
+      bytes.push(0xe0 | (code >> 12), 0x80 | ((code >> 6) & 0x3f), 0x80 | (code & 0x3f));
+    } else {
+      bytes.push(
+        0xf0 | (code >> 18),
+        0x80 | ((code >> 12) & 0x3f),
+        0x80 | ((code >> 6) & 0x3f),
+        0x80 | (code & 0x3f)
+      );
+    }
+  }
+  const bitLen = bytes.length * 8;
+  bytes.push(0x80);
+  while ((bytes.length % 64) !== 56) bytes.push(0);
+  const hi = Math.floor(bitLen / 0x100000000) >>> 0;
+  const lo = bitLen >>> 0;
+  bytes.push(
+    (hi >>> 24) & 255, (hi >>> 16) & 255, (hi >>> 8) & 255, hi & 255,
+    (lo >>> 24) & 255, (lo >>> 16) & 255, (lo >>> 8) & 255, lo & 255
+  );
+  const K = [
+    0x428a2f98,0x71374491,0xb5c0fbcf,0xe9b5dba5,0x3956c25b,0x59f111f1,0x923f82a4,0xab1c5ed5,
+    0xd807aa98,0x12835b01,0x243185be,0x550c7dc3,0x72be5d74,0x80deb1fe,0x9bdc06a7,0xc19bf174,
+    0xe49b69c1,0xefbe4786,0x0fc19dc6,0x240ca1cc,0x2de92c6f,0x4a7484aa,0x5cb0a9dc,0x76f988da,
+    0x983e5152,0xa831c66d,0xb00327c8,0xbf597fc7,0xc6e00bf3,0xd5a79147,0x06ca6351,0x14292967,
+    0x27b70a85,0x2e1b2138,0x4d2c6dfc,0x53380d13,0x650a7354,0x766a0abb,0x81c2c92e,0x92722c85,
+    0xa2bfe8a1,0xa81a664b,0xc24b8b70,0xc76c51a3,0xd192e819,0xd6990624,0xf40e3585,0x106aa070,
+    0x19a4c116,0x1e376c08,0x2748774c,0x34b0bcb5,0x391c0cb3,0x4ed8aa4a,0x5b9cca4f,0x682e6ff3,
+    0x748f82ee,0x78a5636f,0x84c87814,0x8cc70208,0x90befffa,0xa4506ceb,0xbef9a3f7,0xc67178f2
+  ];
+  const H = [0x6a09e667,0xbb67ae85,0x3c6ef372,0xa54ff53a,0x510e527f,0x9b05688c,0x1f83d9ab,0x5be0cd19];
+  const w = new Array(64);
+  const rrot = (x, n) => (x >>> n) | (x << (32 - n));
+  for (let i = 0; i < bytes.length; i += 64) {
+    for (let j = 0; j < 16; j++) {
+      const o = i + j * 4;
+      w[j] = ((bytes[o] << 24) | (bytes[o + 1] << 16) | (bytes[o + 2] << 8) | bytes[o + 3]) >>> 0;
+    }
+    for (let j = 16; j < 64; j++) {
+      const s0 = rrot(w[j - 15], 7) ^ rrot(w[j - 15], 18) ^ (w[j - 15] >>> 3);
+      const s1 = rrot(w[j - 2], 17) ^ rrot(w[j - 2], 19) ^ (w[j - 2] >>> 10);
+      w[j] = (w[j - 16] + s0 + w[j - 7] + s1) >>> 0;
+    }
+    let a = H[0], b = H[1], c = H[2], d = H[3], e = H[4], f = H[5], g = H[6], h = H[7];
+    for (let j = 0; j < 64; j++) {
+      const S1 = rrot(e, 6) ^ rrot(e, 11) ^ rrot(e, 25);
+      const ch = (e & f) ^ (~e & g);
+      const t1 = (h + S1 + ch + K[j] + w[j]) >>> 0;
+      const S0 = rrot(a, 2) ^ rrot(a, 13) ^ rrot(a, 22);
+      const maj = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (S0 + maj) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    H[0] = (H[0] + a) >>> 0; H[1] = (H[1] + b) >>> 0; H[2] = (H[2] + c) >>> 0; H[3] = (H[3] + d) >>> 0;
+    H[4] = (H[4] + e) >>> 0; H[5] = (H[5] + f) >>> 0; H[6] = (H[6] + g) >>> 0; H[7] = (H[7] + h) >>> 0;
+  }
+  return H.map(x => ('00000000' + x.toString(16)).slice(-8)).join('');
+}
+
+async function deriveAccountUid(login, password) {
+  const input = 'anat_acc_v1:' + login + ':' + password;
+  try {
+    if (window.crypto && window.crypto.subtle && typeof TextEncoder !== 'undefined') {
+      const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
+      return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+  } catch (e) {}
+  return sha256FallbackHex(input);
+}
+
+function sanitizeFirebaseMap(obj) {
+  const out = {};
+  if (!obj || typeof obj !== 'object' || Array.isArray(obj)) return out;
+  for (const [k, v] of Object.entries(obj)) {
+    if (!k || /[.$#[\]/]/.test(k)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
+function buildProgressPayload(ts = Date.now(), loginName = null) {
+  const roundArr = [];
+  for (const [k, ids] of Object.entries(roundProgressByScope)) {
+    if (Array.isArray(ids) && ids.length) {
+      roundArr.push({ k: String(k), ids: [...new Set(ids.map(String))] });
+    }
+  }
+  return {
+    v: 1,
+    login: loginName || (authAccount ? authAccount.login : ''),
+    updatedAt: Number(ts) || Date.now(),
+    mistakes: [...mistakes],
+    learned: [...learned],
+    hideLearned: Boolean(hideLearned),
+    customDecks: customDecks.map(d => ({
+      id: String(d.id),
+      name: String(d.name),
+      ids: Array.isArray(d.ids) ? [...new Set(d.ids.map(String))] : []
+    })),
+    roundProgress: roundArr,
+    itemSeenCounts: sanitizeFirebaseMap(itemSeenCounts),
+    imgConfusions: sanitizeFirebaseMap(imgConfusions),
+    latinConfusions: sanitizeFirebaseMap(latinConfusions),
+    stats: { correct: Math.max(0, statCorrect), wrong: Math.max(0, statWrong) }
+  };
+}
+
+function normalizeProgressPayload(raw) {
+  const src = (raw && typeof raw === 'object') ? raw : {};
+  const decks = [];
+  const rawDecks = Array.isArray(src.customDecks) ? src.customDecks : [];
+  for (const d of rawDecks) {
+    if (!d || !d.id || !d.name) continue;
+    const id = String(d.id);
+    if (decks.some(x => x.id === id)) continue;
+    decks.push({
+      id,
+      name: String(d.name),
+      ids: Array.isArray(d.ids) ? [...new Set(d.ids.map(String))] : []
+    });
+  }
+  if (!decks.some(d => d.id === 'fav')) {
+    decks.unshift({ id: 'fav', name: 'Избранное', ids: [] });
+  }
+  const rounds = {};
+  if (Array.isArray(src.roundProgress)) {
+    for (const entry of src.roundProgress) {
+      if (entry && entry.k && Array.isArray(entry.ids) && entry.ids.length) {
+        rounds[String(entry.k)] = [...new Set(entry.ids.map(String))];
+      }
+    }
+  } else if (src.roundProgressByScope && typeof src.roundProgressByScope === 'object' && !Array.isArray(src.roundProgressByScope)) {
+    for (const [k, ids] of Object.entries(src.roundProgressByScope)) {
+      if (Array.isArray(ids) && ids.length) rounds[String(k)] = [...new Set(ids.map(String))];
+    }
+  }
+  const seenMap = {};
+  if (src.itemSeenCounts && typeof src.itemSeenCounts === 'object' && !Array.isArray(src.itemSeenCounts)) {
+    for (const [k, v] of Object.entries(src.itemSeenCounts)) {
+      const n = parseInt(v, 10) || 0;
+      if (n > 0) seenMap[String(k)] = n;
+    }
+  }
+  const normConf = obj => {
+    const out = {};
+    if (obj && typeof obj === 'object' && !Array.isArray(obj)) {
+      for (const [k, arr] of Object.entries(obj)) {
+        if (Array.isArray(arr) && arr.length) out[String(k)] = [...new Set(arr.map(String))].slice(0, 3);
+      }
+    }
+    return out;
+  };
+  const st = (src.stats && typeof src.stats === 'object') ? src.stats : {};
+  return {
+    updatedAt: Number(src.updatedAt) || 0,
+    mistakes: Array.isArray(src.mistakes) ? [...new Set(src.mistakes.map(String))] : [],
+    learned: Array.isArray(src.learned) ? [...new Set(src.learned.map(String))] : [],
+    hideLearned: Boolean(src.hideLearned),
+    customDecks: decks,
+    roundProgressByScope: rounds,
+    itemSeenCounts: seenMap,
+    imgConfusions: normConf(src.imgConfusions),
+    latinConfusions: normConf(src.latinConfusions),
+    stats: {
+      correct: Math.max(0, parseInt(st.correct, 10) || 0),
+      wrong: Math.max(0, parseInt(st.wrong, 10) || 0)
+    }
+  };
+}
+
+function hasMeaningfulLocalProgress() {
+  if (mistakes.size > 0 || learned.size > 0 || statCorrect > 0 || statWrong > 0) return true;
+  if (customDecks.some(d => d.id !== 'fav' || (Array.isArray(d.ids) && d.ids.length > 0))) return true;
+  if (Object.values(roundProgressByScope).some(arr => Array.isArray(arr) && arr.length > 0)) return true;
+  if (Object.keys(itemSeenCounts).length > 0) return true;
+  return false;
+}
+
+function mergeProgressNormalized(a, b) {
+  const mistakesU = [...new Set([...a.mistakes, ...b.mistakes])];
+  const learnedU = [...new Set([...a.learned, ...b.learned])];
+  const deckMap = new Map();
+  const decks = [];
+  const ingestDeck = d => {
+    const key = d.id === 'fav' ? 'fav' : d.id;
+    let existing = deckMap.get(key);
+    if (!existing && d.id !== 'fav') {
+      existing = decks.find(x => x.id !== 'fav' && x.name.trim().toLowerCase() === d.name.trim().toLowerCase());
+    }
+    if (existing) {
+      existing.ids = [...new Set([...existing.ids, ...d.ids])];
+    } else {
+      const copy = { id: d.id, name: d.name, ids: [...new Set(d.ids)] };
+      decks.push(copy);
+      deckMap.set(copy.id, copy);
+    }
+  };
+  for (const d of a.customDecks) ingestDeck(d);
+  for (const d of b.customDecks) ingestDeck(d);
+  if (!deckMap.has('fav')) decks.unshift({ id: 'fav', name: 'Избранное', ids: [] });
+
+  const rounds = {};
+  const allScopes = new Set([...Object.keys(a.roundProgressByScope), ...Object.keys(b.roundProgressByScope)]);
+  for (const sk of allScopes) {
+    const merged = [...new Set([...(a.roundProgressByScope[sk] || []), ...(b.roundProgressByScope[sk] || [])])];
+    if (merged.length) rounds[sk] = merged;
+  }
+
+  const seenMap = Object.assign({}, a.itemSeenCounts);
+  for (const [k, v] of Object.entries(b.itemSeenCounts)) {
+    seenMap[k] = Math.max(seenMap[k] || 0, v);
+  }
+
+  const mergeConf = (c1, c2) => {
+    const out = {};
+    const keys = new Set([...Object.keys(c1), ...Object.keys(c2)]);
+    for (const k of keys) {
+      const arr = [...new Set([...(c1[k] || []), ...(c2[k] || [])])].slice(0, 3);
+      if (arr.length) out[k] = arr;
+    }
+    return out;
+  };
+
+  return {
+    updatedAt: Math.max(a.updatedAt, b.updatedAt, Date.now()),
+    mistakes: mistakesU,
+    learned: learnedU,
+    hideLearned: a.updatedAt >= b.updatedAt ? a.hideLearned : b.hideLearned,
+    customDecks: decks,
+    roundProgressByScope: rounds,
+    itemSeenCounts: seenMap,
+    imgConfusions: mergeConf(a.imgConfusions, b.imgConfusions),
+    latinConfusions: mergeConf(a.latinConfusions, b.latinConfusions),
+    stats: {
+      correct: Math.max(a.stats.correct, b.stats.correct),
+      wrong: Math.max(a.stats.wrong, b.stats.wrong)
+    }
+  };
+}
+
+function persistAllProgressLocal(ts, isDirty = false) {
+  localProgressUpdatedAt = Number(ts) || Date.now();
+  accountDirty = Boolean(isDirty);
+  safeSetLS('anat_mistakes', JSON.stringify([...mistakes]));
+  safeSetLS('anat_learned_v1', JSON.stringify([...learned]));
+  safeSetLS('anat_hide_learned_v1', hideLearned ? '1' : '0');
+  safeSetLS('anat_decks_v1', JSON.stringify(customDecks));
+  safeSetLS('anat_rounds_v1', JSON.stringify(roundProgressByScope));
+  safeSetLS('anat_seen_counts_v1', JSON.stringify(itemSeenCounts));
+  safeSetLS('anat_img_confusions_v1', JSON.stringify(imgConfusions));
+  safeSetLS('anat_lat_confusions_v1', JSON.stringify(latinConfusions));
+  safeSetLS('anat_stats_v1', JSON.stringify({ correct: statCorrect, wrong: statWrong }));
+  safeSetLS('anat_progress_ts_v1', String(localProgressUpdatedAt));
+  safeSetLS('anat_progress_dirty_v1', accountDirty ? '1' : '0');
+}
+
+function applyProgressState(norm, ts, opts = {}) {
+  mistakes = new Set(norm.mistakes);
+  learned = new Set(norm.learned);
+  hideLearned = Boolean(norm.hideLearned);
+  customDecks = norm.customDecks;
+  roundProgressByScope = norm.roundProgressByScope;
+  itemSeenCounts = norm.itemSeenCounts;
+  imgConfusions = norm.imgConfusions;
+  latinConfusions = norm.latinConfusions;
+  statCorrect = norm.stats.correct;
+  statWrong = norm.stats.wrong;
+  if (roundScopeKey) {
+    seenInRound = new Set(Array.isArray(roundProgressByScope[roundScopeKey]) ? roundProgressByScope[roundScopeKey] : []);
+  }
+  persistAllProgressLocal(ts || norm.updatedAt || Date.now(), Boolean(opts.markDirty));
+  syncHideLearnedUI();
+  populateCategorySelects();
+  updateStatsUI();
+
+  if (opts.refreshQuiz) {
+    const filterEl = document.getElementById('quizFilter');
+    const filterVal = filterEl ? filterEl.value : 'browse';
+    if (filterVal === 'browse') {
+      updateBrowseGrid();
+    } else if (activeTab === 'quiz') {
+      if (opts.forceReloadQuestion || !currentQuizItem) {
+        startNextQuestion();
+      } else {
+        refreshCardActionButtons(currentQuizItem.id);
+        const rLbl = document.getElementById('statRound');
+        if (rLbl) {
+          let pool = getSelectedPoolItems();
+          if (filterVal === 'with_img' || filterVal === 'reverse') pool = pool.filter(itemHasPhoto);
+          else if (filterVal === 'mistakes') pool = pool.filter(i => mistakes.has(i.id));
+          if (hideLearned && filterVal !== 'mistakes') pool = pool.filter(i => !learned.has(i.id));
+          const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
+          rLbl.textContent = `${seenCount} / ${pool.length}`;
+        }
+      }
+    }
+  }
+}
+
+function formatSyncTime(ts) {
+  if (!ts) return 'ещё не синхронизировано';
+  try {
+    const d = new Date(ts);
+    return d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return 'только что'; }
+}
+
+function updateAccountHeaderUI() {
+  const btn = document.getElementById('accountHeaderBtn');
+  if (!btn) return;
+  if (authAccount) {
+    btn.classList.add('logged-in');
+    const dotCls = accountSyncState === 'err' ? 'err' : ((accountSyncState === 'pending' || accountSyncState === 'syncing' || accountDirty) ? 'pending' : '');
+    btn.innerHTML = `<span class="acc-sync-dot ${dotCls}"></span><span>👤 ${escapeHtml(authAccount.login)}</span>`;
+    btn.title = `Аккаунт @${authAccount.login}${accountSyncNote ? ' • ' + accountSyncNote : ''}`;
+  } else {
+    btn.classList.remove('logged-in');
+    btn.textContent = '👤 Войти';
+    btn.title = 'Войти или создать аккаунт для синхронизации прогресса между телефоном и ПК';
+  }
+}
+
+function markProgressDirty() {
+  localProgressUpdatedAt = Date.now();
+  safeSetLS('anat_progress_ts_v1', String(localProgressUpdatedAt));
+  if (!authAccount) return;
+  accountDirty = true;
+  safeSetLS('anat_progress_dirty_v1', '1');
+  accountSyncState = 'pending';
+  accountSyncNote = 'Есть несохранённые изменения...';
+  updateAccountHeaderUI();
+  if (accountSyncTimer) clearTimeout(accountSyncTimer);
+  accountSyncTimer = setTimeout(() => {
+    accountSyncTimer = null;
+    pushAccountProgress(false);
+  }, 2500);
+}
+
+async function putAccountPayloadToCloud(uid, payload) {
+  const url = `${firebaseUrl}/users/${uid}.json`;
+  let lastErr = 'Ошибка сети';
+  for (let attempt = 0; attempt < 2; attempt++) {
+    try {
+      const res = await fetch(url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+      if (res.ok) return { ok: true };
+      lastErr = `HTTP ${res.status}`;
+      if (res.status === 401 || res.status === 403) break;
+    } catch (e) {
+      lastErr = 'Сбой сети';
+    }
+    if (attempt === 0) await new Promise(r => setTimeout(r, 600));
+  }
+  return { ok: false, error: lastErr };
+}
+
+async function pushAccountProgress(force = false) {
+  if (!authAccount || !firebaseUrl) return { ok: false, error: 'Облако недоступно' };
+  if (!force && !accountDirty) return { ok: true };
+  if (isAccountSyncing) return { ok: true };
+  isAccountSyncing = true;
+  accountSyncState = 'syncing';
+  accountSyncNote = 'Синхронизация...';
+  updateAccountHeaderUI();
+
+  try {
+    // Быстрая 15-байтная проверка: не обновил ли прогресс другой девайс
+    if (Date.now() - lastAccountPullAt > 30000) {
+      const tsRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}/updatedAt.json`, 0, 8000);
+      if (tsRes.ok && typeof tsRes.data === 'number' && tsRes.data > (authAccount.lastSyncedAt || 0)) {
+        const cloudRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}.json`, 1, 15000);
+        if (cloudRes.ok && cloudRes.data) {
+          const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt));
+          const cloudNorm = normalizeProgressPayload(cloudRes.data);
+          const merged = mergeProgressNormalized(localNorm, cloudNorm);
+          applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
+        }
+      }
+      lastAccountPullAt = Date.now();
+    }
+
+    const nowTs = Math.max(Date.now(), localProgressUpdatedAt);
+    const payload = buildProgressPayload(nowTs, authAccount.login);
+    const putRes = await putAccountPayloadToCloud(authAccount.uid, payload);
+    if (!putRes.ok) {
+      accountSyncState = 'err';
+      accountSyncNote = `Ошибка сохранения (${putRes.error})`;
+      updateAccountHeaderUI();
+      return putRes;
+    }
+
+    localProgressUpdatedAt = nowTs;
+    accountDirty = false;
+    authAccount.lastSyncedAt = nowTs;
+    safeSetLS('anat_progress_ts_v1', String(nowTs));
+    safeSetLS('anat_progress_dirty_v1', '0');
+    saveAuthAccount();
+    lastAccountPullAt = Date.now();
+    accountSyncState = 'ok';
+    accountSyncNote = `Синхронизировано в ${formatSyncTime(nowTs)}`;
+    updateAccountHeaderUI();
+    refreshAccountModalIfOpen();
+    return { ok: true };
+  } finally {
+    isAccountSyncing = false;
+  }
+}
+
+async function pullAccountProgress(silent = true) {
+  if (!authAccount || !firebaseUrl) return { ok: false, error: 'Облако недоступно' };
+  if (isAccountSyncing) return { ok: true };
+  isAccountSyncing = true;
+  if (!silent) {
+    accountSyncState = 'syncing';
+    accountSyncNote = 'Проверка облака...';
+    updateAccountHeaderUI();
+  }
+  try {
+    const tsRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}/updatedAt.json`, silent ? 0 : 1, 10000);
+    if (!tsRes.ok) {
+      if (!silent) {
+        accountSyncState = 'err';
+        accountSyncNote = `Нет связи (${tsRes.error})`;
+        updateAccountHeaderUI();
+      }
+      return tsRes;
+    }
+    lastAccountPullAt = Date.now();
+    const remoteTs = typeof tsRes.data === 'number' ? tsRes.data : 0;
+
+    if (!remoteTs) {
+      isAccountSyncing = false;
+      return await pushAccountProgress(true);
+    }
+
+    if (remoteTs <= (authAccount.lastSyncedAt || 0) && remoteTs <= localProgressUpdatedAt) {
+      if (accountDirty) {
+        isAccountSyncing = false;
+        return await pushAccountProgress(true);
+      }
+      accountSyncState = 'ok';
+      accountSyncNote = `Актуально (${formatSyncTime(authAccount.lastSyncedAt || remoteTs)})`;
+      updateAccountHeaderUI();
+      refreshAccountModalIfOpen();
+      return { ok: true };
+    }
+
+    const cloudRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${authAccount.uid}.json`, 1, 15000);
+    if (!cloudRes.ok || !cloudRes.data) {
+      if (!silent) {
+        accountSyncState = 'err';
+        accountSyncNote = `Ошибка загрузки (${cloudRes.error || 'пусто'})`;
+        updateAccountHeaderUI();
+      }
+      return { ok: false, error: cloudRes.error || 'Ошибка загрузки' };
+    }
+
+    const cloudNorm = normalizeProgressPayload(cloudRes.data);
+    if (accountDirty) {
+      const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt));
+      const merged = mergeProgressNormalized(localNorm, cloudNorm);
+      applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
+      isAccountSyncing = false;
+      return await pushAccountProgress(true);
+    } else {
+      applyProgressState(cloudNorm, remoteTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: false });
+      authAccount.lastSyncedAt = remoteTs;
+      saveAuthAccount();
+      accountSyncState = 'ok';
+      accountSyncNote = `Загружено из облака (${formatSyncTime(remoteTs)})`;
+      updateAccountHeaderUI();
+      refreshAccountModalIfOpen();
+      return { ok: true };
+    }
+  } finally {
+    isAccountSyncing = false;
+  }
+}
+
+function flushAccountProgressKeepalive() {
+  if (!authAccount || !firebaseUrl || !accountDirty || isAccountSyncing) return;
+  if (accountSyncTimer) { clearTimeout(accountSyncTimer); accountSyncTimer = null; }
+  const snapAcc = { login: authAccount.login, uid: authAccount.uid };
+  const nowTs = Math.max(Date.now(), localProgressUpdatedAt);
+  const body = JSON.stringify(buildProgressPayload(nowTs, snapAcc.login));
+  if (body.length >= 60000) return;
+  try {
+    fetch(`${firebaseUrl}/users/${snapAcc.uid}.json`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body,
+      keepalive: true
+    }).then(res => {
+      if (res && res.ok && authAccount && authAccount.uid === snapAcc.uid && localProgressUpdatedAt <= nowTs) {
+        localProgressUpdatedAt = nowTs;
+        accountDirty = false;
+        authAccount.lastSyncedAt = nowTs;
+        safeSetLS('anat_progress_ts_v1', String(nowTs));
+        safeSetLS('anat_progress_dirty_v1', '0');
+        saveAuthAccount();
+        accountSyncState = 'ok';
+        accountSyncNote = `Синхронизировано в ${formatSyncTime(nowTs)}`;
+        updateAccountHeaderUI();
+      }
+    }).catch(() => {});
+  } catch (e) {}
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (!authAccount || !firebaseUrl) return;
+  if (document.visibilityState === 'hidden') {
+    if (accountDirty) flushAccountProgressKeepalive();
+  } else if (document.visibilityState === 'visible') {
+    if (accountDirty) pushAccountProgress(false);
+    else if (Date.now() - lastAccountPullAt > 15000) pullAccountProgress(true);
+  }
+});
+window.addEventListener('pagehide', flushAccountProgressKeepalive);
+
+function openAccountModal() {
+  accountFormMsg = null;
+  pendingLoginMerge = null;
+  renderAccountModalBody();
+  document.getElementById('accountModal').classList.remove('hidden');
+}
+
+function closeAccountModal() {
+  document.getElementById('accountModal').classList.add('hidden');
+  pendingLoginMerge = null;
+  accountFormMsg = null;
+  accountDraftLogin = '';
+}
+
+function refreshAccountModalIfOpen() {
+  const m = document.getElementById('accountModal');
+  if (m && !m.classList.contains('hidden') && !pendingLoginMerge && authAccount) {
+    renderAccountModalBody();
+  }
+}
+
+function setAccountAuthTab(tab) {
+  accountAuthTab = tab;
+  accountFormMsg = null;
+  renderAccountModalBody();
+}
+
+function togglePwVis(inputId, btn) {
+  const inp = document.getElementById(inputId);
+  if (!inp) return;
+  const show = inp.type === 'password';
+  inp.type = show ? 'text' : 'password';
+  if (btn) btn.textContent = show ? '🙈' : '👁️';
+}
+
+function renderAccountModalBody() {
+  const body = document.getElementById('accountModalBody');
+  const title = document.getElementById('accountModalTitle');
+  if (!body) return;
+
+  const msgHtml = accountFormMsg
+    ? `<div class="acc-msg ${accountFormMsg.type}">${escapeHtml(accountFormMsg.text)}</div>`
+    : '';
+
+  if (pendingLoginMerge) {
+    if (title) title.textContent = '🔄 Объединение прогресса';
+    const c = pendingLoginMerge.cloudNorm;
+    body.innerHTML = `
+      ${msgHtml}
+      <p style="font-size:0.9rem;color:var(--text)">
+        Вы входите в аккаунт <b>@${escapeHtml(pendingLoginMerge.login)}</b>, но на этом устройстве уже есть локальный прогресс. Как поступить?
+      </p>
+      <div class="acc-stat-grid">
+        <div class="acc-stat-tile">
+          <div class="acc-stat-lbl">На этом устройстве</div>
+          <div style="font-size:0.86rem;margin-top:4px">Изучено: <b>${learned.size}</b> • Ошибок: <b>${mistakes.size}</b> • Колод: <b>${customDecks.length}</b></div>
+        </div>
+        <div class="acc-stat-tile">
+          <div class="acc-stat-lbl">В облаке аккаунта</div>
+          <div style="font-size:0.86rem;margin-top:4px">Изучено: <b>${c.learned.length}</b> • Ошибок: <b>${c.mistakes.length}</b> • Колод: <b>${c.customDecks.length}</b></div>
+        </div>
+      </div>
+      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+        <button type="button" class="btn btn-success" onclick="resolveLoginMerge('merge')" ${accountBusy ? 'disabled' : ''}>🔗 Объединить прогресс с обоих устройств (рекомендуется)</button>
+        <button type="button" class="btn" onclick="resolveLoginMerge('cloud')" ${accountBusy ? 'disabled' : ''}>☁️ Загрузить из облака (заменить локальный)</button>
+        <button type="button" class="btn btn-sec" onclick="resolveLoginMerge('local')" ${accountBusy ? 'disabled' : ''}>💻 Оставить локальный (перезаписать облако)</button>
+        <button type="button" class="btn btn-sec btn-sm" onclick="pendingLoginMerge=null;renderAccountModalBody()">Отмена</button>
+      </div>
+    `;
+    return;
+  }
+
+  if (authAccount) {
+    if (title) title.textContent = '👤 Личный кабинет';
+    const totalCount = items.length || 1;
+    const learnedValidCount = items.filter(i => learned.has(i.id)).length;
+    const learnedPct = Math.round((learnedValidCount / totalCount) * 100);
+    const seenTotal = items.filter(i => (itemSeenCounts[i.id] || 0) > 0).length;
+    const favDeck = getDeckById('fav');
+    const favCnt = favDeck ? favDeck.ids.length : 0;
+    const cats = [...new Set(items.map(i => i.cat))];
+
+    const sectionsHtml = showAccountSections ? `
+      <div class="dialog-scroll" style="max-height:220px;margin-top:6px">
+        ${cats.map(cat => {
+          const catItems = items.filter(i => i.cat === cat);
+          const catLearned = catItems.filter(i => learned.has(i.id)).length;
+          const pct = catItems.length ? Math.round((catLearned / catItems.length) * 100) : 0;
+          return `<div class="acc-cat-row">
+            <div style="display:flex;justify-content:space-between;gap:8px">
+              <span style="font-weight:600">${escapeHtml(cat)}</span>
+              <span style="color:var(--muted);font-weight:700">${catLearned} / ${catItems.length} (${pct}%)</span>
+            </div>
+            <div class="acc-cat-bar"><div class="acc-cat-bar-fill" style="width:${pct}%"></div></div>
+          </div>`;
+        }).join('')}
+      </div>
+    ` : '';
+
+    const syncLabel = accountSyncState === 'syncing'
+      ? '⏳ Синхронизация...'
+      : (accountSyncState === 'err'
+        ? `⚠️ ${accountSyncNote || 'Ошибка синхронизации'}`
+        : (accountDirty
+          ? '⏳ Ожидает сохранения в облако...'
+          : `☁️ Синхронизировано (${formatSyncTime(authAccount.lastSyncedAt)})`));
+
+    body.innerHTML = `
+      ${msgHtml}
+      <div class="acc-profile-head">
+        <div>
+          <div style="font-weight:800;font-size:1.05rem;color:var(--primary)">@${escapeHtml(authAccount.login)}</div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">${escapeHtml(syncLabel)}</div>
+        </div>
+        <button type="button" class="btn btn-sm" onclick="syncAccountNow()" ${accountBusy ? 'disabled' : ''}>🔄 Синхронизировать</button>
+      </div>
+
+      <div class="acc-stat-grid">
+        <div class="acc-stat-tile">
+          <div class="acc-stat-val">✅ ${learnedValidCount} / ${items.length}</div>
+          <div class="acc-stat-lbl">Изучено структур (${learnedPct}%)</div>
+        </div>
+        <div class="acc-stat-tile">
+          <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
+          <div class="acc-stat-lbl">Пройдено в тренажёре</div>
+        </div>
+        <div class="acc-stat-tile">
+          <div class="acc-stat-val">📋 ${mistakes.size}</div>
+          <div class="acc-stat-lbl">В списке ошибок</div>
+        </div>
+        <div class="acc-stat-tile">
+          <div class="acc-stat-val">📚 ${customDecks.length}</div>
+          <div class="acc-stat-lbl">Колод (⭐ в избранном: ${favCnt})</div>
+        </div>
+      </div>
+
+      <div>
+        <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountSections=!showAccountSections;renderAccountModalBody()">
+          ${showAccountSections ? '▲ Скрыть прогресс по разделам' : '📊 Показать прогресс по всем 15 разделам'}
+        </button>
+        ${sectionsHtml}
+      </div>
+
+      <div class="acc-divider">
+        <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">
+          Прогресс автоматически сохраняется в облако при каждом ответе и подтягивается на других устройствах при открытии вкладки.
+        </div>
+        <div class="row" style="gap:8px;justify-content:space-between">
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Бэкап (.JSON)</button>
+            <label class="btn btn-sec btn-sm" style="cursor:pointer">
+              📂 Восстановить (.JSON)
+              <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
+            </label>
+          </div>
+          <button type="button" class="btn btn-danger btn-sm" onclick="logoutAccount()" ${accountBusy ? 'disabled' : ''}>🚪 Выйти</button>
+        </div>
+      </div>
+    `;
+    return;
+  }
+
+  if (title) title.textContent = '👤 Вход и синхронизация';
+  const isReg = accountAuthTab === 'register';
+  body.innerHTML = `
+    <p style="font-size:0.86rem;color:var(--muted)">
+      Войдите или создайте аккаунт, чтобы ваш прогресс (изученные, ошибки, колоды, прогресс круга) не пропадал при очистке кэша и синхронизировался между телефоном и ПК.
+    </p>
+    <div class="acc-tabs">
+      <button type="button" class="acc-tab-btn ${!isReg ? 'active' : ''}" onclick="setAccountAuthTab('login')">Вход</button>
+      <button type="button" class="acc-tab-btn ${isReg ? 'active' : ''}" onclick="setAccountAuthTab('register')">Регистрация</button>
+    </div>
+    ${msgHtml}
+    <div>
+      <div class="acc-field">
+        <label for="accLoginInput">ЛОГИН (латиница, цифры, _ или -, от 3 символов)</label>
+        <input type="text" id="accLoginInput" value="${escapeHtml(accountDraftLogin)}" oninput="accountDraftLogin=this.value" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="например: timur_med" onkeydown="if(event.key==='Enter'){const p=document.getElementById('accPassInput');if(p)p.focus();}">
+      </div>
+      <div class="acc-field">
+        <label for="accPassInput">ПАРОЛЬ (минимум 4 символа)</label>
+        <div class="pw-row">
+          <input type="password" id="accPassInput" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="Введите пароль..." onkeydown="if(event.key==='Enter'){${isReg ? "const c=document.getElementById('accPassConfirmInput');if(c)c.focus();" : 'submitAccountAuth();'}}">
+          <button type="button" class="btn btn-sec btn-sm" onclick="togglePwVis('accPassInput', this)" title="Показать/скрыть пароль">👁️</button>
+        </div>
+      </div>
+      ${isReg ? `
+      <div class="acc-field">
+        <label for="accPassConfirmInput">ПОВТОРИТЕ ПАРОЛЬ</label>
+        <div class="pw-row">
+          <input type="password" id="accPassConfirmInput" autocomplete="new-password" placeholder="Повторите пароль..." onkeydown="if(event.key==='Enter')submitAccountAuth()">
+          <button type="button" class="btn btn-sec btn-sm" onclick="togglePwVis('accPassConfirmInput', this)" title="Показать/скрыть пароль">👁️</button>
+        </div>
+      </div>
+      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:10px">
+        Почта не требуется — запомните логин и пароль (или сохраните их в менеджере паролей браузера).
+      </div>` : ''}
+      <button type="button" class="btn ${isReg ? 'btn-success' : ''}" style="width:100%" id="accSubmitBtn" onclick="submitAccountAuth()" ${accountBusy ? 'disabled' : ''}>
+        ${accountBusy ? '⏳ Подождите...' : (isReg ? '✨ Создать аккаунт и сохранить прогресс' : '🔓 Войти и синхронизировать')}
+      </button>
+    </div>
+    <div class="acc-divider">
+      <div style="font-size:0.8rem;font-weight:700;color:var(--muted);margin-bottom:6px">ЛОКАЛЬНЫЙ БЭКАП БЕЗ АККАУНТА</div>
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Сохранить прогресс в файл</button>
+        <label class="btn btn-sec btn-sm" style="cursor:pointer">
+          📂 Загрузить из файла
+          <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
+        </label>
+      </div>
+    </div>
+  `;
+}
+
+async function submitAccountAuth() {
+  if (accountBusy) return;
+  if (!firebaseUrl) {
+    accountFormMsg = { type: 'err', text: 'Облачная база не подключена — в офлайн-режиме используйте локальный бэкап в файл.' };
+    renderAccountModalBody();
+    return;
+  }
+  const loginEl = document.getElementById('accLoginInput');
+  const passEl = document.getElementById('accPassInput');
+  const confEl = document.getElementById('accPassConfirmInput');
+  const rawLogin = (loginEl ? loginEl.value : '').trim().toLowerCase();
+  const password = passEl ? passEl.value : '';
+  const confirmPw = confEl ? confEl.value : '';
+
+  if (!/^[a-z0-9_-]{3,32}$/.test(rawLogin)) {
+    accountFormMsg = { type: 'err', text: 'Логин должен быть от 3 до 32 символов: только латинские буквы (a-z), цифры, _ или -.' };
+    renderAccountModalBody();
+    return;
+  }
+  if (password.length < 4) {
+    accountFormMsg = { type: 'err', text: 'Пароль должен содержать минимум 4 символа.' };
+    renderAccountModalBody();
+    return;
+  }
+  if (accountAuthTab === 'register' && password !== confirmPw) {
+    accountFormMsg = { type: 'err', text: 'Пароли не совпадают.' };
+    renderAccountModalBody();
+    return;
+  }
+
+  accountBusy = true;
+  accountFormMsg = null;
+  const subBtn = document.getElementById('accSubmitBtn');
+  if (subBtn) { subBtn.disabled = true; subBtn.textContent = '⏳ Подключение...'; }
+
+  try {
+    const uid = await deriveAccountUid(rawLogin, password);
+
+    if (accountAuthTab === 'register') {
+      const checkRes = await fetchJsonWithRetry(`${firebaseUrl}/user_names/${rawLogin}.json`, 1, 12000);
+      if (!checkRes.ok) {
+        accountFormMsg = { type: 'err', text: `Не удалось проверить логин (${checkRes.error}). Проверьте интернет.` };
+        return;
+      }
+      if (checkRes.data === true) {
+        accountFormMsg = { type: 'err', text: 'Этот логин уже занят. Выберите другой или перейдите на вкладку «Вход».' };
+        return;
+      }
+
+      const reserveRes = await fetch(`${firebaseUrl}/user_names/${rawLogin}.json`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: 'true'
+      });
+      if (!reserveRes.ok) {
+        accountFormMsg = {
+          type: 'err',
+          text: (reserveRes.status === 401 || reserveRes.status === 403)
+            ? 'Этот логин уже занят. Выберите другой.'
+            : `Ошибка регистрации (HTTP ${reserveRes.status}).`
+        };
+        return;
+      }
+
+      const nowTs = Date.now();
+      const payload = buildProgressPayload(nowTs, rawLogin);
+      const putRes = await putAccountPayloadToCloud(uid, payload);
+      if (!putRes.ok) {
+        accountFormMsg = { type: 'err', text: `Логин создан, но не удалось загрузить прогресс (${putRes.error}). Попробуйте войти.` };
+        return;
+      }
+
+      authAccount = { login: rawLogin, uid, lastSyncedAt: nowTs };
+      saveAuthAccount();
+      persistAllProgressLocal(nowTs, false);
+      lastAccountPullAt = Date.now();
+      accountSyncState = 'ok';
+      accountSyncNote = `Синхронизировано в ${formatSyncTime(nowTs)}`;
+      accountDraftLogin = '';
+      accountFormMsg = { type: 'ok', text: `Аккаунт @${rawLogin} создан! Весь текущий прогресс сохранён в облако.` };
+      updateAccountHeaderUI();
+    } else {
+      const userRes = await fetchJsonWithRetry(`${firebaseUrl}/users/${uid}.json`, 1, 15000);
+      if (!userRes.ok) {
+        accountFormMsg = { type: 'err', text: `Ошибка подключения (${userRes.error}). Проверьте интернет.` };
+        return;
+      }
+      if (!userRes.data) {
+        const nameRes = await fetchJsonWithRetry(`${firebaseUrl}/user_names/${rawLogin}.json`, 0, 10000);
+        if (nameRes.ok && nameRes.data === true) {
+          accountFormMsg = { type: 'err', text: 'Неверный пароль для этого логина.' };
+        } else {
+          accountFormMsg = { type: 'err', text: 'Аккаунт с таким логином не найден. Проверьте логин или зарегистрируйтесь.' };
+        }
+        return;
+      }
+
+      const cloudNorm = normalizeProgressPayload(userRes.data);
+      const cloudTs = cloudNorm.updatedAt || Date.now();
+
+      if (hasMeaningfulLocalProgress()) {
+        pendingLoginMerge = { login: rawLogin, uid, cloudNorm, cloudTs };
+        accountFormMsg = null;
+      } else {
+        authAccount = { login: rawLogin, uid, lastSyncedAt: cloudTs };
+        saveAuthAccount();
+        applyProgressState(cloudNorm, cloudTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: true });
+        lastAccountPullAt = Date.now();
+        accountSyncState = 'ok';
+        accountSyncNote = `Загружено из облака (${formatSyncTime(cloudTs)})`;
+        accountDraftLogin = '';
+        accountFormMsg = { type: 'ok', text: `Вход выполнен! Прогресс аккаунта @${rawLogin} загружен.` };
+        updateAccountHeaderUI();
+      }
+    }
+  } catch (e) {
+    accountFormMsg = { type: 'err', text: 'Произошла ошибка сети. Попробуйте ещё раз.' };
+  } finally {
+    accountBusy = false;
+    renderAccountModalBody();
+  }
+}
+
+async function resolveLoginMerge(choice) {
+  if (!pendingLoginMerge || accountBusy) return;
+  accountBusy = true;
+  const { login, uid, cloudNorm, cloudTs } = pendingLoginMerge;
+  renderAccountModalBody();
+
+  try {
+    if (choice === 'cloud') {
+      authAccount = { login, uid, lastSyncedAt: cloudTs };
+      saveAuthAccount();
+      applyProgressState(cloudNorm, cloudTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: true });
+      pendingLoginMerge = null;
+      lastAccountPullAt = Date.now();
+      accountSyncState = 'ok';
+      accountSyncNote = `Загружено из облака (${formatSyncTime(cloudTs)})`;
+      accountDraftLogin = '';
+      accountFormMsg = { type: 'ok', text: `Готово! Загружен облачный прогресс @${login}.` };
+      updateAccountHeaderUI();
+    } else if (choice === 'merge' || choice === 'local') {
+      const nowTs = Date.now();
+      const localNorm = normalizeProgressPayload(buildProgressPayload(localProgressUpdatedAt || nowTs));
+      const finalNorm = choice === 'merge' ? mergeProgressNormalized(localNorm, cloudNorm) : localNorm;
+      const roundArr = Object.entries(finalNorm.roundProgressByScope)
+        .filter(([, ids]) => Array.isArray(ids) && ids.length)
+        .map(([k, ids]) => ({ k, ids }));
+      const payload = {
+        v: 1,
+        login,
+        updatedAt: nowTs,
+        mistakes: finalNorm.mistakes,
+        learned: finalNorm.learned,
+        hideLearned: finalNorm.hideLearned,
+        customDecks: finalNorm.customDecks,
+        roundProgress: roundArr,
+        itemSeenCounts: sanitizeFirebaseMap(finalNorm.itemSeenCounts),
+        imgConfusions: sanitizeFirebaseMap(finalNorm.imgConfusions),
+        latinConfusions: sanitizeFirebaseMap(finalNorm.latinConfusions),
+        stats: finalNorm.stats
+      };
+      const putRes = await putAccountPayloadToCloud(uid, payload);
+      if (!putRes.ok) {
+        accountFormMsg = { type: 'err', text: `Не удалось сохранить прогресс в облако (${putRes.error}). Локальные данные не изменены.` };
+        return;
+      }
+      authAccount = { login, uid, lastSyncedAt: nowTs };
+      saveAuthAccount();
+      applyProgressState(finalNorm, nowTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: true });
+      pendingLoginMerge = null;
+      accountDraftLogin = '';
+      lastAccountPullAt = Date.now();
+      accountSyncState = 'ok';
+      accountSyncNote = `Синхронизировано в ${formatSyncTime(nowTs)}`;
+      accountFormMsg = {
+        type: 'ok',
+        text: choice === 'merge'
+          ? `Прогресс с обоих устройств объединён и сохранён в @${login}!`
+          : `Локальный прогресс сохранён в аккаунт @${login}.`
+      };
+      updateAccountHeaderUI();
+    }
+  } finally {
+    accountBusy = false;
+    renderAccountModalBody();
+  }
+}
+
+async function syncAccountNow() {
+  if (!authAccount || accountBusy) return;
+  accountBusy = true;
+  accountFormMsg = null;
+  if (accountSyncTimer) { clearTimeout(accountSyncTimer); accountSyncTimer = null; }
+  renderAccountModalBody();
+  try {
+    const res = await pullAccountProgress(false);
+    if (res && res.ok) {
+      accountFormMsg = { type: 'ok', text: `Синхронизация завершена (${formatSyncTime(authAccount.lastSyncedAt || Date.now())}).` };
+    } else {
+      accountFormMsg = { type: 'err', text: `Не удалось синхронизироваться (${(res && res.error) || 'проверьте интернет'}).` };
+    }
+  } finally {
+    accountBusy = false;
+    renderAccountModalBody();
+  }
+}
+
+async function logoutAccount() {
+  if (!authAccount || accountBusy) return;
+  accountBusy = true;
+  if (accountSyncTimer) { clearTimeout(accountSyncTimer); accountSyncTimer = null; }
+  renderAccountModalBody();
+  try {
+    if (accountDirty && firebaseUrl) {
+      await pushAccountProgress(true);
+    }
+    const prevLogin = authAccount.login;
+    authAccount = null;
+    accountDirty = false;
+    accountSyncState = 'idle';
+    accountSyncNote = '';
+    saveAuthAccount();
+    safeSetLS('anat_progress_dirty_v1', '0');
+    updateAccountHeaderUI();
+    accountFormMsg = { type: 'info', text: `Вы вышли из аккаунта @${prevLogin}. Локальный прогресс на этом устройстве сохранён.` };
+  } finally {
+    accountBusy = false;
+    renderAccountModalBody();
+  }
+}
+
+function exportProgressJson() {
+  const payload = buildProgressPayload(Date.now());
+  const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  const nameSuffix = authAccount ? '_' + authAccount.login : '';
+  a.download = `anatomy_progress${nameSuffix}.json`;
+  a.click();
+}
+
+function importProgressJson(e) {
+  const file = e.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = async ev => {
+    try {
+      const parsed = JSON.parse(ev.target.result);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (!Array.isArray(parsed.learned) && !Array.isArray(parsed.mistakes) && !Array.isArray(parsed.customDecks))) {
+        accountFormMsg = { type: 'err', text: 'Этот файл не похож на резервную копию прогресса.' };
+        renderAccountModalBody();
+        return;
+      }
+      const norm = normalizeProgressPayload(parsed);
+      const nowTs = Date.now();
+      applyProgressState(norm, nowTs, { markDirty: Boolean(authAccount), refreshQuiz: true, forceReloadQuestion: true });
+      if (authAccount && firebaseUrl) {
+        await pushAccountProgress(true);
+      }
+      accountFormMsg = { type: 'ok', text: `Прогресс восстановлен (изучено: ${norm.learned.length}, ошибок: ${norm.mistakes.length}, колод: ${norm.customDecks.length}).` };
+      renderAccountModalBody();
+    } catch (err) {
+      accountFormMsg = { type: 'err', text: 'Ошибка чтения файла прогресса JSON.' };
+      renderAccountModalBody();
+    }
+  };
+  reader.readAsText(file);
+  e.target.value = '';
 }
 
 async function initDatabase() {
@@ -2079,7 +3218,7 @@ async function initDatabase() {
   isVolunteerMode = window.location.search.includes('db=') || window.location.search.includes('edit=1');
 
   // Переносим локально сохраненные фото (если есть) строго по совпадению раздела и русского названия
-  const saved = localStorage.getItem('anat_items_v1');
+  const saved = safeGetLS('anat_items_v1', '');
   if (saved) {
     try {
       const parsed = JSON.parse(saved);
@@ -2114,7 +3253,7 @@ async function initDatabase() {
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('db')) {
     firebaseUrl = urlParams.get('db').replace(/\/+$/, '');
-    localStorage.setItem('anat_fb_url', firebaseUrl);
+    safeSetLS('anat_fb_url', firebaseUrl);
   }
   if (firebaseUrl) {
     const inp = document.getElementById('firebaseUrlInput');
@@ -2124,6 +3263,8 @@ async function initDatabase() {
   syncHideLearnedUI();
   updateDecksBadge();
   updateLearnedBadge();
+  updateStatsUI();
+  updateAccountHeaderUI();
   setupInteractiveZoom();
   populateCategorySelects();
   setTool(currentTool);
@@ -2152,6 +3293,11 @@ async function initDatabase() {
     if (cloudCards[2]) cloudCards[2].style.display = '';
     if (cloudCards[1]) cloudCards[1].querySelectorAll('.btn-sec').forEach(b => b.style.display = '');
     if (firebaseUrl) syncFromFirebase();
+  }
+
+  // Фоновая синхронизация аккаунта при открытии сайта
+  if (authAccount && firebaseUrl) {
+    pullAccountProgress(true);
   }
 }
 
@@ -2273,7 +3419,7 @@ function removeSingleMistake(id) {
   for (const k of Object.keys(deferredRepeats)) {
     deferredRepeats[k] = deferredRepeats[k].filter(entry => entry.id !== id);
   }
-  localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
+  saveMistakes();
   updateMistakesOption();
   if (document.getElementById('quizFilter').value === 'mistakes') startNextQuestion();
 }
@@ -2295,7 +3441,8 @@ function clearAllMistakes() {
   mistakesSearch = '';
   statCorrect = 0;
   statWrong = 0;
-  localStorage.setItem('anat_mistakes', '[]');
+  saveSessionStats();
+  saveMistakes();
   updateStatsUI();
   if (document.getElementById('quizFilter').value === 'mistakes') startNextQuestion();
 }
@@ -3000,7 +4147,8 @@ function syncHideLearnedUI() {
 
 function toggleHideLearned(val) {
   hideLearned = Boolean(val);
-  try { localStorage.setItem('anat_hide_learned_v1', hideLearned ? '1' : '0'); } catch (e) {}
+  safeSetLS('anat_hide_learned_v1', hideLearned ? '1' : '0');
+  markProgressDirty();
   syncHideLearnedUI();
   if (document.getElementById('quizFilter').value !== 'browse') {
     startNextQuestion();
@@ -3922,7 +5070,7 @@ function renderQuizArena() {
 let quizSwipeSuppressClickUntil = 0;
 
 function isAnyModalOpen() {
-  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unsavedModal', 'clearMistakesModal']
+  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'unsavedModal', 'clearMistakesModal']
     .some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -4052,8 +5200,9 @@ function overrideImageMistake() {
   rollbackQuestionImgConfusions(currentQuizItem.id);
   if (!wasInMistakesBefore) {
     mistakes.delete(currentQuizItem.id);
-    localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
   }
+  saveSessionStats();
+  saveMistakes();
   updateStatsUI();
   document.querySelectorAll('#quizContent .img-choice.wrong').forEach(el => el.classList.remove('wrong'));
   const rightEl = document.getElementById('choice-' + currentQuizItem.id);
@@ -4161,12 +5310,14 @@ function setupInteractiveZoom() {
       const dp = document.getElementById('deckPickerModal');
       const dm = document.getElementById('decksModal');
       const lm = document.getElementById('learnedModal');
+      const am = document.getElementById('accountModal');
       if (!modal.classList.contains('hidden')) closeZoomModal();
       else if (um && !um.classList.contains('hidden')) resolveUnsavedModal('stay');
       else if (cm && !cm.classList.contains('hidden')) closeClearMistakesModal();
       else if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
       else if (dm && !dm.classList.contains('hidden')) closeDecksModal();
       else if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
+      else if (am && !am.classList.contains('hidden')) closeAccountModal();
       else if (typeof pendingText !== 'undefined' && pendingText) cancelPendingText();
     } else if (!modal.classList.contains('hidden')) {
       if (e.key === 'ArrowLeft') stepZoomGallery(-1);
@@ -4467,7 +5618,8 @@ function overrideAsCorrect() {
   cancelDeferredRepeat(currentQuizItem.id);
   clearPersonalConfusion(currentQuizItem.id);
   mistakes.delete(currentQuizItem.id);
-  localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
+  saveSessionStats();
+  saveMistakes();
   updateStatsUI();
   startNextQuestion();
 }
@@ -4590,7 +5742,8 @@ function recordResult(isOk) {
     cancelDeferredRepeat(currentQuizItem.id);
     lastAnswerWrong = false;
   }
-  localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
+  saveSessionStats();
+  saveMistakes();
   updateStatsUI();
 }
 
@@ -4705,7 +5858,7 @@ function onToolStyleChange() {
     const bgChk = document.getElementById('toolTextBgInput');
     if (bgChk) toolSettings.text.bg = bgChk.checked;
   }
-  localStorage.setItem('anat_tool_settings_v2', JSON.stringify(toolSettings));
+  safeSetLS('anat_tool_settings_v2', JSON.stringify(toolSettings));
   syncStylePanelUI();
   if (currentTool === 'text' && pendingText) {
     pendingText.color = getActiveToolColor();
@@ -4730,7 +5883,7 @@ function resetToolSettingsToDefault() {
     fresh[k] = Object.assign({}, def);
   }
   toolSettings = fresh;
-  localStorage.setItem('anat_tool_settings_v2', JSON.stringify(toolSettings));
+  safeSetLS('anat_tool_settings_v2', JSON.stringify(toolSettings));
   syncStylePanelUI();
   if (currentTool === 'text' && pendingText) {
     pendingText.color = getActiveToolColor();
@@ -5554,7 +6707,7 @@ async function connectFirebase() {
     return;
   }
   firebaseUrl = val;
-  localStorage.setItem('anat_fb_url', firebaseUrl);
+  safeSetLS('anat_fb_url', firebaseUrl);
   await syncFromFirebase();
 }
 
@@ -5749,14 +6902,16 @@ async function downloadStandaloneHtml() {
   }
 
   const clone = document.documentElement.cloneNode(true);
-  ['structList', 'quizContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody'].forEach(id => {
+  ['structList', 'quizContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'accountModalBody'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
+  const expAccBtn = clone.querySelector('#accountHeaderBtn');
+  if (expAccBtn) { expAccBtn.classList.remove('logged-in'); expAccBtn.textContent = '👤 Войти'; }
   const expCanvas = clone.querySelector('#edCanvas');
   if (expCanvas) expCanvas.style.transform = '';
   const expRedoBtn = clone.querySelector('#redoBtn');
