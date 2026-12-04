@@ -146,6 +146,8 @@
   .tool-btn.active { border-color: var(--primary); background: #eff6ff; color: var(--primary); }
   .tool-btn:disabled { opacity: 0.45; cursor: not-allowed; }
   .style-panel { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; background: #f8fafc; border: 1px solid var(--border); border-radius: 10px; padding: 10px 14px; margin-bottom: 12px; }
+  .ed-text-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; background: #eff6ff; border: 1px solid #bfdbfe; border-radius: 10px; padding: 10px 12px; margin-bottom: 12px; }
+  .ed-text-bar input[type="text"] { flex: 1; min-width: 180px; padding: 8px 10px; font-size: 0.92rem; }
   .swatch { width: 24px; height: 24px; border-radius: 50%; border: 2px solid #cbd5e1; cursor: pointer; transition: 0.15s; display: inline-block; }
   .swatch:hover, .swatch.active { transform: scale(1.18); border-color: #1e293b; }
   .media-strip { display: flex; gap: 8px; overflow-x: auto; padding: 8px 0; margin-top: 8px; }
@@ -222,7 +224,7 @@
           <span>Верно: <b id="statCorrect">0</b></span>
           <span>Ошибок: <b id="statWrong">0</b></span>
           <span>С фото: <b id="statWithPhoto">0</b></span>
-          <span id="statRoundWrap" class="hidden">Круг: <b id="statRound">0 / 0</b></span>
+          <span id="statRoundWrap" class="hidden" style="display:inline-flex;align-items:center;gap:4px">Круг: <b id="statRound">0 / 0</b> <button type="button" class="pill-btn" style="padding:1px 6px;font-size:0.72rem" onclick="resetCurrentRound()" title="Начать круг заново">↺</button></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <label class="toggle-chip" id="hideLearnedChip" title="Не показывать карточки, отмеченные как изученные">
@@ -304,6 +306,7 @@
           <button class="tool-btn" id="tool-line" onclick="setTool('line')">📏 Прямая линия</button>
           <button class="tool-btn" id="tool-circle" onclick="setTool('circle')">⭕ Кружок</button>
           <button class="tool-btn" id="tool-arrow" onclick="setTool('arrow')">↗️ Стрелка</button>
+          <button class="tool-btn" id="tool-text" onclick="setTool('text')">🔤 Текст</button>
           <button class="tool-btn" onclick="undoCanvas()">↩️ Шаг назад</button>
           <button class="tool-btn" id="redoBtn" onclick="redoCanvas()" disabled>↪️ Шаг вперед</button>
           <button class="tool-btn" onclick="clearAnnotations()">🗑️ Сбросить пометки</button>
@@ -323,11 +326,22 @@
             </div>
           </div>
           <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:200px">
-            <span style="font-size:0.84rem;font-weight:700;color:var(--text)">Толщина:</span>
+            <span id="toolWidthText" style="font-size:0.84rem;font-weight:700;color:var(--text)">Толщина:</span>
             <input type="range" id="toolWidthInput" min="1" max="50" oninput="onToolStyleChange()" style="flex:1;cursor:pointer">
             <span id="toolWidthLabel" style="font-size:0.84rem;font-weight:700;min-width:44px">4 px</span>
           </div>
+          <label id="textBgControlWrap" class="toggle-chip hidden" style="margin:0" title="Полупрозрачная подложка под текстом для лучшей читаемости">
+            <input type="checkbox" id="toolTextBgInput" checked onchange="onToolStyleChange()">
+            <span>Фон под текстом</span>
+          </label>
           <button class="btn btn-sec btn-sm" onclick="resetToolSettingsToDefault()">🔄 По умолчанию</button>
+        </div>
+
+        <div class="ed-text-bar hidden" id="edTextBar">
+          <input type="text" id="edTextInput" placeholder="Введите текст подписи..." oninput="onEdTextInput()" onkeydown="if(event.key==='Enter'){event.preventDefault();commitPendingText();}else if(event.key==='Escape'){event.preventDefault();cancelPendingText();}">
+          <button type="button" class="btn btn-success btn-sm" onclick="commitPendingText()">✅ Поставить</button>
+          <button type="button" class="btn btn-sec btn-sm" onclick="cancelPendingText()">✕</button>
+          <span style="font-size:0.78rem;color:var(--muted);width:100%">Кликните или потяните по фото, чтобы выбрать точное место для текста (Enter — зафиксировать).</span>
         </div>
 
         <div class="ed-photos-bar" id="edPhotosBar"></div>
@@ -1551,8 +1565,88 @@ let mistakes = new Set(JSON.parse(localStorage.getItem('anat_mistakes') || '[]')
 let learned = new Set(JSON.parse(localStorage.getItem('anat_learned_v1') || '[]'));
 let hideLearned = localStorage.getItem('anat_hide_learned_v1') === '1';
 let customDecks = loadCustomDecks();
+let roundProgressByScope = loadJsonMap('anat_rounds_v1');
+let itemSeenCounts = loadJsonMap('anat_seen_counts_v1');
+let personalConfusions = loadJsonMap('anat_confusions_v1');
 let seenInRound = new Set();
 let roundScopeKey = '';
+let deferredRepeats = {}; // scopeKey -> [{ id, dueAt }]
+let quizStepCounter = 0;
+let recentQuizHistory = []; // last 3 shown items for anti-clumping
+let questionAddedConfusions = []; // confusions added during current question (for rollback on override)
+
+function loadJsonMap(key) {
+  try {
+    const parsed = JSON.parse(localStorage.getItem(key) || '{}');
+    return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+  } catch (e) { return {}; }
+}
+
+function saveRoundProgress() {
+  if (!roundScopeKey) return;
+  roundProgressByScope[roundScopeKey] = [...seenInRound];
+  try { localStorage.setItem('anat_rounds_v1', JSON.stringify(roundProgressByScope)); } catch (e) {}
+}
+
+function saveItemSeenCounts() {
+  try { localStorage.setItem('anat_seen_counts_v1', JSON.stringify(itemSeenCounts)); } catch (e) {}
+}
+
+function savePersonalConfusions() {
+  try { localStorage.setItem('anat_confusions_v1', JSON.stringify(personalConfusions)); } catch (e) {}
+}
+
+function addPersonalConfusion(targetId, wrongId) {
+  if (!targetId || !wrongId || targetId === wrongId) return;
+  const list = Array.isArray(personalConfusions[targetId]) ? personalConfusions[targetId].filter(x => x !== wrongId) : [];
+  list.unshift(wrongId);
+  personalConfusions[targetId] = list.slice(0, 3);
+  if (!questionAddedConfusions.includes(wrongId)) questionAddedConfusions.push(wrongId);
+  savePersonalConfusions();
+}
+
+function clearPersonalConfusion(targetId) {
+  if (!targetId || !personalConfusions[targetId]) return;
+  delete personalConfusions[targetId];
+  savePersonalConfusions();
+}
+
+function rollbackQuestionConfusions(targetId) {
+  if (!targetId || !questionAddedConfusions.length || !Array.isArray(personalConfusions[targetId])) return;
+  const rm = new Set(questionAddedConfusions);
+  const next = personalConfusions[targetId].filter(id => !rm.has(id));
+  if (next.length) personalConfusions[targetId] = next;
+  else delete personalConfusions[targetId];
+  questionAddedConfusions = [];
+  savePersonalConfusions();
+}
+
+function scheduleDeferredRepeat(itemId) {
+  if (!itemId || !roundScopeKey) return;
+  const filter = document.getElementById('quizFilter').value;
+  if (filter === 'mistakes' || filter === 'browse') return;
+  if (!deferredRepeats[roundScopeKey]) deferredRepeats[roundScopeKey] = [];
+  const queue = deferredRepeats[roundScopeKey];
+  if (queue.some(entry => entry.id === itemId)) return;
+  const delay = 4 + Math.floor(Math.random() * 4); // через 4-7 вопросов
+  queue.push({ id: itemId, dueAt: quizStepCounter + delay });
+}
+
+function cancelDeferredRepeat(itemId) {
+  if (!itemId || !roundScopeKey || !deferredRepeats[roundScopeKey]) return;
+  deferredRepeats[roundScopeKey] = deferredRepeats[roundScopeKey].filter(entry => entry.id !== itemId);
+}
+
+function resetCurrentRound() {
+  if (roundScopeKey) {
+    seenInRound.clear();
+    delete roundProgressByScope[roundScopeKey];
+    delete deferredRepeats[roundScopeKey];
+    try { localStorage.setItem('anat_rounds_v1', JSON.stringify(roundProgressByScope)); } catch (e) {}
+  }
+  recentQuizHistory = [];
+  startNextQuestion();
+}
 let browseSubFilter = 'all'; // all | unlearned | learned | fav
 let cardPhotoIdx = new Map(); // itemId -> photo index shown in browse
 let currentQuizPhotoIdx = 0;
@@ -1674,7 +1768,8 @@ const DEFAULT_TOOL_SETTINGS = {
   eraser:   { color: '#000000', width: 20 },
   line:     { color: '#ef4444', width: 4 },
   circle:   { color: '#ef4444', width: 4 },
-  arrow:    { color: '#ef4444', width: 4 }
+  arrow:    { color: '#ef4444', width: 4 },
+  text:     { color: '#ffffff', width: 24, bg: true }
 };
 function loadToolSettings() {
   const res = {};
@@ -2357,102 +2452,350 @@ const LATIN_STRUCT_FAMILY = (() => {
   return map;
 })();
 
+const STRICT_LATIN_HEADS = new Set(['musculus', 'arteria', 'vena', 'nervus', 'ligamentum', 'articulatio']);
+
 const LATIN_DIR_MODS = new Set([
   'superior','inferior','anterior','posterior','medialis','lateralis','major','minor',
   'longus','brevis','medius','media','dexter','dextra','sinister','sinistra',
   'internus','interna','externus','externa','superficialis','profundus','profunda',
   'anterius','posterius','superius','inferius','majus','minus','magnus','magna',
-  'parva','parvus','ossis','et','pars'
+  'parva','parvus','anatomicum','chirurgicum','dorsalis','ventralis','palmaris','plantaris',
+  'horizontalis','perpendicularis','transversus','transversa','obliquus','obliqua',
+  'ascendens','descendens','communis','proprius','propria','accessorius','accessoria',
+  'frontale','occipitale','temporale','centralis','intermedium','superiores','inferiores',
+  'anteriores','posteriores','externi','interni','sinistri','dextri','anteriora','posteriora',
+  'ossis','et','pars'
 ]);
+
+function commonPrefixLen(a, b) {
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < n && a[i] === b[i]) i++;
+  return i;
+}
+
+function commonSuffixLen(a, b) {
+  const n = Math.min(a.length, b.length);
+  let i = 0;
+  while (i < n && a[a.length - 1 - i] === b[b.length - 1 - i]) i++;
+  return i;
+}
+
+function stripLatinParens(lat) {
+  return String(lat || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
+}
 
 function getLatinStructureInfo(lat) {
   const cleaned = (lat || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z\s]/g, ' ').trim();
   const words = cleaned ? cleaned.split(/\s+/) : [];
   const rawHead = words[0] || '';
+  const isPlural = Object.prototype.hasOwnProperty.call(LATIN_HEAD_SINGULAR, rawHead);
   const head = LATIN_HEAD_SINGULAR[rawHead] || rawHead;
   const family = LATIN_STRUCT_FAMILY[head] || '';
   const mods = words.slice(1).filter(w => w.length >= 3);
-  return { words, rawHead, head, family, mods, norm: words.join(' ') };
+  const tail = words.slice(1).join(' ');
+  return { words, rawHead, isPlural, head, family, mods, tail, norm: words.join(' ') };
+}
+
+function getOneWordDiffInfo(tInfo, cInfo) {
+  const tw = tInfo.words, cw = cInfo.words;
+  const lt = tw.length, lc = cw.length;
+  if (lt === lc && lt >= 3) {
+    let diffPos = -1, diffCnt = 0;
+    for (let i = 0; i < lt; i++) {
+      if (tw[i] !== cw[i]) { diffPos = i; diffCnt++; }
+    }
+    if (diffCnt === 1) return { type: 'sub1', pos: diffPos };
+  }
+  if (Math.abs(lt - lc) === 1 && Math.min(lt, lc) >= 3 && tInfo.head === cInfo.head) {
+    const st = new Set(tw), sc = new Set(cw);
+    const tInC = [...st].every(w => sc.has(w));
+    const cInT = [...sc].every(w => st.has(w));
+    if (tInC || cInT) return { type: 'ext1', pos: Math.max(lt, lc) - 1 };
+  }
+  return null;
+}
+
+function getItemCoreRoots(it) {
+  const roots = new Set();
+  const ruWords = (it.ru || '').toLowerCase().replace(/[().,/]/g, ' ').split(/\s+/);
+  for (const w of ruWords) {
+    if (w.length >= 5 && !SMART_STOPWORDS.has(w)) roots.add('r:' + w.slice(0, 5));
+  }
+  const latWords = getLatinStructureInfo(it.lat).words;
+  for (let i = 0; i < latWords.length; i++) {
+    const w = latWords[i];
+    if (i === 0 && STRICT_LATIN_HEADS.has(LATIN_HEAD_SINGULAR[w] || w)) continue;
+    if (w.length >= 5 && !LATIN_DIR_MODS.has(w) && !SMART_STOPWORDS.has(w)) {
+      roots.add('l:' + w.slice(0, 5));
+    }
+  }
+  return roots;
 }
 
 function pickSmartLatinDistractors(targetItem, count = 3) {
   const tInfo = getLatinStructureInfo(targetItem.lat);
+  const tWords = tInfo.words;
+  const tLen = tWords.length;
   const tIdx = items.indexOf(targetItem);
   const tTag = getAnatomicalRegionTag(targetItem);
-  const isSingle = tInfo.words.length === 1;
+  const isSingle = tLen === 1;
+  const isStrict = !isSingle && STRICT_LATIN_HEADS.has(tInfo.head);
 
   const seenNorms = new Set([tInfo.norm]);
-  const scored = [];
-
+  const cands = [];
   for (const cand of items) {
     if (cand.id === targetItem.id) continue;
     const cInfo = getLatinStructureInfo(cand.lat);
     if (!cInfo.norm || seenNorms.has(cInfo.norm)) continue;
     seenNorms.add(cInfo.norm);
+    cands.push({ cand, cInfo });
+  }
 
-    const cSingle = cInfo.words.length === 1;
+  let sameHeadSamePlCnt = 0;
+  if (!isSingle) {
+    for (const x of cands) {
+      if (x.cInfo.words.length > 1 && x.cInfo.head === tInfo.head && x.cInfo.isPlural === tInfo.isPlural) {
+        sameHeadSamePlCnt++;
+      }
+    }
+  }
+
+  const scored = [];
+  const byId = new Map();
+
+  for (const { cand, cInfo } of cands) {
+    const cWords = cInfo.words;
+    const cLen = cWords.length;
+    const cSingle = cLen === 1;
     const sameHead = (isSingle && cSingle) || (!isSingle && !cSingle && cInfo.head === tInfo.head);
+    const samePl = cInfo.isPlural === tInfo.isPlural;
+    const diffInfo = (tLen >= 3 && cLen >= 3) ? getOneWordDiffInfo(tInfo, cInfo) : null;
+    const sameCat = cand.cat === targetItem.cat;
+    const sameTag = sameCat && getAnatomicalRegionTag(cand) === tTag;
+
     let score = 0;
 
-    // 1. Совпадение главного латинского слова (ligamentum к ligamentum, articulatio к articulatio и т.д.)
-    if (sameHead) {
-      score += 1000;
-      if (!isSingle && cInfo.rawHead === tInfo.rawHead) score += 60;
-    } else if (!isSingle && !cSingle && tInfo.family && cInfo.family === tInfo.family) {
-      score += 480;
-    }
-
-    // 2. Тот же раздел и та же анатомическая область
-    if (cand.cat === targetItem.cat) {
-      score += 240;
-      if (getAnatomicalRegionTag(cand) === tTag) score += 220;
-      const dist = Math.abs(items.indexOf(cand) - tIdx);
-      score += Math.max(0, 80 - dist * 2);
-    }
-
-    // 3. Похожие латинские определения и общие корни (coracoacromiale ~ coracohumerale и т.п.)
-    for (const tw of tInfo.mods) {
-      for (const cw of cInfo.mods) {
-        if (tw === cw) {
-          score += LATIN_DIR_MODS.has(tw) ? 70 : 220;
-        } else if (tw.length >= 5 && cw.length >= 5 && tw.slice(0, 5) === cw.slice(0, 5)) {
-          score += 130;
+    // 1. Главное слово, число (ед./мн.) и однословные термины
+    if (isSingle) {
+      if (cSingle) {
+        score += 1200;
+        if (sameCat) score += 380;
+        if (sameTag) score += 360;
+        const lenDiff = Math.abs(tWords[0].length - cWords[0].length);
+        score += Math.max(0, 180 - lenDiff * 28);
+        score += Math.min(4, commonPrefixLen(tWords[0], cWords[0])) * 25;
+        score += Math.min(4, commonSuffixLen(tWords[0], cWords[0])) * 30;
+      }
+    } else {
+      if (sameHead) {
+        score += 1000;
+        if (samePl) {
+          score += (tInfo.isPlural && sameHeadSamePlCnt >= count) ? 650 : 320;
+        } else if (tInfo.isPlural && sameHeadSamePlCnt >= count) {
+          score -= 300;
+        }
+      } else if (!isStrict && !cSingle) {
+        if (diffInfo && diffInfo.type === 'sub1' && diffInfo.pos === 0) {
+          // Совпадающий хвост из 2+ слов при другом первом слове (Basis/Apex ossis sacri, Sulcus/Gyrus frontalis superior и т.д.)
+          score += 1250;
+          if (tInfo.family && cInfo.family === tInfo.family) score += 160;
+          if (samePl) score += 200;
+        } else if (tInfo.family && cInfo.family === tInfo.family) {
+          score += 480;
+          if (samePl) score += 150;
         }
       }
     }
 
-    // 4. Похожая длина термина в словах
-    const wDiff = Math.abs(tInfo.words.length - cInfo.words.length);
-    if (wDiff === 0) score += 80;
+    // 2. Бонус за «близнеца» (отличие ровно в 1 слово у терминов от 3 слов)
+    let isTwin = false;
+    if (diffInfo && (sameHead || (!isStrict && diffInfo.pos === 0))) {
+      isTwin = true;
+      if (sameHead) {
+        if (diffInfo.type === 'sub1') {
+          const p = diffInfo.pos;
+          if (LATIN_DIR_MODS.has(tWords[p]) || LATIN_DIR_MODS.has(cWords[p])) {
+            score += 780;
+          } else {
+            score += 560;
+          }
+        } else {
+          score += 520;
+        }
+      }
+    }
+
+    // 3. Раздел, анатомическая область и близость по методичке
+    if (!isSingle && sameCat) {
+      score += 220;
+      if (sameTag) score += 220;
+      const dist = Math.abs(items.indexOf(cand) - tIdx);
+      score += Math.max(0, 75 - dist * 2);
+    }
+
+    // 4. Похожесть 2-го слова для 2-словных терминов и общие определения/корни
+    if (tLen === 2 && cLen === 2) {
+      const tw2 = tWords[1], cw2 = cWords[1];
+      score += Math.max(0, 70 - Math.abs(tw2.length - cw2.length) * 18);
+      const pl = commonPrefixLen(tw2, cw2);
+      const sl = commonSuffixLen(tw2, cw2);
+      if (pl >= 4) score += 140;
+      else if (pl >= 3) score += 75;
+      if (sl >= 4) score += 120;
+      else if (sl >= 3) score += 70;
+    } else if (tLen >= 2 && cLen >= 2) {
+      for (const tw of tInfo.mods) {
+        for (const cw of cInfo.mods) {
+          if (tw === cw) {
+            score += LATIN_DIR_MODS.has(tw) ? 80 : 220;
+          } else if (tw.length >= 5 && cw.length >= 5 && tw.slice(0, 5) === cw.slice(0, 5)) {
+            score += 130;
+          }
+        }
+      }
+    }
+
+    // 5. Близкая длина термина в словах
+    const wDiff = Math.abs(tLen - cLen);
+    if (wDiff === 0) score += 90;
     else if (wDiff === 1) score += 30;
 
-    scored.push({ cand, sameHead, score: score + Math.random() * 55 });
+    const rec = { cand, cInfo, sameHead, samePl, diffInfo, isTwin, score: score + Math.random() * 45 };
+    scored.push(rec);
+    byId.set(cand.id, rec);
   }
 
   scored.sort((a, b) => b.score - a.score);
 
-  // Сначала берём варианты с тем же главным словом (чтобы не подмешивать articulatio к ligamentum)
-  const highTier = scored.filter(x => x.sameHead);
-  if (highTier.length >= count) {
-    const cutoff = highTier[count - 1].score - 170;
-    const pool = highTier.slice(0, Math.min(count + 3, highTier.length))
-      .filter(x => x.score >= cutoff)
-      .map(x => x.cand);
-    pool.sort(() => Math.random() - 0.5);
-    return pool.slice(0, count);
+  const picked = [];
+  const pickedIds = new Set();
+  const addPick = rec => {
+    if (rec && !pickedIds.has(rec.cand.id) && picked.length < count) {
+      picked.push(rec);
+      pickedIds.add(rec.cand.id);
+      return true;
+    }
+    return false;
+  };
+
+  // Шаг 0: Подмешиваем личные «путаницы» (варианты, в которые пользователь уже ошибался на этой карточке)
+  const confList = Array.isArray(personalConfusions[targetItem.id]) ? personalConfusions[targetItem.id] : [];
+  for (const cid of confList.slice(0, 2)) {
+    const rec = byId.get(cid);
+    if (rec) addPick(rec);
   }
 
-  // Если точных совпадений по главному слову меньше 3 (например, sutura или meniscus) — берём их все, а остаток добираем из ближайших
-  const selected = highTier.map(x => x.cand);
-  const need = count - selected.length;
-  const rest = scored.filter(x => !x.sameHead);
-  if (rest.length <= need) return [...selected, ...rest.map(x => x.cand)];
-  const cutoff = rest[need - 1].score - 170;
-  const pool = rest.slice(0, Math.min(need + 3, rest.length))
-    .filter(x => x.score >= cutoff)
-    .map(x => x.cand);
-  pool.sort(() => Math.random() - 0.5);
-  return [...selected, ...pool.slice(0, need)];
+  // Шаг 1: Для терминов от 3 слов строим матрицу 2x2 (анти-исключение) и закрепляем «близнецов»
+  if (tLen >= 3) {
+    // 1а. Нестрогое первое слово: матрица 2x2 с заменой первого слова (Basis/Apex ossis sacri + Basis/Apex pulmonis, Sulcus/Gyrus frontalis superior/inferior и т.п.)
+    if (!isStrict && picked.length === 0) {
+      const headTwins = scored.filter(r => r.diffInfo && r.diffInfo.type === 'sub1' && r.diffInfo.pos === 0);
+      if (headTwins.length >= count) {
+        for (const r of headTwins.slice(0, count)) addPick(r);
+      } else if (headTwins.length > 0) {
+        const ht = headTwins[0];
+        const h1 = tInfo.head, h2 = ht.cInfo.head;
+        const h2ByTail = new Map();
+        for (const r of scored) {
+          if (r.cInfo.head === h2 && r.cand.id !== ht.cand.id && !h2ByTail.has(r.cInfo.tail)) {
+            h2ByTail.set(r.cInfo.tail, r);
+          }
+        }
+        let matrixPair = null;
+        for (const b of scored) {
+          if (b.cInfo.head === h1) {
+            const c = h2ByTail.get(b.cInfo.tail);
+            if (c) { matrixPair = [b, c]; break; }
+          }
+        }
+        if (matrixPair) {
+          addPick(ht);
+          addPick(matrixPair[0]);
+          addPick(matrixPair[1]);
+        } else {
+          const otherH1 = scored.find(r => r.cInfo.head === h1 && !pickedIds.has(r.cand.id));
+          const otherH2 = scored.find(r => r.cInfo.head === h2 && r.cand.id !== ht.cand.id);
+          if (otherH1 && otherH2) {
+            addPick(ht);
+            addPick(otherH1);
+            addPick(otherH2);
+          }
+        }
+      }
+    }
+
+    // 1б. Матрица 2x2 внутри одного главного слова (Musculus pectoralis major/minor + teres major/minor, Arteria carotis/iliaca communis/externa)
+    if (picked.length === 0) {
+      const sameSub1 = scored.filter(r => r.sameHead && r.diffInfo && r.diffInfo.type === 'sub1');
+      if (sameSub1.length >= 2) {
+        const byNorm = new Map(scored.map(r => [r.cInfo.norm, r]));
+        let foundMatrix = null;
+        for (const a of sameSub1) {
+          const pa = a.diffInfo.pos;
+          for (const b of sameSub1) {
+            const pb = b.diffInfo.pos;
+            if (pb === pa) continue;
+            const cornerWords = tWords.slice();
+            cornerWords[pa] = a.cInfo.words[pa];
+            cornerWords[pb] = b.cInfo.words[pb];
+            const c = byNorm.get(cornerWords.join(' '));
+            if (c && c.cand.id !== a.cand.id && c.cand.id !== b.cand.id) {
+              foundMatrix = [a, b, c];
+              break;
+            }
+          }
+          if (foundMatrix) break;
+        }
+        if (foundMatrix) {
+          for (const r of foundMatrix) addPick(r);
+        }
+      }
+    }
+
+    // 1в. Закрепляем реальных 1-словных «близнецов» с тем же главным словом (предпочитая разнообразие позиций отличия — анти-исключение)
+    if (picked.length < count) {
+      const sameTwins = scored.filter(r => r.sameHead && r.isTwin && !pickedIds.has(r.cand.id));
+      if (sameTwins.length) {
+        addPick(sameTwins[0]);
+        const p0 = sameTwins[0].diffInfo ? sameTwins[0].diffInfo.pos : -1;
+        const diffPosTwin = sameTwins.slice(1).find(r => r.diffInfo && r.diffInfo.pos !== p0);
+        if (diffPosTwin) addPick(diffPosTwin);
+        for (const r of sameTwins.slice(1)) {
+          if (picked.length >= count) break;
+          addPick(r);
+        }
+      }
+    }
+  }
+
+  // Шаг 2: Добираем оставшиеся слоты с соблюдением главного слова и ед./мн. числа
+  const fillFrom = list => {
+    const need = count - picked.length;
+    if (need <= 0 || !list.length) return;
+    const avail = list.filter(r => !pickedIds.has(r.cand.id));
+    if (!avail.length) return;
+    if (avail.length <= need) {
+      for (const r of avail) addPick(r);
+      return;
+    }
+    const cutoff = avail[need - 1].score - 150;
+    const band = avail.slice(0, Math.min(need + 3, avail.length)).filter(r => r.score >= cutoff);
+    band.sort(() => Math.random() - 0.5);
+    for (const r of band.slice(0, need)) addPick(r);
+  };
+
+  if (isSingle) {
+    fillFrom(scored.filter(r => r.cInfo.words.length === 1));
+  } else {
+    if (tInfo.isPlural) {
+      fillFrom(scored.filter(r => r.sameHead && r.samePl));
+    }
+    fillFrom(scored.filter(r => r.sameHead));
+  }
+  fillFrom(scored);
+
+  return picked.map(r => r.cand);
 }
 
 const ANATOMICAL_MACRO_REGION = {
@@ -2497,11 +2840,9 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoad
     const cLatInfo = getLatinStructureInfo(cand.lat);
     let score = 0;
 
-    // 1. Совпадение узкой области (напр. клиновидная кость) или макрообласти (весь череп / верхняя конечность и т.д.)
     if (candTag === targetTag) score += 480;
     else if (targetMacro && candMacro === targetMacro) score += 220;
 
-    // 2. Совпадение типа анатомической структуры (отверстие к отверстию, борозда к борозде, отросток к отростку и т.п.)
     if (tLatInfo.words.length > 1 && cLatInfo.words.length > 1) {
       if (cLatInfo.head === tLatInfo.head) score += 340;
       else if (tLatInfo.family && cLatInfo.family === tLatInfo.family) score += 150;
@@ -2509,7 +2850,6 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoad
       score += 160;
     }
 
-    // 3. Общие значимые слова и близость по методичке
     const candLower = cand.ru.toLowerCase();
     const candLatLower = cand.lat.toLowerCase();
     for (const w of targetWords) {
@@ -2524,17 +2864,34 @@ function pickSmartDistractors(targetItem, count = 2, requireImg = true, onlyLoad
 
   scored.sort((a, b) => b.score - a.score);
 
-  // Фиксируем явно лучшие совпадения (если они сильно отрываются от остальных), а остаток случайно добираем только из близких по очкам
-  const nextOutsideScore = scored[count] ? scored[count].score : -Infinity;
   const locked = [];
-  for (let i = 0; i < count; i++) {
-    if (scored[i].score > nextOutsideScore + 180) locked.push(scored[i].cand);
-    else break;
+  const lockedIds = new Set();
+
+  // Подмешиваем личную «путаницу» (если она есть среди доступных вариантов)
+  const confList = Array.isArray(personalConfusions[targetItem.id]) ? personalConfusions[targetItem.id] : [];
+  for (const cid of confList.slice(0, 1)) {
+    const match = scored.find(x => x.cand.id === cid);
+    if (match && locked.length < count) {
+      locked.push(match.cand);
+      lockedIds.add(match.cand.id);
+    }
+  }
+
+  const remainingScored = scored.filter(x => !lockedIds.has(x.cand.id));
+  const remNeed = count - locked.length;
+  if (remNeed <= 0) return locked;
+
+  const nextOutsideScore = remainingScored[remNeed] ? remainingScored[remNeed].score : -Infinity;
+  for (let i = 0; i < remNeed; i++) {
+    if (remainingScored[i] && remainingScored[i].score > nextOutsideScore + 180) {
+      locked.push(remainingScored[i].cand);
+      lockedIds.add(remainingScored[i].cand.id);
+    } else break;
   }
   const need = count - locked.length;
   if (need <= 0) return locked;
 
-  const rem = scored.slice(locked.length);
+  const rem = scored.filter(x => !lockedIds.has(x.cand.id));
   const cutoff = rem[need - 1].score - 150;
   const band = rem.slice(0, Math.min(need + 3, rem.length))
     .filter(x => x.score >= cutoff)
@@ -3165,21 +3522,99 @@ async function startNextQuestion() {
     return;
   }
 
-  // Умная очередь без повторов: пока не показаны все карточки круга, старые не повторяются
+  // Умная очередь без повторов с сохранением прогресса круга, отложенным повтором ошибок и анти-слипанием пар
   const scopeKey = `${cat}|${filter}`;
   if (scopeKey !== roundScopeKey) {
     roundScopeKey = scopeKey;
-    seenInRound.clear();
+    const savedIds = Array.isArray(roundProgressByScope[scopeKey]) ? roundProgressByScope[scopeKey] : [];
+    seenInRound = new Set(savedIds);
   }
+  quizStepCounter++;
   const prevId = currentQuizItem ? currentQuizItem.id : null;
-  let unseen = pool.filter(i => !seenInRound.has(i.id));
-  if (!unseen.length) {
-    for (const it of pool) seenInRound.delete(it.id);
-    unseen = pool.length > 1 ? pool.filter(i => i.id !== prevId) : pool.slice();
+
+  let chosenItem = null;
+  // 1. Проверяем, не пора ли вернуть ошибочную карточку на отложенный повтор внутри круга (через 4-7 ходов)
+  if (filter !== 'mistakes' && pool.length >= 4 && Array.isArray(deferredRepeats[scopeKey]) && deferredRepeats[scopeKey].length) {
+    const poolById = new Map(pool.map(i => [i.id, i]));
+    const dueIdx = deferredRepeats[scopeKey].findIndex(entry => entry.dueAt <= quizStepCounter && poolById.has(entry.id) && entry.id !== prevId);
+    if (dueIdx >= 0) {
+      const [dueEntry] = deferredRepeats[scopeKey].splice(dueIdx, 1);
+      chosenItem = poolById.get(dueEntry.id);
+    }
   }
-  currentQuizItem = unseen[Math.floor(Math.random() * unseen.length)];
+
+  // 2. Иначе выбираем из непросмотренных в этом круге с анти-слипанием соседей/пар и приоритетом реже виденных
+  if (!chosenItem) {
+    let unseen = pool.filter(i => !seenInRound.has(i.id));
+    if (!unseen.length) {
+      for (const it of pool) seenInRound.delete(it.id);
+      unseen = pool.length > 1 ? pool.filter(i => i.id !== prevId) : pool.slice();
+    }
+    if (unseen.length === 1) {
+      chosenItem = unseen[0];
+    } else {
+      let minSeen = Infinity;
+      const prioritizeRare = (cat === 'ALL' || pool.length > 25);
+      if (prioritizeRare) {
+        for (const it of unseen) {
+          const cnt = itemSeenCounts[it.id] || 0;
+          if (cnt < minSeen) minSeen = cnt;
+        }
+      }
+      const weights = unseen.map(cand => {
+        let w = 100;
+        const candIdx = items.indexOf(cand);
+        // Приоритет реже виденных и ранее ошибочных в режиме «Все разделы» / больших разделах
+        if (prioritizeRare) {
+          const cnt = itemSeenCounts[cand.id] || 0;
+          if (cnt === minSeen) w *= (cat === 'ALL' ? 2.5 : 1.7);
+          else if (cnt === minSeen + 1) w *= (cat === 'ALL' ? 1.4 : 1.2);
+          else w *= 0.7;
+          if (mistakes.has(cand.id)) w *= 1.45;
+        }
+        // Анти-слипание пар и соседних строк методички (последние 3 вопроса)
+        if (recentQuizHistory.length) {
+          const candRoots = getItemCoreRoots(cand);
+          for (let h = 0; h < recentQuizHistory.length; h++) {
+            const rec = recentQuizHistory[h];
+            if (cand.cat === rec.cat) {
+              const dist = Math.abs(candIdx - rec.idx);
+              if (dist <= 2) w *= (h === 0 ? 0.08 : (h === 1 ? 0.28 : 0.55));
+              else if (dist <= 4) w *= (h === 0 ? 0.28 : (h === 1 ? 0.6 : 0.8));
+            }
+            let sharesCore = false;
+            for (const r of candRoots) {
+              if (rec.roots.has(r)) { sharesCore = true; break; }
+            }
+            if (sharesCore) w *= (h === 0 ? 0.1 : (h === 1 ? 0.32 : 0.6));
+          }
+        }
+        return Math.max(1, w);
+      });
+      let totalW = 0;
+      for (const w of weights) totalW += w;
+      let roll = Math.random() * totalW;
+      chosenItem = unseen[unseen.length - 1];
+      for (let i = 0; i < unseen.length; i++) {
+        roll -= weights[i];
+        if (roll <= 0) { chosenItem = unseen[i]; break; }
+      }
+    }
+  }
+
+  currentQuizItem = chosenItem;
   seenInRound.add(currentQuizItem.id);
-  currentQuizPhotoIdx = 0;
+  saveRoundProgress();
+  itemSeenCounts[currentQuizItem.id] = (itemSeenCounts[currentQuizItem.id] || 0) + 1;
+  saveItemSeenCounts();
+  recentQuizHistory.unshift({
+    id: currentQuizItem.id,
+    idx: items.indexOf(currentQuizItem),
+    cat: currentQuizItem.cat,
+    roots: getItemCoreRoots(currentQuizItem)
+  });
+  if (recentQuizHistory.length > 3) recentQuizHistory.pop();
+  questionAddedConfusions = [];
 
   if (rWrap) {
     const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
@@ -3227,6 +3662,9 @@ async function startNextQuestion() {
   wasInMistakesBefore = mistakes.has(currentQuizItem.id);
   quizChoicePhotoSrc.clear();
 
+  const mainImgs = getItemImgs(currentQuizItem);
+  currentQuizPhotoIdx = mainImgs.length > 1 ? Math.floor(Math.random() * mainImgs.length) : 0;
+
   if (!stageShowPassed && filter !== 'reverse') {
     let validDistractors = plannedDistractors.filter(d => d && d.img);
     if (validDistractors.length < 2) {
@@ -3237,7 +3675,8 @@ async function startNextQuestion() {
     currentChoices = [currentQuizItem, ...validDistractors].sort(() => Math.random() - 0.5);
     for (const ch of currentChoices) {
       const chImgs = getItemImgs(ch);
-      quizChoicePhotoSrc.set(ch.id, { src: chImgs[0] || ch.img, idx: 0 });
+      const rIdx = chImgs.length > 1 ? Math.floor(Math.random() * chImgs.length) : 0;
+      quizChoicePhotoSrc.set(ch.id, { src: chImgs[rIdx] || ch.img, idx: rIdx });
     }
   } else {
     currentChoices = [currentQuizItem];
@@ -3456,6 +3895,7 @@ function selectImageChoice(id, e) {
     renderLatinStep();
   } else {
     el.classList.add('wrong');
+    addPersonalConfusion(currentQuizItem.id, id);
     recordResult(false);
     if (imgFb) {
       imgFb.innerHTML = `<div class="latin-box" style="margin-top:0;margin-bottom:14px">
@@ -3489,6 +3929,8 @@ function overrideImageMistake() {
   currentQuestionWrong = false;
   lastAnswerWrong = false;
   currentQuestionRecorded = false;
+  cancelDeferredRepeat(currentQuizItem.id);
+  rollbackQuestionConfusions(currentQuizItem.id);
   if (!wasInMistakesBefore) {
     mistakes.delete(currentQuizItem.id);
     localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
@@ -3606,6 +4048,7 @@ function setupInteractiveZoom() {
       if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
       const lm = document.getElementById('learnedModal');
       if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
+      if (typeof pendingText !== 'undefined' && pendingText) cancelPendingText();
     } else if (!modal.classList.contains('hidden')) {
       if (e.key === 'ArrowLeft') stepZoomGallery(-1);
       if (e.key === 'ArrowRight') stepZoomGallery(1);
@@ -3766,14 +4209,31 @@ function renderLatinStep() {
       ? pickSmartDistractors(currentQuizItem, 3, false)
       : pickSmartLatinDistractors(currentQuizItem, 3);
     const opts = [currentQuizItem, ...distractors].sort(() => Math.random() - 0.5);
+
+    // Скрываем синонимы в скобках на кнопках (если после обрезки не возникает дублей среди 4 вариантов)
+    const strippedMap = new Map();
+    const strippedCounts = new Map();
+    for (const o of opts) {
+      const sh = stripLatinParens(o.lat) || o.lat;
+      const k = sh.toLowerCase();
+      strippedMap.set(o.id, sh);
+      strippedCounts.set(k, (strippedCounts.get(k) || 0) + 1);
+    }
+    const getBtnLat = o => {
+      const sh = strippedMap.get(o.id) || o.lat;
+      return (strippedCounts.get(sh.toLowerCase()) > 1) ? o.lat : sh;
+    };
+
     container.innerHTML = `
       <div class="latin-box">
         <div style="font-weight:700">${isReverse ? 'Выберите верное название (русский + латынь)' : 'Этап 2 («Назови»): выберите верный латинский термин'}</div>
         <div class="mc-grid">
-          ${opts.map(o => isReverse
-            ? `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div style="font-style:italic;color:var(--primary);font-size:0.88rem;margin-top:2px">${escapeHtml(o.lat)}</div></button>`
-            : `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')">${escapeHtml(o.lat)}</button>`
-          ).join('')}
+          ${opts.map(o => {
+            const shownLat = getBtnLat(o);
+            return isReverse
+              ? `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--primary);font-size:0.88rem;margin-top:2px">${escapeHtml(shownLat)}</div></button>`
+              : `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')">${escapeHtml(shownLat)}</button>`;
+          }).join('')}
         </div>
         <div id="latinFeedback"></div>
       </div>
@@ -3867,6 +4327,13 @@ function checkLatinInput() {
   }
 }
 
+function restoreFullMcLabel(btn, item) {
+  if (!btn || !item) return;
+  const sub = btn.querySelector('.mc-lat-sub');
+  if (sub) sub.textContent = item.lat;
+  else btn.textContent = item.lat;
+}
+
 function overrideAsCorrect() {
   if (!lastAnswerWrong && !currentQuestionWrong) return;
   if (currentQuestionRecorded) {
@@ -3876,6 +4343,8 @@ function overrideAsCorrect() {
   currentQuestionWrong = false;
   lastAnswerWrong = false;
   currentQuestionRecorded = true;
+  cancelDeferredRepeat(currentQuizItem.id);
+  clearPersonalConfusion(currentQuizItem.id);
   mistakes.delete(currentQuizItem.id);
   localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
   updateStatsUI();
@@ -3887,11 +4356,17 @@ function revealMcAnswer() {
   latinStepAnswered = true;
   document.querySelectorAll('#latinStepContainer .mc-btn').forEach(b => { b.disabled = true; });
   const rightBtn = document.getElementById('mc-' + currentQuizItem.id);
-  if (rightBtn) rightBtn.classList.add('correct');
+  if (rightBtn) {
+    rightBtn.classList.add('correct');
+    restoreFullMcLabel(rightBtn, currentQuizItem);
+  }
   recordResult(false);
   const fb = document.getElementById('latinFeedback');
   if (fb) {
-    fb.innerHTML = `<div class="row" style="margin-top:10px">
+    const fullNote = currentQuizItem.lat.includes('(')
+      ? `<div class="feedback ok" style="margin-bottom:8px">Полное название: <b>${escapeHtml(currentQuizItem.lat)}</b></div>`
+      : '';
+    fb.innerHTML = `${fullNote}<div class="row" style="margin-top:10px">
       <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
       <button type="button" class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
     </div>`;
@@ -3908,15 +4383,19 @@ function checkLatinMC(id) {
     latinStepAnswered = true;
     document.querySelectorAll('#latinStepContainer .mc-btn').forEach(b => { b.disabled = true; });
     btn.classList.add('correct');
+    restoreFullMcLabel(btn, currentQuizItem);
     recordResult(true);
+    const hasSyn = currentQuizItem.lat.includes('(');
     if (currentQuestionWrong) {
-      fb.innerHTML = `<div class="feedback warn">⚠️ Верно, но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
+      const synPart = hasSyn ? ` (<b>${escapeHtml(currentQuizItem.lat)}</b>)` : '';
+      fb.innerHTML = `<div class="feedback warn">⚠️ Верно${synPart}, но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
         <div class="row" style="margin-top:10px">
           <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
           <button type="button" class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
         </div>`;
     } else {
-      fb.innerHTML = `<div class="row" style="margin-top:10px">
+      const synBox = hasSyn ? `<div class="feedback ok">✅ Верно! Полная форма: <b>${escapeHtml(currentQuizItem.lat)}</b></div>` : '';
+      fb.innerHTML = `${synBox}<div class="row" style="margin-top:10px">
         <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
       </div>`;
@@ -3924,6 +4403,7 @@ function checkLatinMC(id) {
   } else {
     btn.classList.add('wrong');
     btn.disabled = true;
+    addPersonalConfusion(currentQuizItem.id, id);
     recordResult(false);
     fb.innerHTML = `<div class="feedback err">❌ Неверно — попробуйте ещё раз (карточка добавлена в ошибки).</div>
       <div class="row" style="margin-top:10px">
@@ -3961,6 +4441,7 @@ function recordResult(isOk) {
     currentQuestionWrong = true;
     mistakes.add(currentQuizItem.id);
     lastAnswerWrong = true;
+    scheduleDeferredRepeat(currentQuizItem.id);
     if (!currentQuestionRecorded) {
       statWrong++;
       currentQuestionRecorded = true;
@@ -3969,6 +4450,7 @@ function recordResult(isOk) {
     // На этапе выбора фото уже была ошибка: не удаляем из ошибок и не засчитываем как верный ответ
     mistakes.add(currentQuizItem.id);
     lastAnswerWrong = true;
+    scheduleDeferredRepeat(currentQuizItem.id);
     if (!currentQuestionRecorded) {
       statWrong++;
       currentQuestionRecorded = true;
@@ -3979,6 +4461,8 @@ function recordResult(isOk) {
       currentQuestionRecorded = true;
     }
     mistakes.delete(currentQuizItem.id);
+    clearPersonalConfusion(currentQuizItem.id);
+    cancelDeferredRepeat(currentQuizItem.id);
     lastAnswerWrong = false;
   }
   localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
@@ -4002,6 +4486,8 @@ let shapes = [];
 let redoStack = [];
 let currentTool = 'blackbox';
 let isDrawing = false, startX = 0, startY = 0, currentPath = [];
+let pendingText = null;
+let isDraggingText = false;
 let edScale = 1, edPanX = 0, edPanY = 0;
 let activePointers = new Map();
 let drawPointerId = null;
@@ -4038,16 +4524,37 @@ function getActiveToolWidth() {
   return getToolCfg(currentTool).width;
 }
 
+function getActiveTextBg() {
+  const cfg = getToolCfg('text');
+  return cfg.bg !== false;
+}
+
 function syncStylePanelUI() {
   const colInp = document.getElementById('toolColorInput');
   const widInp = document.getElementById('toolWidthInput');
   const widLbl = document.getElementById('toolWidthLabel');
+  const widTxt = document.getElementById('toolWidthText');
   const colWrap = document.getElementById('colorControlWrap');
+  const bgWrap = document.getElementById('textBgControlWrap');
+  const bgChk = document.getElementById('toolTextBgInput');
+  const textBar = document.getElementById('edTextBar');
   if (!colInp || !widInp) return;
 
   const isEraser = currentTool === 'eraser';
+  const isText = currentTool === 'text';
   if (colWrap) colWrap.style.opacity = isEraser ? '0.4' : '1';
   colInp.disabled = isEraser;
+
+  widInp.min = isText ? '12' : '1';
+  widInp.max = isText ? '72' : '50';
+  if (widTxt) widTxt.textContent = isText ? 'Размер:' : 'Толщина:';
+  if (bgWrap) {
+    bgWrap.classList.toggle('hidden', !isText);
+    bgWrap.classList.toggle('active', isText && getActiveTextBg());
+  }
+  if (bgChk) bgChk.checked = getActiveTextBg();
+  if (textBar) textBar.classList.toggle('hidden', !isText);
+  if (canvas) canvas.style.cursor = isText ? 'text' : 'crosshair';
 
   const col = getActiveToolColor();
   const wid = getActiveToolWidth();
@@ -4061,7 +4568,7 @@ function syncStylePanelUI() {
 
 function onToolStyleChange() {
   const col = document.getElementById('toolColorInput').value;
-  const wid = parseInt(document.getElementById('toolWidthInput').value, 10) || 4;
+  const wid = parseInt(document.getElementById('toolWidthInput').value, 10) || (currentTool === 'text' ? 24 : 4);
   if (!toolSettings[currentTool]) {
     toolSettings[currentTool] = Object.assign({}, getToolCfg(currentTool));
   }
@@ -4069,8 +4576,18 @@ function onToolStyleChange() {
     toolSettings[currentTool].color = col;
   }
   toolSettings[currentTool].width = wid;
+  if (currentTool === 'text') {
+    const bgChk = document.getElementById('toolTextBgInput');
+    if (bgChk) toolSettings.text.bg = bgChk.checked;
+  }
   localStorage.setItem('anat_tool_settings_v2', JSON.stringify(toolSettings));
   syncStylePanelUI();
+  if (currentTool === 'text' && pendingText) {
+    pendingText.color = getActiveToolColor();
+    pendingText.width = getActiveToolWidth();
+    pendingText.bg = getActiveTextBg();
+    redrawCanvas();
+  }
 }
 
 function pickSwatch(hex) {
@@ -4090,15 +4607,84 @@ function resetToolSettingsToDefault() {
   toolSettings = fresh;
   localStorage.setItem('anat_tool_settings_v2', JSON.stringify(toolSettings));
   syncStylePanelUI();
+  if (currentTool === 'text' && pendingText) {
+    pendingText.color = getActiveToolColor();
+    pendingText.width = getActiveToolWidth();
+    pendingText.bg = getActiveTextBg();
+    redrawCanvas();
+  }
+}
+
+function onEdTextInput() {
+  const inp = document.getElementById('edTextInput');
+  if (!inp || !baseImage) return;
+  const val = inp.value;
+  if (!pendingText && val.trim()) {
+    pendingText = {
+      type: 'text',
+      x: Math.round(canvas.width / 2),
+      y: Math.round(canvas.height / 2),
+      text: val,
+      color: getActiveToolColor(),
+      width: getActiveToolWidth(),
+      bg: getActiveTextBg(),
+      _preview: true
+    };
+  } else if (pendingText) {
+    pendingText.text = val;
+  }
+  redrawCanvas();
+}
+
+function commitPendingText() {
+  const inp = document.getElementById('edTextInput');
+  const txt = (pendingText ? pendingText.text : (inp ? inp.value : '')).trim();
+  if (!txt || !baseImage) {
+    cancelPendingText();
+    return;
+  }
+  const x = pendingText ? pendingText.x : Math.round(canvas.width / 2);
+  const y = pendingText ? pendingText.y : Math.round(canvas.height / 2);
+  shapes.push({
+    type: 'text',
+    x,
+    y,
+    text: txt,
+    color: pendingText ? pendingText.color : getActiveToolColor(),
+    width: pendingText ? pendingText.width : getActiveToolWidth(),
+    bg: pendingText ? pendingText.bg : getActiveTextBg()
+  });
+  pendingText = null;
+  isDraggingText = false;
+  if (inp) inp.value = '';
+  redoStack = [];
+  updateRedoBtn();
+  redrawCanvas();
+}
+
+function cancelPendingText() {
+  pendingText = null;
+  isDraggingText = false;
+  const inp = document.getElementById('edTextInput');
+  if (inp) inp.value = '';
+  redrawCanvas();
 }
 
 function setTool(t) {
+  if (currentTool === 'text' && t !== 'text' && pendingText) {
+    if ((pendingText.text || '').trim()) commitPendingText();
+    else cancelPendingText();
+  }
   currentTool = t;
-  ['blackbox','blackpen','eraser','line','circle','arrow'].forEach(id => {
+  ['blackbox','blackpen','eraser','line','circle','arrow','text'].forEach(id => {
     const el = document.getElementById('tool-' + id);
     if (el) el.classList.toggle('active', id === t);
   });
   syncStylePanelUI();
+  if (t === 'text' && baseImage) {
+    const inp = document.getElementById('edTextInput');
+    if (inp) setTimeout(() => inp.focus(), 20);
+  }
 }
 
 function renderEditorList() {
@@ -4140,8 +4726,9 @@ function hasUnsavedEditorChanges() {
   if (!currentEdId) return false;
   const it = items.find(i => i.id === currentEdId);
   if (!it) return false;
+  const hasPendingTxt = Boolean(pendingText && (pendingText.text || '').trim());
   const shapesChanged = JSON.stringify(shapes) !== edSavedShapesJson;
-  return edBaseChanged || shapesChanged;
+  return edBaseChanged || shapesChanged || hasPendingTxt;
 }
 
 function renderEdPhotosBar() {
@@ -4192,6 +4779,7 @@ function applySelectEdPhotoSlot(idx) {
   edPhotoIdx = Math.max(0, Math.min(idx, imgs.length));
   edBaseChanged = false;
   edSavedShapesJson = '[]';
+  cancelPendingText();
   shapes = [];
   redoStack = [];
   updateRedoBtn();
@@ -4210,6 +4798,7 @@ async function makeCurrentPhotoPrimary() {
   if (!it) return;
   const imgs = getItemImgs(it).slice();
   if (edPhotoIdx <= 0 || edPhotoIdx >= imgs.length) return;
+  if (pendingText && (pendingText.text || '').trim()) commitPendingText();
   if (hasUnsavedEditorChanges() && baseImage) {
     imgs[edPhotoIdx] = canvas.toDataURL('image/jpeg', 0.75);
     edBaseChanged = false;
@@ -4267,6 +4856,7 @@ function applySelectItemForEdit(id) {
   document.getElementById('edItemCat').textContent = it.cat;
   document.getElementById('edItemRu').textContent = it.ru;
   document.getElementById('edItemLat').textContent = it.lat;
+  cancelPendingText();
   shapes = [];
   redoStack = [];
   updateRedoBtn();
@@ -4293,6 +4883,10 @@ function loadImageToCanvas(src, markDirty = false) {
     annotCanvas.width = canvas.width;
     annotCanvas.height = canvas.height;
     baseImage = img;
+    pendingText = null;
+    isDraggingText = false;
+    const edTxtInp = document.getElementById('edTextInput');
+    if (edTxtInp) edTxtInp.value = '';
     shapes = [];
     redoStack = [];
     updateRedoBtn();
@@ -4322,7 +4916,29 @@ function redrawCanvas(previewShape) {
   annotCtx.clearRect(0, 0, annotCanvas.width, annotCanvas.height);
   for (const s of shapes) drawShape(annotCtx, s);
   if (previewShape) drawShape(annotCtx, previewShape);
+  else if (pendingText) drawShape(annotCtx, pendingText);
   ctx.drawImage(annotCanvas, 0, 0);
+}
+
+function isColorDark(hex) {
+  if (!hex || typeof hex !== 'string') return false;
+  const h = hex.replace('#', '');
+  if (h.length !== 6) return false;
+  const r = parseInt(h.slice(0, 2), 16);
+  const g = parseInt(h.slice(2, 4), 16);
+  const b = parseInt(h.slice(4, 6), 16);
+  return (0.299 * r + 0.587 * g + 0.114 * b) < 128;
+}
+
+function traceRoundedRect(c, x, y, w, h, r) {
+  const rr = Math.min(r, w / 2, h / 2);
+  c.beginPath();
+  c.moveTo(x + rr, y);
+  c.arcTo(x + w, y, x + w, y + h, rr);
+  c.arcTo(x + w, y + h, x, y + h, rr);
+  c.arcTo(x, y + h, x, y, rr);
+  c.arcTo(x, y, x + w, y, rr);
+  c.closePath();
 }
 
 function drawShape(targetCtx, s) {
@@ -4383,6 +4999,47 @@ function drawShape(targetCtx, s) {
     targetCtx.lineTo(s.x2 - headlen * Math.cos(angle + Math.PI / 6), s.y2 - headlen * Math.sin(angle + Math.PI / 6));
     targetCtx.closePath();
     targetCtx.fill();
+  } else if (s.type === 'text') {
+    const rawText = (s.text || '').trim();
+    const isPlaceholder = !rawText && s._preview;
+    const textStr = rawText || (s._preview ? 'Текст...' : '');
+    if (textStr) {
+      const fontSize = Math.max(12, s.width || 24);
+      targetCtx.font = `700 ${fontSize}px system-ui, -apple-system, sans-serif`;
+      targetCtx.textAlign = 'center';
+      targetCtx.textBaseline = 'middle';
+      const textW = targetCtx.measureText(textStr).width;
+      const padX = Math.round(fontSize * 0.36);
+      const padY = Math.round(fontSize * 0.22);
+      const boxW = textW + padX * 2;
+      const boxH = fontSize * 1.18 + padY * 2;
+      const bx = s.x - boxW / 2;
+      const by = s.y - boxH / 2;
+      const darkText = isColorDark(col);
+
+      if (s.bg !== false) {
+        targetCtx.fillStyle = darkText ? 'rgba(255,255,255,0.88)' : 'rgba(15,23,42,0.82)';
+        traceRoundedRect(targetCtx, bx, by, boxW, boxH, Math.min(10, Math.round(fontSize * 0.3)));
+        targetCtx.fill();
+      } else {
+        targetCtx.lineWidth = Math.max(2, Math.round(fontSize * 0.14));
+        targetCtx.lineJoin = 'round';
+        targetCtx.strokeStyle = darkText ? 'rgba(255,255,255,0.92)' : 'rgba(15,23,42,0.92)';
+        targetCtx.strokeText(textStr, s.x, s.y);
+      }
+
+      if (isPlaceholder) targetCtx.globalAlpha = 0.65;
+      targetCtx.fillStyle = col;
+      targetCtx.fillText(textStr, s.x, s.y);
+      targetCtx.globalAlpha = 1;
+
+      if (s._preview) {
+        targetCtx.strokeStyle = '#38bdf8';
+        targetCtx.lineWidth = 1.5;
+        targetCtx.setLineDash([5, 4]);
+        targetCtx.strokeRect(bx - 3, by - 3, boxW + 6, boxH + 6);
+      }
+    }
   }
   targetCtx.restore();
 }
@@ -4401,6 +5058,7 @@ function startEdPinch() {
   const pts = [...activePointers.values()];
   if (pts.length < 2) return;
   isDrawing = false;
+  isDraggingText = false;
   drawPointerId = null;
   currentPath = [];
   isPinchingEd = true;
@@ -4426,9 +5084,28 @@ canvasWrap.addEventListener('pointerdown', e => {
   }
 
   if (wasMultiTouch || e.target !== canvas) return;
+  const pos = getCanvasCoords(e);
+  if (currentTool === 'text') {
+    const inp = document.getElementById('edTextInput');
+    const curVal = inp ? inp.value : '';
+    pendingText = {
+      type: 'text',
+      x: pos.x,
+      y: pos.y,
+      text: curVal,
+      color: getActiveToolColor(),
+      width: getActiveToolWidth(),
+      bg: getActiveTextBg(),
+      _preview: true
+    };
+    isDraggingText = true;
+    drawPointerId = e.pointerId;
+    redrawCanvas();
+    if (inp) setTimeout(() => inp.focus(), 10);
+    return;
+  }
   isDrawing = true;
   drawPointerId = e.pointerId;
-  const pos = getCanvasCoords(e);
   startX = pos.x; startY = pos.y;
   if (currentTool === 'blackpen' || currentTool === 'eraser') {
     currentPath = [{ x: startX, y: startY }];
@@ -4466,6 +5143,22 @@ window.addEventListener('pointermove', e => {
       edPanY = Math.max(-maxPanY, Math.min(maxPanY, rawPanY));
     }
     applyEdZoomTransform();
+    return;
+  }
+
+  if (isDraggingText && pendingText && e.pointerId === drawPointerId) {
+    const pos = getCanvasCoords(e);
+    pendingText.x = Math.max(0, Math.min(canvas.width, pos.x));
+    pendingText.y = Math.max(0, Math.min(canvas.height, pos.y));
+    redrawCanvas();
+    return;
+  }
+
+  if (isDraggingText && e.pointerId === drawPointerId) {
+    isDraggingText = false;
+    drawPointerId = null;
+    const inp = document.getElementById('edTextInput');
+    if (inp) inp.focus();
     return;
   }
 
@@ -4532,6 +5225,10 @@ function updateRedoBtn() {
 }
 
 function undoCanvas() {
+  if (pendingText) {
+    cancelPendingText();
+    return;
+  }
   if (!shapes.length) return;
   redoStack.push(shapes.pop());
   updateRedoBtn();
@@ -4546,6 +5243,7 @@ function redoCanvas() {
 }
 
 function clearAnnotations() {
+  cancelPendingText();
   shapes = [];
   redoStack = [];
   updateRedoBtn();
@@ -4647,6 +5345,11 @@ function takeCurrentPdfPage() { renderPdfPageToCanvas(); }
 async function saveCurrentCard() {
   const it = items.find(i => i.id === currentEdId);
   if (!it) return;
+  if (pendingText && (pendingText.text || '').trim()) {
+    commitPendingText();
+  } else if (pendingText) {
+    cancelPendingText();
+  }
   if (baseImage) {
     const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
     const imgs = getItemImgs(it).slice();
@@ -4685,6 +5388,7 @@ async function deleteCurrentPhoto() {
     setItemImgs(it, imgs);
   }
   edPhotoIdx = Math.max(0, Math.min(edPhotoIdx, imgs.length - 1));
+  cancelPendingText();
   shapes = [];
   redoStack = [];
   updateRedoBtn();
@@ -4910,7 +5614,7 @@ async function downloadStandaloneHtml() {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
