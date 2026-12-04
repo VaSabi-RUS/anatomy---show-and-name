@@ -2514,7 +2514,7 @@ function updateAccountHeaderUI() {
   } else {
     btn.classList.remove('logged-in');
     btn.textContent = '👤 Войти';
-    btn.title = 'Войти или создать аккаунт для синхронизации прогресса между телефоном и ПК';
+    btn.title = 'Войти или создать аккаунт для синхронизации прогресса между вашими устройствами';
   }
 }
 
@@ -2884,7 +2884,7 @@ function renderAccountModalBody() {
   const isReg = accountAuthTab === 'register';
   body.innerHTML = `
     <p style="font-size:0.86rem;color:var(--muted)">
-      Войдите или создайте аккаунт, чтобы ваш прогресс (изученные, ошибки, колоды, прогресс круга) не пропадал при очистке кэша и синхронизировался между телефоном и ПК.
+      Войдите или создайте аккаунт, чтобы ваш прогресс (изученные, ошибки, колоды, прогресс круга) не пропадал при очистке кэша и синхронизировался между вашими устройствами.
     </p>
     <div class="acc-tabs">
       <button type="button" class="acc-tab-btn ${!isReg ? 'active' : ''}" onclick="setAccountAuthTab('login')">Вход</button>
@@ -2894,7 +2894,7 @@ function renderAccountModalBody() {
     <div>
       <div class="acc-field">
         <label for="accLoginInput">ЛОГИН (латиница, цифры, _ или -, от 3 символов)</label>
-        <input type="text" id="accLoginInput" value="${escapeHtml(accountDraftLogin)}" oninput="accountDraftLogin=this.value" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="например: timur_med" onkeydown="if(event.key==='Enter'){const p=document.getElementById('accPassInput');if(p)p.focus();}">
+        <input type="text" id="accLoginInput" value="${escapeHtml(accountDraftLogin)}" oninput="accountDraftLogin=this.value" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="например: John_Doe" onkeydown="if(event.key==='Enter'){const p=document.getElementById('accPassInput');if(p)p.focus();}">
       </div>
       <div class="acc-field">
         <label for="accPassInput">ПАРОЛЬ (минимум 4 символа)</label>
