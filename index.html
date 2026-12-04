@@ -1566,7 +1566,7 @@ let learnedSearch = '';
 let firebaseUrl = ((typeof SAVED_FIREBASE_URL !== 'undefined' && SAVED_FIREBASE_URL) || localStorage.getItem('anat_fb_url') || '').trim().replace(/\/+$/, '');
 let statCorrect = 0, statWrong = 0;
 let currentQuizItem = null, currentChoices = [], stageShowPassed = false, lastAnswerWrong = false;
-let currentQuestionWrong = false, currentQuestionRecorded = false, latinStepAnswered = false;
+let currentQuestionWrong = false, currentQuestionRecorded = false, latinStepAnswered = false, wasInMistakesBefore = false;
 let activeTab = 'quiz';
 let currentEdId = null;
 let edPhotoIdx = 0;
@@ -3224,6 +3224,7 @@ async function startNextQuestion() {
   currentQuestionWrong = false;
   currentQuestionRecorded = false;
   latinStepAnswered = false;
+  wasInMistakesBefore = mistakes.has(currentQuizItem.id);
   quizChoicePhotoSrc.clear();
 
   if (!stageShowPassed && filter !== 'reverse') {
@@ -3339,7 +3340,8 @@ function renderQuizArena() {
           ${buildQuizChoiceHtml(ch, idx)}
         </div>`;
       }).join('')}
-    </div>`;
+    </div>
+    <div id="imageChoiceFeedback"></div>`;
   } else if (currentQuizItem.img) {
     const hasMulti = getItemImgs(currentQuizItem).length > 1;
     html += `<div style="max-width:420px;margin:10px auto">
@@ -3446,14 +3448,59 @@ function selectImageChoice(id, e) {
     return;
   }
   if (el.classList.contains('wrong')) return;
+  const imgFb = document.getElementById('imageChoiceFeedback');
   if (id === currentQuizItem.id) {
     el.classList.add('correct');
     stageShowPassed = true;
+    if (imgFb) imgFb.innerHTML = '';
     renderLatinStep();
   } else {
     el.classList.add('wrong');
     recordResult(false);
+    if (imgFb) {
+      imgFb.innerHTML = `<div class="latin-box" style="margin-top:0;margin-bottom:14px">
+        <div class="feedback err" style="margin-top:0">❌ Неверно — попробуйте ещё раз (карточка добавлена в ошибки).</div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn btn-sec" onclick="revealImageAnswer()">👁️ Показать ответ</button>
+          <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+          <button type="button" class="btn btn-warning" onclick="overrideImageMistake()">✔️ Мой ответ был верным (засчитать)</button>
+        </div>
+      </div>`;
+    }
   }
+}
+
+function revealImageAnswer() {
+  if (stageShowPassed || !currentQuizItem) return;
+  const rightEl = document.getElementById('choice-' + currentQuizItem.id);
+  if (rightEl) rightEl.classList.add('correct');
+  stageShowPassed = true;
+  recordResult(false);
+  const imgFb = document.getElementById('imageChoiceFeedback');
+  if (imgFb) imgFb.innerHTML = '';
+  renderLatinStep();
+}
+
+function overrideImageMistake() {
+  if (!currentQuizItem) return;
+  if (currentQuestionRecorded) {
+    statWrong = Math.max(0, statWrong - 1);
+  }
+  currentQuestionWrong = false;
+  lastAnswerWrong = false;
+  currentQuestionRecorded = false;
+  if (!wasInMistakesBefore) {
+    mistakes.delete(currentQuizItem.id);
+    localStorage.setItem('anat_mistakes', JSON.stringify([...mistakes]));
+  }
+  updateStatsUI();
+  document.querySelectorAll('#quizContent .img-choice.wrong').forEach(el => el.classList.remove('wrong'));
+  const rightEl = document.getElementById('choice-' + currentQuizItem.id);
+  if (rightEl) rightEl.classList.add('correct');
+  stageShowPassed = true;
+  const imgFb = document.getElementById('imageChoiceFeedback');
+  if (imgFb) imgFb.innerHTML = '';
+  renderLatinStep();
 }
 
 // === 4.5. ИНТЕРАКТИВНАЯ ЛУПА (ПК: ЗУМ + ПЕРЕТАСКИВАНИЕ, МОБИЛЬНЫЕ: АВТОСБРОС МАСШТАБА) ===
