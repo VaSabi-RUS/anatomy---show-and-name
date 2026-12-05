@@ -396,11 +396,12 @@
     <div class="card">
       <h3>☁️ Бесплатное облако для совместной работы добровольцев (Firebase)</h3>
       <p style="font-size:0.9rem;color:var(--muted);margin:6px 0 12px">
-        Вставьте ссылку на вашу Firebase Realtime Database (вида <code>https://ваш-проект-default-rtdb.firebaseio.com</code>). Все фотографии, которые сохраняют добровольцы, будут мгновенно синхронизироваться у всей группы.
+        Вставьте ссылку на вашу Firebase Realtime Database (вида <code>https://ваш-проект-default-rtdb.firebaseio.com</code>). База фото кэшируется локально в браузере (IndexedDB), а из облака автоматически подтягиваются только изменённые карточки — это экономит трафик Firebase в десятки раз.
       </p>
       <div class="row">
         <input type="text" id="firebaseUrlInput" placeholder="https://anatomy-default-rtdb.firebaseio.com" style="flex:1">
         <button class="btn" onclick="connectFirebase()">Подключить и синхронизировать</button>
+        <button class="btn btn-sec" onclick="forceFullFirebaseSync()" title="Скачать всю базу из облака заново (если правки вносились со старой версии сайта)">🔄 Полная сверка</button>
         <button class="btn btn-sec" onclick="copyVolunteerLink()">🔗 Скопировать ссылку для добровольцев</button>
       </div>
       <div id="cloudStatusMsg" style="margin-top:8px;font-size:0.88rem;color:var(--success);font-weight:600"></div>
@@ -1996,6 +1997,198 @@ async function idbPutChunk(file, v, data) {
   });
 }
 
+// Локальное хранилище базы фото в IndexedDB для редактора и умной инкрементальной синхронизации
+let _edIdbPromise = null;
+let _editorCacheLoaded = false;
+let editorCacheFbUrl = '';
+let editorCacheHasBaseline = false;
+let editorCloudMeta = {}; // cardId -> updatedAt timestamp
+let pendingCloudPushIds = new Set(loadJsonArray('anat_pending_push_v1'));
+let lastLocalPushAt = {}; // cardId -> timestamp of local save/push to guard against in-flight sync race
+let activeCardSyncPromise = null;
+let lastCardMetaCheckAt = 0;
+
+function savePendingCloudPushIds() {
+  safeSetLS('anat_pending_push_v1', JSON.stringify([...pendingCloudPushIds]));
+}
+
+function openEditorCacheDB() {
+  if (_edIdbPromise) return _edIdbPromise;
+  if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+  _edIdbPromise = new Promise(resolve => {
+    try {
+      const req = indexedDB.open('anat_editor_cache_v1', 1);
+      req.onupgradeneeded = () => {
+        const db = req.result;
+        if (!db.objectStoreNames.contains('cards')) db.createObjectStore('cards', { keyPath: 'id' });
+        if (!db.objectStoreNames.contains('state')) db.createObjectStore('state', { keyPath: 'key' });
+      };
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+  return _edIdbPromise;
+}
+
+async function idbLoadEditorCache() {
+  const db = await openEditorCacheDB();
+  if (!db) return null;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(['cards', 'state'], 'readonly');
+      const cardsReq = tx.objectStore('cards').getAll();
+      const stateReq = tx.objectStore('state').get('cloud_sync');
+      let cards = [], state = null;
+      cardsReq.onsuccess = () => { cards = Array.isArray(cardsReq.result) ? cardsReq.result : []; };
+      stateReq.onsuccess = () => { state = stateReq.result || null; };
+      tx.oncomplete = () => resolve({ cards, state });
+      tx.onerror = () => resolve(null);
+    } catch (e) { resolve(null); }
+  });
+}
+
+async function idbPutEditorCards(cardList) {
+  if (!Array.isArray(cardList) || !cardList.length) return false;
+  const db = await openEditorCacheDB();
+  if (!db) return false;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction('cards', 'readwrite');
+      const store = tx.objectStore('cards');
+      for (const it of cardList) {
+        if (!it || !it.id) continue;
+        store.put({
+          id: it.id,
+          cat: it.cat || 'Остеология',
+          ru: it.ru || '',
+          lat: it.lat || '',
+          imgs: getItemImgs(it)
+        });
+      }
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) { resolve(false); }
+  });
+}
+
+async function idbSaveEditorSyncState() {
+  const db = await openEditorCacheDB();
+  if (!db) return false;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction('state', 'readwrite');
+      tx.objectStore('state').put({
+        key: 'cloud_sync',
+        fbUrl: editorCacheFbUrl,
+        hasBaseline: Boolean(editorCacheHasBaseline),
+        meta: editorCloudMeta,
+        syncedAt: Date.now()
+      });
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) { resolve(false); }
+  });
+}
+
+async function idbReplaceAllEditorCache(allItems, stateObj) {
+  const db = await openEditorCacheDB();
+  if (!db) return false;
+  return new Promise(resolve => {
+    try {
+      const tx = db.transaction(['cards', 'state'], 'readwrite');
+      const cardStore = tx.objectStore('cards');
+      cardStore.clear();
+      for (const it of allItems) {
+        const itImgs = getItemImgs(it);
+        if (itImgs.length || !/^s_\d+$/.test(it.id)) {
+          cardStore.put({
+            id: it.id,
+            cat: it.cat || 'Остеология',
+            ru: it.ru || '',
+            lat: it.lat || '',
+            imgs: itImgs
+          });
+        }
+      }
+      if (stateObj) tx.objectStore('state').put(stateObj);
+      tx.oncomplete = () => resolve(true);
+      tx.onerror = () => resolve(false);
+    } catch (e) { resolve(false); }
+  });
+}
+
+async function loadEditorCacheIntoItems(hasEmbeddedPhotos) {
+  if (_editorCacheLoaded) return;
+  _editorCacheLoaded = true;
+  const cached = await idbLoadEditorCache();
+  let appliedFromIdb = 0;
+  if (cached) {
+    if (cached.state) {
+      editorCacheFbUrl = cached.state.fbUrl || '';
+      editorCacheHasBaseline = Boolean(cached.state.hasBaseline);
+      editorCloudMeta = (cached.state.meta && typeof cached.state.meta === 'object' && !Array.isArray(cached.state.meta))
+        ? Object.assign({}, cached.state.meta) : {};
+    }
+    if (cached.cards && cached.cards.length) {
+      const byKey = new Map();
+      for (const it of items) {
+        byKey.set(it.cat + '|' + it.ru.trim().toLowerCase(), it);
+      }
+      for (const rec of cached.cards) {
+        if (!rec || !rec.ru) continue;
+        const key = (rec.cat || 'Остеология') + '|' + rec.ru.trim().toLowerCase();
+        const cImgs = extractImgsFromData(rec);
+        const match = byKey.get(key) || items.find(i => i.id === rec.id);
+        if (match) {
+          setItemImgs(match, cImgs);
+          if (rec.lat) match.lat = rec.lat;
+          appliedFromIdb++;
+        } else {
+          const addedIt = { id: rec.id, cat: rec.cat || 'Остеология', ru: rec.ru, lat: rec.lat || '', img: cImgs[0] || null, imgs: cImgs };
+          items.push(addedIt);
+          byKey.set(key, addedIt);
+          appliedFromIdb++;
+        }
+      }
+    }
+  }
+
+  // Одноразовая миграция старых локальных фото из localStorage (anat_items_v1) в IndexedDB
+  const legacySaved = safeGetLS('anat_items_v1', '');
+  if (legacySaved) {
+    let migrated = [];
+    if (!appliedFromIdb) {
+      try {
+        const parsed = JSON.parse(legacySaved);
+        if (Array.isArray(parsed)) {
+          const byKey = new Map();
+          for (const it of items) byKey.set(it.cat + '|' + it.ru.trim().toLowerCase(), it);
+          for (const oldIt of parsed) {
+            if (!oldIt || !oldIt.cat || !oldIt.ru) continue;
+            const key = oldIt.cat + '|' + oldIt.ru.trim().toLowerCase();
+            const mImgs = extractImgsFromData(oldIt);
+            const match = byKey.get(key);
+            if (match) {
+              if (mImgs.length && !match.img) { setItemImgs(match, mImgs); migrated.push(match); }
+              if (oldIt.lat) match.lat = oldIt.lat;
+            } else if (mImgs.length || !/^s_\d+$/.test(String(oldIt.id || ''))) {
+              const extra = { id: String(oldIt.id || ('mig_' + Date.now() + '_' + migrated.length)), cat: oldIt.cat, ru: oldIt.ru, lat: oldIt.lat || '', img: mImgs[0] || null, imgs: mImgs };
+              items.push(extra);
+              byKey.set(key, extra);
+              migrated.push(extra);
+            }
+          }
+        }
+      } catch (e) {}
+    }
+    const db = await openEditorCacheDB();
+    if (db) {
+      if (migrated.length) await idbPutEditorCards(migrated);
+      safeRemoveLS('anat_items_v1');
+    }
+  }
+}
+
 function itemHasPhoto(it) {
   return Boolean(it && (it.img || (staticManifest && staticPhotoIds.has(it.id))));
 }
@@ -2598,7 +2791,7 @@ function markProgressDirty() {
 }
 
 async function putAccountPayloadToCloud(uid, payload) {
-  const url = `${firebaseUrl}/users/${uid}.json`;
+  const url = `${firebaseUrl}/users/${uid}.json?print=silent`;
   let lastErr = 'Ошибка сети';
   for (let attempt = 0; attempt < 2; attempt++) {
     try {
@@ -2797,7 +2990,7 @@ function flushAccountProgressKeepalive() {
   const body = JSON.stringify(buildProgressPayload(nowTs, snapAcc.login));
   if (body.length >= 60000) return;
   try {
-    fetch(`${firebaseUrl}/users/${snapAcc.uid}.json`, {
+    fetch(`${firebaseUrl}/users/${snapAcc.uid}.json?print=silent`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body,
@@ -2819,12 +3012,16 @@ function flushAccountProgressKeepalive() {
 }
 
 document.addEventListener('visibilitychange', () => {
-  if (!authAccount || !firebaseUrl) return;
   if (document.visibilityState === 'hidden') {
-    if (accountDirty) flushAccountProgressKeepalive();
+    if (authAccount && firebaseUrl && accountDirty) flushAccountProgressKeepalive();
   } else if (document.visibilityState === 'visible') {
-    if (accountDirty) pushAccountProgress(false);
-    else if (Date.now() - lastAccountPullAt > 15000) pullAccountProgress(true);
+    if (authAccount && firebaseUrl) {
+      if (accountDirty) pushAccountProgress(false);
+      else if (Date.now() - lastAccountPullAt > 15000) pullAccountProgress(true);
+    }
+    if (isVolunteerMode && firebaseUrl && editorCacheHasBaseline && !activeCardSyncPromise && Date.now() - lastCardMetaCheckAt > 60000) {
+      syncFromFirebase(false);
+    }
   }
 });
 window.addEventListener('pagehide', flushAccountProgressKeepalive);
@@ -3099,7 +3296,7 @@ async function submitAccountAuth() {
         return;
       }
 
-      const reserveRes = await fetch(`${firebaseUrl}/user_names/${rawLogin}.json`, {
+      const reserveRes = await fetch(`${firebaseUrl}/user_names/${rawLogin}.json?print=silent`, {
         method: 'PUT',
         headers: { 'Content-Type': 'application/json' },
         body: 'true'
@@ -3335,37 +3532,7 @@ async function initDatabase() {
   // Разделение доступа строго по ссылке (?db=... или ?edit=1)
   isVolunteerMode = window.location.search.includes('db=') || window.location.search.includes('edit=1');
 
-  // Переносим локально сохраненные фото (если есть) строго по совпадению раздела и русского названия
-  const saved = safeGetLS('anat_items_v1', '');
-  if (saved) {
-    try {
-      const parsed = JSON.parse(saved);
-      const byKey = new Map();
-      for (const oldIt of parsed) {
-        if (oldIt && oldIt.cat && oldIt.ru) {
-          byKey.set(oldIt.cat + '|' + oldIt.ru.trim().toLowerCase(), oldIt);
-        }
-      }
-      for (const canIt of canonicalItems) {
-        const key = canIt.cat + '|' + canIt.ru.trim().toLowerCase();
-        const match = byKey.get(key);
-        if (match) {
-          const mImgs = extractImgsFromData(match);
-          if (mImgs.length && !canIt.img) setItemImgs(canIt, mImgs);
-          if (match.lat) canIt.lat = match.lat;
-          byKey.delete(key);
-        }
-      }
-      for (const extra of byKey.values()) {
-        const eImgs = extractImgsFromData(extra);
-        setItemImgs(extra, eImgs);
-        canonicalItems.push(extra);
-      }
-    } catch (e) {}
-  }
-
   items = canonicalItems;
-  saveLocal();
 
   // Подключение облака из параметра ссылки (?db=...) или из сохраненного URL
   const urlParams = new URLSearchParams(window.location.search);
@@ -3376,6 +3543,11 @@ async function initDatabase() {
   if (firebaseUrl) {
     const inp = document.getElementById('firebaseUrlInput');
     if (inp) inp.value = firebaseUrl;
+  }
+
+  // В режиме добровольца сразу поднимаем локальный кэш фото из IndexedDB (0 байт трафика)
+  if (isVolunteerMode) {
+    await loadEditorCacheIntoItems(hasEmbeddedPhotos);
   }
 
   syncHideLearnedUI();
@@ -3402,7 +3574,10 @@ async function initDatabase() {
     // Студентам сначала пробуем статическую раздачу по разделам (без нагрузки на Firebase)
     const staticOk = await initStaticData(hasEmbeddedPhotos);
     if (!staticOk && firebaseUrl && !(window.location.protocol === 'file:' && hasEmbeddedPhotos)) {
-      syncFromFirebase();
+      await loadEditorCacheIntoItems(hasEmbeddedPhotos);
+      populateCategorySelects();
+      if (activeTab === 'quiz') startNextQuestion();
+      syncFromFirebase(false);
     }
   } else {
     if (tabBtns[1]) tabBtns[1].style.display = '';
@@ -3410,7 +3585,7 @@ async function initDatabase() {
     if (cloudCards[0]) cloudCards[0].style.display = '';
     if (cloudCards[2]) cloudCards[2].style.display = '';
     if (cloudCards[1]) cloudCards[1].querySelectorAll('.btn-sec').forEach(b => b.style.display = '');
-    if (firebaseUrl) syncFromFirebase();
+    if (firebaseUrl) syncFromFirebase(false);
   }
 
   // Фоновая синхронизация аккаунта при открытии сайта
@@ -3419,9 +3594,19 @@ async function initDatabase() {
   }
 }
 
-function saveLocal() {
+function saveCardLocal(it) {
+  if (!staticManifest && it) {
+    idbPutEditorCards([it]);
+  }
+  updateMistakesOption();
+}
+
+function saveLocal(changedList = null) {
   if (!staticManifest) {
-    try { localStorage.setItem('anat_items_v1', JSON.stringify(items)); } catch(e) {}
+    const toSave = Array.isArray(changedList)
+      ? changedList
+      : items.filter(i => getItemImgs(i).length || !/^s_\d+$/.test(i.id));
+    if (toSave.length) idbPutEditorCards(toSave);
   }
   updateMistakesOption();
 }
@@ -6500,7 +6685,7 @@ async function makeCurrentPhotoPrimary() {
   imgs.unshift(picked);
   setItemImgs(it, imgs);
   edPhotoIdx = 0;
-  saveLocal();
+  saveCardLocal(it);
   renderEdPhotosBar();
   renderEditorList();
   if (firebaseUrl) await pushItemToFirebase(it);
@@ -7085,19 +7270,23 @@ async function saveCurrentCard() {
   }
   edBaseChanged = false;
   edSavedShapesJson = JSON.stringify(shapes);
-  saveLocal();
+  saveCardLocal(it);
   renderEdPhotosBar();
   renderEditorList();
 
   const saveBtn = document.getElementById('saveCardBtn');
-  if (saveBtn) {
-    const oldText = '💾 Сохранить фото (в базу и облако)';
-    saveBtn.innerHTML = '✅ Сохранено!';
-    setTimeout(() => { saveBtn.innerHTML = oldText; }, 1200);
-  }
-
+  const oldText = '💾 Сохранить фото (в базу и облако)';
+  if (window._saveBtnTimer) { clearTimeout(window._saveBtnTimer); window._saveBtnTimer = null; }
   if (firebaseUrl) {
-    await pushItemToFirebase(it);
+    if (saveBtn) saveBtn.textContent = '⏳ Отправка в облако...';
+    const res = await pushItemToFirebase(it);
+    if (saveBtn) {
+      saveBtn.textContent = (res && res.ok) ? '✅ Сохранено!' : '⚠️ Локально (отправится при связи)';
+      window._saveBtnTimer = setTimeout(() => { saveBtn.textContent = oldText; }, 1600);
+    }
+  } else if (saveBtn) {
+    saveBtn.textContent = '✅ Сохранено локально!';
+    window._saveBtnTimer = setTimeout(() => { saveBtn.textContent = oldText; }, 1200);
   }
 }
 
@@ -7127,88 +7316,386 @@ async function deleteCurrentPhoto() {
     baseImage = null;
     redrawCanvas();
   }
-  saveLocal();
+  saveCardLocal(it);
   renderEdPhotosBar();
   renderEditorList();
   if (deletedSaved && firebaseUrl) await pushItemToFirebase(it);
 }
 
-// === 7. ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ (FIREBASE — БЕЗОПАСНАЯ ПО НАЗВАНИЯМ) ===
+// === 7. УМНАЯ ОБЛАЧНАЯ СИНХРОНИЗАЦИЯ (FIREBASE + INDEXEDDB + ИНДЕКС _META) ===
+function updateEditorCloudBadge(customText = null, isErr = false) {
+  const badge = document.getElementById('cloudBadge');
+  if (!badge || staticManifest) return;
+  if (customText) {
+    badge.textContent = customText;
+    if (isErr) {
+      badge.style.background = '#fee2e2';
+      badge.style.color = '#991b1b';
+    } else {
+      badge.style.background = '#e0e7ff';
+      badge.style.color = 'var(--primary)';
+    }
+    return;
+  }
+  if (pendingCloudPushIds.size > 0) {
+    badge.textContent = `⏳ Не отправлено (${pendingCloudPushIds.size})`;
+    badge.style.background = '#fef3c7';
+    badge.style.color = '#92400e';
+  } else if (firebaseUrl) {
+    badge.textContent = '☁️ Облако подключено';
+    badge.style.background = '#dcfce7';
+    badge.style.color = '#166534';
+  }
+}
+
+function applyCloudCardEntry(id, data) {
+  if (id === '_meta') return null;
+  if (data === null) {
+    const existing = items.find(i => i.id === id);
+    if (!existing) return null;
+    setItemImgs(existing, []);
+    return { item: existing, reindex: false };
+  }
+  if (!data || typeof data !== 'object' || !data.ru) return null;
+  const targetRu = String(data.ru).trim().toLowerCase();
+  const cat = data.cat || 'Остеология';
+  const existing = items.find(i => i.cat === cat && i.ru.trim().toLowerCase() === targetRu);
+  const cImgs = extractImgsFromData(data);
+  if (existing) {
+    setItemImgs(existing, cImgs);
+    if (data.lat) existing.lat = data.lat;
+    return { item: existing, reindex: existing.id !== id };
+  }
+  const newItem = { id: String(id), cat, ru: String(data.ru), lat: data.lat ? String(data.lat) : '', img: cImgs[0] || null, imgs: cImgs };
+  items.push(newItem);
+  return { item: newItem, reindex: false };
+}
+
+async function flushPendingCardPushes(targetUrl = firebaseUrl) {
+  if (!targetUrl || !pendingCloudPushIds.size) return;
+  const ids = [...pendingCloudPushIds];
+  for (const id of ids) {
+    const it = items.find(i => i.id === id);
+    if (!it) {
+      pendingCloudPushIds.delete(id);
+      savePendingCloudPushIds();
+      continue;
+    }
+    await pushItemToFirebase(it, targetUrl);
+  }
+}
+
 async function connectFirebase() {
   const val = document.getElementById('firebaseUrlInput').value.trim().replace(/\/+$/, '');
   if (!val.startsWith('https://')) {
     alert('Введите корректную ссылку Firebase (начинается с https://)');
     return;
   }
+  const urlChanged = val !== firebaseUrl || (editorCacheFbUrl && editorCacheFbUrl !== val);
   firebaseUrl = val;
   safeSetLS('anat_fb_url', firebaseUrl);
-  await syncFromFirebase();
+  await syncFromFirebase(urlChanged);
 }
 
-async function syncFromFirebase() {
-  const badge = document.getElementById('cloudBadge');
-  const msg = document.getElementById('cloudStatusMsg');
-  try {
-    badge.textContent = 'Синхронизация...';
-    const res = await fetch(`${firebaseUrl}/cards.json`);
-    if (!res.ok) throw new Error('Ошибка доступа к БД');
-    const cloudData = await res.json();
-    if (cloudData) {
-      let needsCloudReindex = false;
-      for (const [id, data] of Object.entries(cloudData)) {
-        if (!data || !data.ru) continue;
-        const targetRu = data.ru.trim().toLowerCase();
-        const existing = items.find(i => i.cat === data.cat && i.ru.trim().toLowerCase() === targetRu);
-        const cImgs = extractImgsFromData(data);
-        if (existing) {
-          setItemImgs(existing, cImgs);
-          if (data.lat) existing.lat = data.lat;
-          if (existing.id !== id) needsCloudReindex = true;
-        } else {
-          items.push({ id, cat: data.cat || 'Остеология', ru: data.ru, lat: data.lat || '', img: cImgs[0] || null, imgs: cImgs });
-        }
-      }
-      saveLocal();
-      populateCategorySelects();
-      renderEditorList();
-      if (currentEdId && !hasUnsavedEditorChanges()) applySelectItemForEdit(currentEdId);
-      if (activeTab === 'quiz') startNextQuestion();
+async function forceFullFirebaseSync() {
+  const valEl = document.getElementById('firebaseUrlInput');
+  const val = valEl ? valEl.value.trim().replace(/\/+$/, '') : firebaseUrl;
+  if (val && val.startsWith('https://')) {
+    firebaseUrl = val;
+    safeSetLS('anat_fb_url', firebaseUrl);
+  }
+  if (!firebaseUrl) {
+    alert('Сначала вставьте URL облака Firebase');
+    return;
+  }
+  await syncFromFirebase(true);
+}
 
-      if (needsCloudReindex) {
-        const cleanCloud = {};
-        for (const it of items) {
-          const itImgs = getItemImgs(it);
-          if (itImgs.length) {
-            cleanCloud[it.id] = { cat: it.cat, ru: it.ru, lat: it.lat, img: itImgs[0], imgs: itImgs.length > 1 ? itImgs : null };
-          }
-        }
-        await fetch(`${firebaseUrl}/cards.json`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(cleanCloud)
-        });
-      }
-    }
-    badge.textContent = '☁️ Облако подключено';
-    badge.style.background = '#dcfce7';
-    badge.style.color = '#166534';
-    if (msg) msg.textContent = '✅ Облако синхронизировано!';
-  } catch (e) {
-    badge.textContent = 'Ошибка облака';
-    if (msg) msg.textContent = '❌ Не удалось подключиться. Проверьте ссылку и режим Test Mode в Firebase.';
+async function syncFromFirebase(forceFull = false) {
+  if (!firebaseUrl) return;
+  if (activeCardSyncPromise) {
+    if (!forceFull) return activeCardSyncPromise;
+    try { await activeCardSyncPromise; } catch (e) {}
+  }
+  const p = _doSyncFromFirebase(forceFull);
+  activeCardSyncPromise = p;
+  try {
+    return await p;
+  } finally {
+    if (activeCardSyncPromise === p) activeCardSyncPromise = null;
   }
 }
 
-async function pushItemToFirebase(it) {
-  if (!firebaseUrl) return;
-  const itImgs = getItemImgs(it);
+async function _doSyncFromFirebase(forceFull = false) {
+  const targetUrl = firebaseUrl;
+  const msg = document.getElementById('cloudStatusMsg');
   try {
-    await fetch(`${firebaseUrl}/cards/${it.id}.json`, {
+    updateEditorCloudBadge(forceFull ? 'Полная сверка...' : 'Проверка облака...', false);
+
+    // Сначала доотправляем карточки, которые сохранялись локально при обрыве сети
+    if (pendingCloudPushIds.size > 0) {
+      await flushPendingCardPushes(targetUrl);
+    }
+
+    const syncStartedAt = Date.now();
+    const canIncremental = !forceFull && editorCacheHasBaseline && editorCacheFbUrl === targetUrl;
+
+    // 1. УМНАЯ ИНКРЕМЕНТАЛЬНАЯ СИНХРОНИЗАЦИЯ (~15-25 КБ вместо десятков МБ)
+    if (canIncremental) {
+      const [metaRes, shallowRes] = await Promise.all([
+        fetchJsonWithRetry(`${targetUrl}/cards/_meta.json`, 1, 12000),
+        fetchJsonWithRetry(`${targetUrl}/cards.json?shallow=true`, 0, 10000)
+      ]);
+      if (!metaRes.ok) throw new Error(metaRes.error || 'Ошибка доступа к БД');
+
+      const remoteMeta = (metaRes.data && typeof metaRes.data === 'object' && !Array.isArray(metaRes.data)) ? metaRes.data : null;
+      const shallowKeys = (shallowRes.ok && shallowRes.data && typeof shallowRes.data === 'object')
+        ? Object.keys(shallowRes.data).filter(k => k !== '_meta') : null;
+
+      // Если в облаке пусто — скачивать нечего
+      if ((!remoteMeta || !Object.keys(remoteMeta).length) && shallowRes.ok && (!shallowKeys || !shallowKeys.length)) {
+        lastCardMetaCheckAt = Date.now();
+        updateEditorCloudBadge();
+        if (msg) msg.textContent = '✅ Облако подключено (изменений нет, 0 КБ фото скачано).';
+        return;
+      }
+
+      // Если индекс _meta существует — докачиваем ТОЛЬКО изменившиеся карточки
+      if (remoteMeta && Object.keys(remoteMeta).length > 0) {
+        const idsToFetch = new Set();
+        for (const [id, rTs] of Object.entries(remoteMeta)) {
+          if (typeof rTs === 'number' && rTs > (editorCloudMeta[id] || 0) && !pendingCloudPushIds.has(id)) {
+            idsToFetch.add(id);
+          }
+        }
+        // Ловим новые карточки, добавленные со старой версии сайта без _meta
+        if (shallowKeys) {
+          for (const k of shallowKeys) {
+            if (!(k in remoteMeta) && !(k in editorCloudMeta) && !pendingCloudPushIds.has(k)) {
+              idsToFetch.add(k);
+            }
+          }
+        }
+        // Ловим карточки, удалённые напрямую в консоли Firebase
+        const shallowSet = shallowKeys ? new Set(shallowKeys) : null;
+        for (const k of Object.keys(editorCloudMeta)) {
+          if (!(k in remoteMeta) && (!shallowSet || !shallowSet.has(k)) && !pendingCloudPushIds.has(k)) {
+            idsToFetch.add(k);
+          }
+        }
+
+        if (idsToFetch.size === 0) {
+          lastCardMetaCheckAt = Date.now();
+          updateEditorCloudBadge();
+          if (msg) msg.textContent = '✅ Облако синхронизировано (локальный кэш актуален, трафик сэкономлен).';
+          return;
+        }
+
+        if (idsToFetch.size <= 250) {
+          updateEditorCloudBadge(`Обновление (${idsToFetch.size})...`, false);
+          const idArr = [...idsToFetch];
+          const changedItems = [];
+          const updatedItemIds = new Set();
+          const backfillMeta = {};
+          let failedCount = 0;
+
+          for (let i = 0; i < idArr.length; i += 6) {
+            const batch = idArr.slice(i, i + 6);
+            const batchRes = await Promise.all(
+              batch.map(id => fetchJsonWithRetry(`${targetUrl}/cards/${encodeURIComponent(id)}.json`, 1, 15000).then(r => ({ id, r })))
+            );
+            for (const { id, r } of batchRes) {
+              if (!r.ok) { failedCount++; continue; }
+              if (pendingCloudPushIds.has(id) || (lastLocalPushAt[id] || 0) >= syncStartedAt) continue;
+              const applied = applyCloudCardEntry(id, r.data);
+              if (applied && applied.item) {
+                changedItems.push(applied.item);
+                updatedItemIds.add(applied.item.id);
+              }
+              if (typeof remoteMeta[id] === 'number') {
+                editorCloudMeta[id] = remoteMeta[id];
+              } else if (r.data === null) {
+                delete editorCloudMeta[id];
+              } else {
+                const ts = Date.now();
+                editorCloudMeta[id] = ts;
+                backfillMeta[id] = ts;
+              }
+            }
+          }
+
+          if (Object.keys(backfillMeta).length > 0) {
+            try {
+              await fetch(`${targetUrl}/cards/_meta.json?print=silent`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(backfillMeta)
+              });
+            } catch (e) {}
+          }
+
+          if (changedItems.length) await idbPutEditorCards(changedItems);
+          await idbSaveEditorSyncState();
+
+          if (updatedItemIds.size > 0) {
+            updateMistakesOption();
+            populateCategorySelects();
+            renderEditorList();
+            if (currentEdId && updatedItemIds.has(currentEdId) && !hasUnsavedEditorChanges()) {
+              applySelectItemForEdit(currentEdId);
+            }
+            if (activeTab === 'quiz') {
+              if (document.getElementById('quizFilter').value === 'browse') updateBrowseGrid();
+              else if (!currentQuizItem) startNextQuestion();
+            }
+          }
+
+          lastCardMetaCheckAt = Date.now();
+          if (failedCount > 0) {
+            updateEditorCloudBadge(`⚠️ Ошибка (${failedCount})`, true);
+            if (msg) msg.textContent = `⚠️ Обновлено карточек: ${updatedItemIds.size}, не загрузилось: ${failedCount}.`;
+          } else {
+            updateEditorCloudBadge();
+            if (msg) msg.textContent = `✅ Умная синхронизация: обновлено карточек — ${updatedItemIds.size} (остальные взяты из кэша).`;
+          }
+          return;
+        }
+      }
+    }
+
+    // 2. ПЕРВИЧНАЯ ЗАГРУЗКА ИЛИ ПОЛНАЯ СВЕРКА (один раз сохраняет всю базу в IndexedDB и создаёт индекс _meta)
+    updateEditorCloudBadge('Загрузка базы...', false);
+    const res = await fetch(`${targetUrl}/cards.json`);
+    if (!res.ok) throw new Error('Ошибка доступа к БД');
+    const cloudData = await res.json();
+
+    const existingRemoteMeta = (cloudData && cloudData._meta && typeof cloudData._meta === 'object' && !Array.isArray(cloudData._meta))
+      ? cloudData._meta : null;
+    const nowTs = Date.now();
+    const nextMeta = {};
+    const seenCloudItemIds = new Set();
+    let needsCloudReindex = false;
+    let needsMetaWrite = !existingRemoteMeta;
+    let cloudCardCount = 0;
+
+    if (cloudData && typeof cloudData === 'object') {
+      for (const [id, data] of Object.entries(cloudData)) {
+        if (id === '_meta' || !data || !data.ru) continue;
+        cloudCardCount++;
+        const targetRu = String(data.ru).trim().toLowerCase();
+        const cat = data.cat || 'Остеология';
+        const matchExisting = items.find(i => i.cat === cat && i.ru.trim().toLowerCase() === targetRu);
+        if (matchExisting && (pendingCloudPushIds.has(matchExisting.id) || (lastLocalPushAt[matchExisting.id] || 0) >= syncStartedAt)) {
+          seenCloudItemIds.add(matchExisting.id);
+          nextMeta[matchExisting.id] = editorCloudMeta[matchExisting.id] || nowTs;
+          continue;
+        }
+        const applied = applyCloudCardEntry(id, data);
+        if (!applied || !applied.item) continue;
+        if (applied.reindex) needsCloudReindex = true;
+        const finalId = applied.item.id;
+        seenCloudItemIds.add(finalId);
+        const entryTs = (existingRemoteMeta && typeof existingRemoteMeta[id] === 'number') ? existingRemoteMeta[id] : nowTs;
+        nextMeta[finalId] = entryTs;
+        if (!existingRemoteMeta || typeof existingRemoteMeta[finalId] !== 'number') needsMetaWrite = true;
+      }
+    }
+
+    // При ручной полной сверке очищаем локально удалённые из облака фото
+    if (forceFull && cloudCardCount > 0) {
+      for (const it of items) {
+        if (!seenCloudItemIds.has(it.id) && !pendingCloudPushIds.has(it.id) && (lastLocalPushAt[it.id] || 0) < syncStartedAt && getItemImgs(it).length) {
+          setItemImgs(it, []);
+        }
+      }
+    }
+
+    if (needsCloudReindex) {
+      const cleanCloud = { _meta: nextMeta };
+      for (const it of items) {
+        const itImgs = getItemImgs(it);
+        if (itImgs.length) {
+          cleanCloud[it.id] = { cat: it.cat, ru: it.ru, lat: it.lat, img: itImgs[0], imgs: itImgs.length > 1 ? itImgs : null };
+          if (!nextMeta[it.id]) nextMeta[it.id] = nowTs;
+        }
+      }
+      await fetch(`${targetUrl}/cards.json?print=silent`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(cleanCloud)
+      });
+      needsMetaWrite = false;
+    } else if (needsMetaWrite && Object.keys(nextMeta).length > 0) {
+      try {
+        await fetch(`${targetUrl}/cards/_meta.json?print=silent`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(nextMeta)
+        });
+      } catch (e) {}
+    }
+
+    editorCacheFbUrl = targetUrl;
+    editorCacheHasBaseline = true;
+    editorCloudMeta = nextMeta;
+    await idbReplaceAllEditorCache(items, {
+      key: 'cloud_sync',
+      fbUrl: targetUrl,
+      hasBaseline: true,
+      meta: nextMeta,
+      syncedAt: nowTs
+    });
+
+    updateMistakesOption();
+    populateCategorySelects();
+    renderEditorList();
+    if (currentEdId && !hasUnsavedEditorChanges()) applySelectItemForEdit(currentEdId);
+    if (activeTab === 'quiz') startNextQuestion();
+
+    lastCardMetaCheckAt = Date.now();
+    updateEditorCloudBadge();
+    if (msg) msg.textContent = '✅ База синхронизирована и сохранена в локальный кэш! Дальше будут качаться только изменения.';
+  } catch (e) {
+    updateEditorCloudBadge('Ошибка облака', true);
+    if (msg) msg.textContent = '❌ Не удалось подключиться. Проверьте ссылку и права доступа Firebase (локальный кэш сохранён).';
+  }
+}
+
+async function pushItemToFirebase(it, targetUrl = firebaseUrl) {
+  if (!targetUrl || !it) return { ok: false, error: 'Нет ссылки Firebase' };
+  const itImgs = getItemImgs(it);
+  lastLocalPushAt[it.id] = Date.now();
+  const ts = Math.max(Date.now(), (editorCloudMeta[it.id] || 0) + 1);
+  try {
+    const res = await fetch(`${targetUrl}/cards/${encodeURIComponent(it.id)}.json?print=silent`, {
       method: 'PUT',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ cat: it.cat, ru: it.ru, lat: it.lat, img: itImgs[0] || null, imgs: itImgs.length > 1 ? itImgs : null })
     });
-  } catch (e) {}
+    if (!res.ok) throw new Error('HTTP ' + res.status);
+    try {
+      await fetch(`${targetUrl}/cards/_meta/${encodeURIComponent(it.id)}.json?print=silent`, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(ts)
+      });
+    } catch (e) {}
+    editorCloudMeta[it.id] = ts;
+    if (pendingCloudPushIds.has(it.id)) {
+      pendingCloudPushIds.delete(it.id);
+      savePendingCloudPushIds();
+    }
+    if (editorCacheFbUrl === targetUrl) {
+      await idbSaveEditorSyncState();
+    }
+    updateEditorCloudBadge();
+    return { ok: true };
+  } catch (e) {
+    pendingCloudPushIds.add(it.id);
+    savePendingCloudPushIds();
+    updateEditorCloudBadge();
+    return { ok: false, error: (e && e.message) || 'Ошибка сети' };
+  }
 }
 
 function copyVolunteerLink() {
@@ -7437,6 +7924,7 @@ function importJsonBackup(e) {
       const imported = JSON.parse(ev.target.result);
       if (!Array.isArray(imported)) throw new Error('Неверный формат');
       let added = 0;
+      const touched = [];
       const existingIds = new Set(items.map(i => i.id));
       for (const inc of imported) {
         if (!inc || typeof inc !== 'object') continue;
@@ -7446,7 +7934,7 @@ function importJsonBackup(e) {
           : (inc.id ? items.find(i => i.id === inc.id) : null);
         const incImgs = extractImgsFromData(inc);
         if (match) {
-          if (incImgs.length) { setItemImgs(match, incImgs); added++; }
+          if (incImgs.length) { setItemImgs(match, incImgs); added++; touched.push(match); }
           if (inc.lat) match.lat = inc.lat;
         } else if (inc.ru) {
           let newId = (inc.id && !existingIds.has(inc.id)) ? String(inc.id) : ('imp_' + Date.now() + '_' + (added));
@@ -7455,10 +7943,11 @@ function importJsonBackup(e) {
           const itemObj = { id: newId, cat: inc.cat || 'Остеология', ru: inc.ru, lat: inc.lat || '', img: null, imgs: [] };
           setItemImgs(itemObj, incImgs);
           items.push(itemObj);
+          touched.push(itemObj);
           added++;
         }
       }
-      saveLocal();
+      saveLocal(touched);
       populateCategorySelects();
       renderEditorList();
       alert('Импорт завершен! Обновлено карточек: ' + added);
@@ -7473,16 +7962,21 @@ function importBulkText() {
   if (!raw) return;
   const lines = raw.split('\n');
   let count = 0;
+  const addedItems = [];
   for (const line of lines) {
     const parts = line.split('|').map(s => s.trim()).filter(Boolean);
     if (parts.length >= 3) {
-      items.push({ id: 'u_' + Date.now() + '_' + (count++), cat: parts[0], ru: parts[1], lat: parts[2], img: null, imgs: [] });
+      const it = { id: 'u_' + Date.now() + '_' + (count++), cat: parts[0], ru: parts[1], lat: parts[2], img: null, imgs: [] };
+      items.push(it);
+      addedItems.push(it);
     } else if (parts.length === 2) {
       const cat = document.getElementById('edCategory').value === 'ALL' ? 'Остеология' : document.getElementById('edCategory').value;
-      items.push({ id: 'u_' + Date.now() + '_' + (count++), cat, ru: parts[0], lat: parts[1], img: null, imgs: [] });
+      const it = { id: 'u_' + Date.now() + '_' + (count++), cat, ru: parts[0], lat: parts[1], img: null, imgs: [] };
+      items.push(it);
+      addedItems.push(it);
     }
   }
-  saveLocal();
+  saveLocal(addedItems);
   populateCategorySelects();
   renderEditorList();
   document.getElementById('bulkInput').value = '';
