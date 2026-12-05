@@ -1646,6 +1646,7 @@ let roundProgressByScope = loadJsonMap('anat_rounds_v1');
 let itemSeenCounts = loadJsonMap('anat_seen_counts_v1');
 let imgConfusions = loadJsonMap('anat_img_confusions_v1');
 let latinConfusions = loadJsonMap('anat_lat_confusions_v1');
+let preferredPhotoIdx = loadJsonMap('anat_photo_idx_v1');
 let seenInRound = new Set();
 let roundScopeKey = '';
 let deferredRepeats = {}; // scopeKey -> [{ id, dueAt }]
@@ -1684,6 +1685,29 @@ function saveImgConfusions() {
 function saveLatinConfusions() {
   safeSetLS('anat_lat_confusions_v1', JSON.stringify(latinConfusions));
   markProgressDirty();
+}
+
+function savePreferredPhotoIdx() {
+  safeSetLS('anat_photo_idx_v1', JSON.stringify(preferredPhotoIdx));
+  markProgressDirty();
+}
+
+function getPreferredPhotoIdx(it) {
+  const imgs = getItemImgs(it);
+  if (imgs.length <= 1) return 0;
+  const raw = parseInt(preferredPhotoIdx[it.id], 10);
+  if (!Number.isFinite(raw) || raw < 0) return 0;
+  return Math.min(raw, imgs.length - 1);
+}
+
+function setPreferredPhotoIdx(itemId, idx) {
+  if (!itemId) return;
+  const n = Math.max(0, parseInt(idx, 10) || 0);
+  const prev = parseInt(preferredPhotoIdx[itemId], 10) || 0;
+  if (n === prev) return;
+  if (n === 0) delete preferredPhotoIdx[itemId];
+  else preferredPhotoIdx[itemId] = n;
+  savePreferredPhotoIdx();
 }
 
 function addImgConfusion(targetId, wrongId) {
@@ -1758,7 +1782,6 @@ function resetCurrentRound() {
   startNextQuestion();
 }
 let browseSubFilter = 'all'; // all | unlearned | learned | fav
-let cardPhotoIdx = new Map(); // itemId -> photo index shown in browse
 let currentQuizPhotoIdx = 0;
 let quizChoicePhotoSrc = new Map(); // itemId -> photo src picked for current 3-choice question
 let deckPickerItemId = null;
@@ -2317,6 +2340,7 @@ function buildProgressPayload(ts = Date.now(), loginName = null) {
     itemSeenCounts: sanitizeFirebaseMap(itemSeenCounts),
     imgConfusions: sanitizeFirebaseMap(imgConfusions),
     latinConfusions: sanitizeFirebaseMap(latinConfusions),
+    preferredPhotoIdx: sanitizeFirebaseMap(preferredPhotoIdx),
     stats: { correct: Math.max(0, statCorrect), wrong: Math.max(0, statWrong) }
   };
 }
@@ -2366,6 +2390,13 @@ function normalizeProgressPayload(raw) {
     }
     return out;
   };
+  const photoIdxMap = {};
+  if (src.preferredPhotoIdx && typeof src.preferredPhotoIdx === 'object' && !Array.isArray(src.preferredPhotoIdx)) {
+    for (const [k, v] of Object.entries(src.preferredPhotoIdx)) {
+      const n = parseInt(v, 10) || 0;
+      if (n > 0) photoIdxMap[String(k)] = n;
+    }
+  }
   const st = (src.stats && typeof src.stats === 'object') ? src.stats : {};
   return {
     updatedAt: Number(src.updatedAt) || 0,
@@ -2377,6 +2408,7 @@ function normalizeProgressPayload(raw) {
     itemSeenCounts: seenMap,
     imgConfusions: normConf(src.imgConfusions),
     latinConfusions: normConf(src.latinConfusions),
+    preferredPhotoIdx: photoIdxMap,
     stats: {
       correct: Math.max(0, parseInt(st.correct, 10) || 0),
       wrong: Math.max(0, parseInt(st.wrong, 10) || 0)
@@ -2389,6 +2421,7 @@ function hasMeaningfulLocalProgress() {
   if (customDecks.some(d => d.id !== 'fav' || (Array.isArray(d.ids) && d.ids.length > 0))) return true;
   if (Object.values(roundProgressByScope).some(arr => Array.isArray(arr) && arr.length > 0)) return true;
   if (Object.keys(itemSeenCounts).length > 0) return true;
+  if (Object.keys(preferredPhotoIdx).length > 0) return true;
   return false;
 }
 
@@ -2437,6 +2470,10 @@ function mergeProgressNormalized(a, b) {
     return out;
   };
 
+  const mergedPhotoIdx = a.updatedAt >= b.updatedAt
+    ? Object.assign({}, b.preferredPhotoIdx || {}, a.preferredPhotoIdx || {})
+    : Object.assign({}, a.preferredPhotoIdx || {}, b.preferredPhotoIdx || {});
+
   return {
     updatedAt: Math.max(a.updatedAt, b.updatedAt, Date.now()),
     mistakes: mistakesU,
@@ -2447,6 +2484,7 @@ function mergeProgressNormalized(a, b) {
     itemSeenCounts: seenMap,
     imgConfusions: mergeConf(a.imgConfusions, b.imgConfusions),
     latinConfusions: mergeConf(a.latinConfusions, b.latinConfusions),
+    preferredPhotoIdx: mergedPhotoIdx,
     stats: {
       correct: Math.max(a.stats.correct, b.stats.correct),
       wrong: Math.max(a.stats.wrong, b.stats.wrong)
@@ -2465,6 +2503,7 @@ function persistAllProgressLocal(ts, isDirty = false) {
   safeSetLS('anat_seen_counts_v1', JSON.stringify(itemSeenCounts));
   safeSetLS('anat_img_confusions_v1', JSON.stringify(imgConfusions));
   safeSetLS('anat_lat_confusions_v1', JSON.stringify(latinConfusions));
+  safeSetLS('anat_photo_idx_v1', JSON.stringify(preferredPhotoIdx));
   safeSetLS('anat_stats_v1', JSON.stringify({ correct: statCorrect, wrong: statWrong }));
   safeSetLS('anat_progress_ts_v1', String(localProgressUpdatedAt));
   safeSetLS('anat_progress_dirty_v1', accountDirty ? '1' : '0');
@@ -2479,6 +2518,7 @@ function applyProgressState(norm, ts, opts = {}) {
   itemSeenCounts = norm.itemSeenCounts;
   imgConfusions = norm.imgConfusions;
   latinConfusions = norm.latinConfusions;
+  preferredPhotoIdx = norm.preferredPhotoIdx || {};
   statCorrect = norm.stats.correct;
   statWrong = norm.stats.wrong;
   if (roundScopeKey) {
@@ -3162,6 +3202,7 @@ async function resolveLoginMerge(choice) {
         itemSeenCounts: sanitizeFirebaseMap(finalNorm.itemSeenCounts),
         imgConfusions: sanitizeFirebaseMap(finalNorm.imgConfusions),
         latinConfusions: sanitizeFirebaseMap(finalNorm.latinConfusions),
+        preferredPhotoIdx: sanitizeFirebaseMap(finalNorm.preferredPhotoIdx),
         stats: finalNorm.stats
       };
       const putRes = await putAccountPayloadToCloud(uid, payload);
@@ -4664,9 +4705,7 @@ function buildBrowseImgHtml(it) {
   const imgs = getItemImgs(it);
   const chunk = staticManifest ? staticChunkByItemId.get(it.id) : null;
   if (imgs.length) {
-    const rawIdx = cardPhotoIdx.get(it.id) || 0;
-    const idx = Math.max(0, Math.min(rawIdx, imgs.length - 1));
-    cardPhotoIdx.set(it.id, idx);
+    const idx = getPreferredPhotoIdx(it);
     const navHtml = imgs.length > 1
       ? `<button type="button" class="photo-nav-btn photo-nav-prev" onclick="stepBrowsePhoto('${it.id}', -1, event)" title="Предыдущее фото">◀</button>
          <button type="button" class="photo-nav-btn photo-nav-next" onclick="stepBrowsePhoto('${it.id}', 1, event)" title="Следующее фото">▶</button>
@@ -4687,9 +4726,9 @@ function stepBrowsePhoto(itemId, delta, e) {
   const it = items.find(i => i.id === itemId);
   const imgs = getItemImgs(it);
   if (imgs.length <= 1) return;
-  const cur = cardPhotoIdx.get(itemId) || 0;
+  const cur = getPreferredPhotoIdx(it);
   const next = (cur + delta + imgs.length) % imgs.length;
-  cardPhotoIdx.set(itemId, next);
+  setPreferredPhotoIdx(itemId, next);
   const wrap = document.querySelector(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`);
   if (wrap) wrap.innerHTML = buildBrowseImgHtml(it);
 }
@@ -5009,8 +5048,7 @@ async function startNextQuestion() {
   wasInMistakesBefore = mistakes.has(currentQuizItem.id);
   quizChoicePhotoSrc.clear();
 
-  const mainImgs = getItemImgs(currentQuizItem);
-  currentQuizPhotoIdx = mainImgs.length > 1 ? Math.floor(Math.random() * mainImgs.length) : 0;
+  currentQuizPhotoIdx = getPreferredPhotoIdx(currentQuizItem);
 
   if (!stageShowPassed && filter !== 'reverse') {
     let validDistractors = plannedDistractors.filter(d => d && d.img);
@@ -5022,8 +5060,8 @@ async function startNextQuestion() {
     currentChoices = [currentQuizItem, ...validDistractors].sort(() => Math.random() - 0.5);
     for (const ch of currentChoices) {
       const chImgs = getItemImgs(ch);
-      const rIdx = chImgs.length > 1 ? Math.floor(Math.random() * chImgs.length) : 0;
-      quizChoicePhotoSrc.set(ch.id, { src: chImgs[rIdx] || ch.img, idx: rIdx });
+      const pIdx = getPreferredPhotoIdx(ch);
+      quizChoicePhotoSrc.set(ch.id, { src: chImgs[pIdx] || ch.img, idx: pIdx });
     }
   } else {
     currentChoices = [currentQuizItem];
@@ -5052,6 +5090,7 @@ function stepQuizPhoto(delta, e) {
   const imgs = getItemImgs(currentQuizItem);
   if (imgs.length <= 1) return;
   currentQuizPhotoIdx = (currentQuizPhotoIdx + delta + imgs.length) % imgs.length;
+  setPreferredPhotoIdx(currentQuizItem.id, currentQuizPhotoIdx);
   const box = document.getElementById('quizSingleImgBox');
   if (box) box.innerHTML = buildQuizSinglePhotoHtml(currentQuizItem);
 }
@@ -5081,6 +5120,7 @@ function stepQuizChoicePhoto(itemId, delta, e) {
   if (imgs.length <= 1) return;
   const cur = (quizChoicePhotoSrc.get(itemId) || { idx: 0 }).idx || 0;
   const next = (cur + delta + imgs.length) % imgs.length;
+  setPreferredPhotoIdx(itemId, next);
   quizChoicePhotoSrc.set(itemId, { src: imgs[next], idx: next });
   const el = document.getElementById('choice-' + itemId);
   if (el) el.innerHTML = buildQuizChoiceHtml(ch, orderIdx);
@@ -5127,7 +5167,11 @@ function renderQuizArena() {
         </div>`;
       }).join('')}
     </div>
-    <div id="imageChoiceFeedback"></div>`;
+    <div id="imageChoiceFeedback">
+      <div class="row" style="justify-content:center;margin-bottom:14px">
+        <button type="button" class="btn btn-sec" onclick="revealImageAnswer(true)">🤷 Не знаю</button>
+      </div>
+    </div>`;
   } else if (currentQuizItem.img) {
     const hasMulti = getItemImgs(currentQuizItem).length > 1;
     html += `<div style="max-width:420px;margin:10px auto">
@@ -5257,14 +5301,18 @@ function selectImageChoice(id, e) {
   }
 }
 
-function revealImageAnswer() {
+function revealImageAnswer(fromDontKnow = false) {
   if (stageShowPassed || !currentQuizItem) return;
   const rightEl = document.getElementById('choice-' + currentQuizItem.id);
   if (rightEl) rightEl.classList.add('correct');
   stageShowPassed = true;
   recordResult(false);
   const imgFb = document.getElementById('imageChoiceFeedback');
-  if (imgFb) imgFb.innerHTML = '';
+  if (imgFb) {
+    imgFb.innerHTML = fromDontKnow
+      ? `<div class="feedback warn" style="margin-top:0;margin-bottom:14px;text-align:center">📖 Верный препарат выделен зелёным (карточка добавлена в ошибки). Теперь ответьте на латинский.</div>`
+      : '';
+  }
   renderLatinStep();
 }
 
@@ -5297,7 +5345,7 @@ function overrideImageMistake() {
 let zoomScale = 1, panX = 0, panY = 0;
 let isPanning = false, panStartX = 0, panStartY = 0, panMoved = false;
 let initialPinchDist = 0, initialPinchScale = 1, lastTapTime = 0, lastZoomTouchAt = 0;
-let zoomGalleryImgs = [], zoomGalleryIdx = 0;
+let zoomGalleryImgs = [], zoomGalleryIdx = 0, zoomGalleryItemId = null;
 
 function updateZoomGalleryUI() {
   const prevBtn = document.getElementById('zoomPrevBtn');
@@ -5312,11 +5360,40 @@ function updateZoomGalleryUI() {
   }
 }
 
+function syncVisiblePhotoForItem(itemId, idx) {
+  if (!itemId) return;
+  const it = items.find(i => i.id === itemId);
+  if (!it) return;
+  const imgs = getItemImgs(it);
+  if (!imgs.length) return;
+  const safeIdx = Math.max(0, Math.min(idx, imgs.length - 1));
+  if (document.getElementById('quizFilter').value === 'browse') {
+    const wrap = document.querySelector(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`);
+    if (wrap) wrap.innerHTML = buildBrowseImgHtml(it);
+  } else {
+    const singleBox = document.getElementById('quizSingleImgBox');
+    if (singleBox && currentQuizItem && currentQuizItem.id === itemId) {
+      currentQuizPhotoIdx = safeIdx;
+      singleBox.innerHTML = buildQuizSinglePhotoHtml(currentQuizItem);
+    }
+    const choiceEl = document.getElementById('choice-' + itemId);
+    if (choiceEl) {
+      const orderIdx = currentChoices.findIndex(c => c.id === itemId);
+      quizChoicePhotoSrc.set(itemId, { src: imgs[safeIdx], idx: safeIdx });
+      choiceEl.innerHTML = buildQuizChoiceHtml(it, orderIdx >= 0 ? orderIdx : 0);
+    }
+  }
+}
+
 function stepZoomGallery(delta) {
   if (zoomGalleryImgs.length <= 1) return;
   zoomGalleryIdx = (zoomGalleryIdx + delta + zoomGalleryImgs.length) % zoomGalleryImgs.length;
   const img = document.getElementById('zoomImg');
   if (img) img.src = zoomGalleryImgs[zoomGalleryIdx];
+  if (zoomGalleryItemId) {
+    setPreferredPhotoIdx(zoomGalleryItemId, zoomGalleryIdx);
+    syncVisiblePhotoForItem(zoomGalleryItemId, zoomGalleryIdx);
+  }
   resetZoomTransform();
   updateZoomGalleryUI();
 }
@@ -5328,6 +5405,7 @@ function zoomImage(id, e, imgIdx = 0, allowGallery = true) {
   const imgs = getItemImgs(it);
   if (!imgs.length) return;
   const idx = Math.max(0, Math.min(imgIdx || 0, imgs.length - 1));
+  zoomGalleryItemId = allowGallery ? id : null;
   zoomGalleryImgs = allowGallery ? imgs : [imgs[idx]];
   zoomGalleryIdx = allowGallery ? idx : 0;
   const img = document.getElementById('zoomImg');
@@ -5339,6 +5417,7 @@ function zoomImage(id, e, imgIdx = 0, allowGallery = true) {
 
 function closeZoomModal() {
   document.getElementById('zoomModal').classList.add('hidden');
+  zoomGalleryItemId = null;
   resetZoomTransform();
   const vp = document.querySelector('meta[name="viewport"]');
   if (vp) {
@@ -5721,8 +5800,9 @@ function renderLatinStep() {
           <div style="display:flex;flex-direction:column;gap:8px">
             <input type="text" id="ruInput" placeholder="Русское название (например: Тело позвонка)" onkeydown="if(event.key==='Enter'){const l=document.getElementById('latinInput');if(l&&!l.value.trim())l.focus();else checkLatinInput();}">
             <div class="row">
-              <input type="text" id="latinInput" placeholder="Латинское название (например: Corpus vertebrae)" onkeydown="if(event.key==='Enter')checkLatinInput()" style="flex:1">
-              <button class="btn" id="checkLatinBtn" onclick="checkLatinInput()">Проверить</button>
+              <input type="text" id="latinInput" placeholder="Латинское название (например: Corpus vertebrae)" onkeydown="if(event.key==='Enter')checkLatinInput()" style="flex:1;min-width:180px">
+              <button type="button" class="btn" id="checkLatinBtn" onclick="checkLatinInput()">Проверить</button>
+              <button type="button" class="btn btn-sec" id="dontKnowLatinBtn" onclick="dontKnowLatinInput()">🤷 Не знаю</button>
             </div>
           </div>
           <div id="latinFeedback"></div>
@@ -5734,8 +5814,9 @@ function renderLatinStep() {
         <div class="latin-box">
           <div style="font-weight:700;margin-bottom:8px">Этап 2 («Назови»): введите название на латинском</div>
           <div class="row">
-            <input type="text" id="latinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter')checkLatinInput()" style="flex:1">
-            <button class="btn" id="checkLatinBtn" onclick="checkLatinInput()">Проверить</button>
+            <input type="text" id="latinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter')checkLatinInput()" style="flex:1;min-width:180px">
+            <button type="button" class="btn" id="checkLatinBtn" onclick="checkLatinInput()">Проверить</button>
+            <button type="button" class="btn btn-sec" id="dontKnowLatinBtn" onclick="dontKnowLatinInput()">🤷 Не знаю</button>
           </div>
           <div id="latinFeedback"></div>
         </div>
@@ -5773,6 +5854,9 @@ function renderLatinStep() {
               : `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')">${escapeHtml(shownLat)}</button>`;
           }).join('')}
         </div>
+        <div id="mcDontKnowWrap" style="margin-top:10px;text-align:center">
+          <button type="button" class="btn btn-sec btn-sm" onclick="revealMcAnswer(true)">🤷 Не знаю</button>
+        </div>
         <div id="latinFeedback"></div>
       </div>
     `;
@@ -5805,6 +5889,8 @@ function checkLatinInput() {
       inp.disabled = true;
       if (ruInp) ruInp.disabled = true;
       if (chkBtn) chkBtn.disabled = true;
+      const dkBtn = document.getElementById('dontKnowLatinBtn');
+      if (dkBtn) dkBtn.disabled = true;
       recordResult(true);
       if (currentQuestionWrong) {
         fb.innerHTML = `<div class="feedback warn">⚠️ Верно (<b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i>), но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
@@ -5837,6 +5923,8 @@ function checkLatinInput() {
     latinStepAnswered = true;
     inp.disabled = true;
     if (chkBtn) chkBtn.disabled = true;
+    const dkBtn = document.getElementById('dontKnowLatinBtn');
+    if (dkBtn) dkBtn.disabled = true;
     recordResult(true);
     if (currentQuestionWrong) {
       fb.innerHTML = `<div class="feedback warn">⚠️ Верно (<b>${escapeHtml(currentQuizItem.lat)}</b>), но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
@@ -5857,6 +5945,38 @@ function checkLatinInput() {
       <div class="row" style="margin-top:10px">
         <button class="btn" onclick="startNextQuestion()">Дальше ➔</button>
         <button class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
+      </div>`;
+  }
+}
+
+function dontKnowLatinInput() {
+  if (latinStepAnswered || !currentQuizItem) return;
+  latinStepAnswered = true;
+  const inp = document.getElementById('latinInput');
+  const ruInp = document.getElementById('ruInput');
+  const chkBtn = document.getElementById('checkLatinBtn');
+  const dkBtn = document.getElementById('dontKnowLatinBtn');
+  if (inp) inp.disabled = true;
+  if (ruInp) ruInp.disabled = true;
+  if (chkBtn) chkBtn.disabled = true;
+  if (dkBtn) dkBtn.disabled = true;
+  recordResult(false);
+  const fb = document.getElementById('latinFeedback');
+  if (!fb) return;
+  const isReverse = document.getElementById('quizFilter').value === 'reverse';
+  if (isReverse) {
+    fb.innerHTML = `<div class="feedback warn">
+        <div>📖 Ответ (карточка добавлена в ошибки):</div>
+        <div style="margin-top:4px">Русский: <b>${escapeHtml(currentQuizItem.ru)}</b></div>
+        <div>Латынь: <i><b>${escapeHtml(currentQuizItem.lat)}</b></i></div>
+      </div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+      </div>`;
+  } else {
+    fb.innerHTML = `<div class="feedback warn">📖 Ответ: <b>${escapeHtml(currentQuizItem.lat)}</b> (карточка добавлена в ошибки)</div>
+      <div class="row" style="margin-top:10px">
+        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
       </div>`;
   }
 }
@@ -5895,9 +6015,11 @@ function overrideAsCorrect() {
   startNextQuestion();
 }
 
-function revealMcAnswer() {
-  if (latinStepAnswered) return;
+function revealMcAnswer(fromDontKnow = false) {
+  if (latinStepAnswered || !currentQuizItem) return;
   latinStepAnswered = true;
+  const dkWrap = document.getElementById('mcDontKnowWrap');
+  if (dkWrap) dkWrap.classList.add('hidden');
   document.querySelectorAll('#latinStepContainer .mc-btn').forEach(b => { b.disabled = true; });
   const rightBtn = document.getElementById('mc-' + currentQuizItem.id);
   if (rightBtn) {
@@ -5907,13 +6029,24 @@ function revealMcAnswer() {
   recordResult(false);
   const fb = document.getElementById('latinFeedback');
   if (fb) {
-    const fullNote = currentQuizItem.lat.includes('(')
-      ? `<div class="feedback ok" style="margin-bottom:8px">Полное название: <b>${escapeHtml(currentQuizItem.lat)}</b></div>`
-      : '';
-    fb.innerHTML = `${fullNote}<div class="row" style="margin-top:10px">
-      <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
-      <button type="button" class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
-    </div>`;
+    if (fromDontKnow) {
+      const isReverse = document.getElementById('quizFilter').value === 'reverse';
+      const ansHtml = isReverse
+        ? `<b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i>`
+        : `<b>${escapeHtml(currentQuizItem.lat)}</b>`;
+      fb.innerHTML = `<div class="feedback warn">📖 Ответ: ${ansHtml} (карточка добавлена в ошибки)</div>
+        <div class="row" style="margin-top:10px">
+          <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        </div>`;
+    } else {
+      const fullNote = currentQuizItem.lat.includes('(')
+        ? `<div class="feedback ok" style="margin-bottom:8px">Полное название: <b>${escapeHtml(currentQuizItem.lat)}</b></div>`
+        : '';
+      fb.innerHTML = `${fullNote}<div class="row" style="margin-top:10px">
+        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        <button type="button" class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
+      </div>`;
+    }
   }
 }
 
@@ -5921,6 +6054,8 @@ function checkLatinMC(id) {
   if (latinStepAnswered) return;
   const btn = document.getElementById('mc-' + id);
   if (!btn || btn.classList.contains('wrong')) return;
+  const dkWrap = document.getElementById('mcDontKnowWrap');
+  if (dkWrap) dkWrap.classList.add('hidden');
   const fb = document.getElementById('latinFeedback');
 
   if (id === currentQuizItem.id) {
