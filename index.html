@@ -285,7 +285,48 @@
   .acc-cat-row { display: flex; flex-direction: column; gap: 4px; padding: 6px 8px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 0.84rem; }
   .acc-cat-bar { height: 6px; background: var(--acc-bar-bg); border-radius: 99px; overflow: hidden; }
   .acc-cat-bar-fill { height: 100%; background: var(--success); border-radius: 99px; transition: width 0.2s; }
+  .acc-ticket-bar { height: 8px; background: var(--acc-bar-bg); border-radius: 99px; overflow: hidden; display: flex; }
+  .acc-ticket-seg { height: 100%; transition: width 0.2s; }
+  .acc-ticket-seg.ok { background: var(--success); }
+  .acc-ticket-seg.warn { background: var(--warning); }
+  .acc-ticket-seg.err { background: var(--danger); }
+  .acc-ticket-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 7px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 0.84rem; color: var(--text); cursor: pointer; width: 100%; text-align: left; transition: 0.15s; }
+  .acc-ticket-row:hover { border-color: var(--primary); background: var(--surface-alt); }
   .acc-divider { border-top: 1px solid var(--border); padding-top: 10px; margin-top: 4px; }
+
+  /* Вкладка «Билеты» */
+  .tickets-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(168px, 1fr)); gap: 10px; }
+  .ticket-tile { border: 1px solid var(--border); border-radius: 11px; background: var(--card); padding: 12px; cursor: pointer; transition: 0.15s; display: flex; flex-direction: column; gap: 6px; text-align: left; color: var(--text); }
+  .ticket-tile:hover { border-color: var(--primary); transform: translateY(-2px); box-shadow: var(--shadow); }
+  .ticket-tile.ticket-ok { border-color: var(--ok-border); background: var(--ok-bg); }
+  .ticket-tile.ticket-warn { border-color: var(--warn-border); background: var(--warn-bg); }
+  .ticket-tile.ticket-err { border-color: var(--danger); background: var(--err-bg); }
+  .ticket-tile.ticket-learned:not(.ticket-ok):not(.ticket-warn):not(.ticket-err) { border-color: var(--ok-card-border); }
+  .ticket-tile-top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+  .ticket-num { font-weight: 800; font-size: 1.02rem; color: var(--text); }
+  .ticket-score-pill { font-size: 0.72rem; font-weight: 700; padding: 2px 7px; border-radius: 99px; background: var(--surface-alt); color: var(--muted); }
+  .ticket-score-pill.ok { background: var(--ok-bg); color: var(--ok-text); border: 1px solid var(--ok-border); }
+  .ticket-score-pill.warn { background: var(--warn-bg); color: var(--warn-text); border: 1px solid var(--warn-border); }
+  .ticket-score-pill.err { background: var(--err-bg); color: var(--err-text); border: 1px solid var(--danger); }
+  .ticket-meta { font-size: 0.78rem; color: var(--muted); display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .ticket-match-hint { font-size: 0.76rem; color: var(--accent-text); line-height: 1.3; margin-top: 2px; border-top: 1px dashed var(--border); padding-top: 5px; }
+  .ticket-head-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+  .ticket-actions-bar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 12px; }
+  .ticket-launch-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; padding: 12px 14px; background: var(--surface-alt); border: 1px solid var(--border); border-radius: 10px; margin-bottom: 14px; }
+  .ticket-card-num { position: absolute; top: 8px; left: 8px; background: rgba(15,23,42,0.82); color: #fff; font-size: 0.74rem; font-weight: 800; padding: 2px 7px; border-radius: 6px; z-index: 6; pointer-events: none; }
+  .ticket-list-wrap { display: flex; flex-direction: column; gap: 8px; }
+  .ticket-list-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-alt); }
+  .ticket-exam-header { display: flex; flex-direction: column; gap: 8px; padding-bottom: 12px; margin-bottom: 16px; border-bottom: 1px solid var(--border); }
+  .ticket-exam-header-top { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: space-between; }
+  .ticket-exam-controls { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .ticket-exam-controls select { width: auto; padding: 6px 10px; font-size: 0.84rem; }
+  .ticket-defaults-note { font-size: 0.76rem; color: var(--muted); line-height: 1.35; }
+  .ticket-reset-link { background: none; border: none; color: var(--accent-text); text-decoration: underline; cursor: pointer; font-size: inherit; padding: 0; margin-left: 6px; }
+  .ticket-progress-bar { width: 100%; height: 6px; background: var(--acc-bar-bg); border-radius: 99px; overflow: hidden; margin-top: 6px; }
+  .ticket-progress-fill { height: 100%; background: var(--primary); border-radius: 99px; transition: width 0.2s; }
+  .ticket-summary-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); font-size: 0.9rem; }
+  .ticket-summary-row.ok { border-left: 4px solid var(--success); }
+  .ticket-summary-row.err { border-left: 4px solid var(--danger); }
 </style>
 <script>
   try {
@@ -304,9 +345,10 @@
       <span id="cloudBadge" class="badge">Локальный режим</span>
     </div>
     <div class="tabs">
-      <button class="tab-btn active" onclick="switchTab('quiz')">Тренажер</button>
-      <button class="tab-btn" onclick="switchTab('editor')">Редактор для добровольцев</button>
-      <button class="tab-btn" onclick="switchTab('cloud')">Облако и Скачивание HTML</button>
+      <button class="tab-btn active" data-tab="quiz" onclick="switchTab('quiz')">Тренажер</button>
+      <button class="tab-btn" data-tab="tickets" onclick="switchTab('tickets')">🎫 Билеты (100)</button>
+      <button class="tab-btn" data-tab="editor" onclick="switchTab('editor')">Редактор для добровольцев</button>
+      <button class="tab-btn" data-tab="cloud" onclick="switchTab('cloud')">Облако и Скачивание HTML</button>
       <button type="button" class="account-btn" id="accountHeaderBtn" onclick="openAccountModal()" title="Личный кабинет и синхронизация прогресса">👤 Войти</button>
       <button type="button" class="theme-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Включить тёмную тему" aria-label="Переключить тему">🌙</button>
     </div>
@@ -363,6 +405,11 @@
       <div id="mistakesDrawer" class="mistakes-drawer hidden"></div>
       <div id="quizContent"></div>
     </div>
+  </div>
+
+  <!-- ВКЛАДКА 1.5: БИЛЕТЫ (100 ЭКЗАМЕНАЦИОННЫХ БИЛЕТОВ) -->
+  <div id="tab-tickets" class="hidden">
+    <div id="ticketsContent"></div>
   </div>
 
   <!-- ВКЛАДКА 2: РЕДАКТОР ДЛЯ ДОБРОВОЛЬЦЕВ -->
@@ -625,6 +672,58 @@
       <button type="button" class="btn btn-sec btn-sm" onclick="closeAccountModal()">✕ Закрыть</button>
     </div>
     <div id="accountModalBody"></div>
+  </div>
+</div>
+
+<!-- Управление папками билетов -->
+<div id="ticketDecksModal" class="dialog-modal hidden" onclick="if(event.target===this)closeTicketDecksModal()">
+  <div class="dialog-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.12rem" id="ticketDecksModalTitle">📁 Папки билетов</h3>
+      <button type="button" class="btn btn-sec btn-sm" onclick="closeTicketDecksModal()">✕ Закрыть</button>
+    </div>
+    <div id="ticketDecksModalBody"></div>
+  </div>
+</div>
+
+<!-- Быстрый выбор папок для одного билета -->
+<div id="ticketDeckPickerModal" class="dialog-modal hidden" onclick="if(event.target===this)closeTicketDeckPickerModal()">
+  <div class="dialog-card" style="max-width:440px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.08rem">📁 Добавить билет в папки</h3>
+      <button type="button" class="btn btn-sec btn-sm" onclick="closeTicketDeckPickerModal()">✕</button>
+    </div>
+    <div id="ticketDeckPickerTitle" style="font-size:0.88rem;color:var(--muted)"></div>
+    <div id="ticketDeckPickerList" class="dialog-scroll"></div>
+    <div class="row" style="gap:6px">
+      <input type="text" id="quickNewTicketDeckInput" placeholder="Новая папка (напр. Сложные билеты)..." style="flex:1;padding:8px 10px;font-size:0.88rem" onkeydown="if(event.key==='Enter')createTicketDeckFromPicker()">
+      <button type="button" class="btn btn-sm" onclick="createTicketDeckFromPicker()">➕ Создать</button>
+    </div>
+  </div>
+</div>
+
+<!-- Параметры случайного экзамена -->
+<div id="randomExamModal" class="dialog-modal hidden" onclick="if(event.target===this)closeRandomExamModal()">
+  <div class="dialog-card" style="max-width:470px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.12rem">🎯 Случайный экзамен</h3>
+      <button type="button" class="btn btn-sec btn-sm" onclick="closeRandomExamModal()">✕ Закрыть</button>
+    </div>
+    <div id="randomExamModalBody"></div>
+  </div>
+</div>
+
+<!-- Предупреждение в режиме билетов -->
+<div id="ticketWarningModal" class="dialog-modal hidden" onclick="if(event.target===this)closeTicketWarningModal()">
+  <div class="dialog-card" style="max-width:440px">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.08rem">⚠️ Закончите текущий вопрос</h3>
+      <button type="button" class="btn btn-sec btn-sm" onclick="closeTicketWarningModal()">✕</button>
+    </div>
+    <p id="ticketWarningText" style="font-size:0.92rem;color:var(--text)"></p>
+    <div style="display:flex;justify-content:flex-end">
+      <button type="button" class="btn" onclick="closeTicketWarningModal()">Понятно</button>
+    </div>
   </div>
 </div>
 
@@ -1695,6 +1794,9 @@ const INITIAL_COMPACT_DB = {
 };
 /*__DB_END__*/
 
+// === 1.5. БАЗА ЭКЗАМЕНАЦИОННЫХ БИЛЕТОВ (100 БИЛЕТОВ, ССЫЛКИ НА КАНОНИЧЕСКИЕ ИНДЕКСЫ s_1..s_1026) ===
+const EXAM_TICKETS = [[1,12,203,246,386,565,635,803,964,899],[3,4,204,260,387,566,636,804,965,900],[7,16,205,261,388,567,637,805,966,901],[9,10,206,262,389,568,638,806,967,902],[11,2,207,263,390,569,639,807,968,903],[13,14,208,264,391,570,640,808,969,904],[8,15,209,265,392,571,641,809,970,905],[17,22,210,266,393,572,642,810,971,906],[19,24,211,267,394,576,643,811,972,907],[21,18,212,268,395,574,644,812,973,908],[23,20,213,269,396,575,645,813,974,909],[25,30,214,270,397,574,646,814,975,910],[27,28,215,271,398,576,647,815,911,953],[29,26,216,272,399,577,648,816,912,955],[33,32,217,273,400,578,649,817,976,913],[31,34,218,274,401,579,650,818,977,914],[35,40,219,275,402,580,651,819,978,915],[37,38,220,276,403,581,652,820,979,916],[39,36,221,277,404,582,653,821,980,917],[49,42,222,278,405,583,654,822,981,918],[43,58,223,279,406,584,655,823,982,919],[45,60,224,280,407,585,656,824,983,920],[47,48,225,281,408,586,657,803,984,921],[41,50,226,282,409,587,658,804,985,922],[55,52,227,283,410,588,659,805,986,923],[53,54,228,284,411,589,660,806,988,924],[51,56,229,285,412,590,661,807,989,925],[44,58,230,286,413,591,662,808,991,926],[59,46,231,287,414,592,663,809,992,927],[61,62,232,288,415,593,664,810,993,928],[77,64,233,289,416,594,665,811,994,929],[63,76,234,289,417,595,666,812,995,930],[67,79,235,292,418,596,667,813,996,931],[69,82,236,293,419,597,668,814,997,932],[71,86,237,294,420,598,669,815,998,933],[73,83,238,295,421,599,670,816,999,934],[75,66,239,296,422,407,671,817,1000,935],[65,78,240,297,423,408,672,818,1001,936],[68,80,241,298,424,601,673,819,1002,937],[81,70,242,299,425,600,675,820,1003,938],[74,84,243,300,427,602,676,821,1004,939],[85,72,248,301,426,603,677,822,1005,940],[87,88,249,302,428,604,678,823,1008,941],[111,90,250,200,429,605,679,824,1009,942],[113,92,251,304,430,415,680,803,1006,943],[93,94,252,305,431,414,681,804,1007,944],[117,96,253,306,432,606,682,805,1010,945],[109,98,254,307,433,607,683,806,1011,946],[103,100,255,308,436,608,684,807,1012,947],[119,102,256,309,437,609,685,808,1013,948],[99,104,257,310,434,610,686,809,1015,949],[105,106,258,311,435,611,687,810,1014,950],[107,108,203,312,438,612,688,811,1017,951],[97,110,204,314,439,613,689,812,1016,952],[89,112,205,315,440,614,690,813,1019,953],[91,114,206,316,441,615,691,814,1018,954],[115,116,207,327,442,616,692,815,955,825],[95,118,208,375,443,617,693,816,956,830],[101,120,209,317,444,618,694,817,1020,961],[121,122,210,318,445,619,695,818,1021,960],[123,141,211,319,446,620,696,819,1022,957,828],[129,126,212,320,447,621,697,820,1023,958],[127,128,249,323,448,622,698,821,1024,959],[125,130,250,324,449,623,699,822,1023,825],[131,251,325,450,624,700,823,1026,827,963],[133,143,256,326,452,625,701,824,829,962],[145,136,213,321,454,626,702,803,831,832],[137,148,214,322,451,627,703,804,833,843],[139,101,215,327,455,628,704,805,841,661],[124,142,216,328,456,629,705,806,837,838],[134,144,217,329,457,630,706,807,839,840],[135,146,218,330,458,631,707,808,834,842],[148,158,218,376,459,460,632,709,809,834,844],[138,161,220,373,461,633,708,810,845,847],[119,159,221,331,462,494,710,811,846,848],[160,147,222,332,463,634,711,812,849,850],[162,163,223,333,464,495,712,813,851,864],[162,163,224,334,465,496,713,814,870,854],[164,165,225,335,466,497,714,815,871,856],[164,165,226,336,467,498,715,816,861,857],[164,165,227,337,468,499,716,817,874,860],[168,169,228,338,469,500,717,818,862,858],[170,171,231,339,470,502,718,819,863,887],[170,171,232,340,471,501,719,820,865,866],[35,173,229,341,472,503,720,821,877,868],[172,37,230,342,473,504,721,822,869,853],[174,177,234,343,474,505,722,823,855,881],[180,189,238,233,344,475,506,723,824,873,859],[176,175,258,345,476,724,509,803,880,875],[178,194,256,346,477,510,725,804,878,867],[182,183,235,347,478,508,726,812,879,876],[184,185,236,349,479,507,727,813,872,882],[186,187,237,348,480,511,729,814,893,884],[12,181,188,350,481,512,728,811,886,895],[199,190,239,351,482,513,730,815,852,888],[192,193,241,352,483,514,731,816,897,889],[191,195,243,353,484,515,732,817,891,892],[194,179,244,354,485,516,733,818,894,883],[196,197,245,355,486,517,734,819,885,896],[12,198,246,356,492,518,735,820,898,890]];
+
 // === 2. СОСТОЯНИЕ И ИНИЦИАЛИЗАЦИЯ ===
 function safeGetLS(key, fallback = '') {
   try {
@@ -1733,6 +1835,7 @@ function updateThemeToggleUI() {
 
 function toggleTheme() {
   applyTheme(getCurrentTheme() === 'dark' ? 'light' : 'dark', true);
+  markProgressDirty();
 }
 
 function loadJsonArray(key) {
@@ -1767,6 +1870,60 @@ let itemSeenCounts = loadJsonMap('anat_seen_counts_v1');
 let imgConfusions = loadJsonMap('anat_img_confusions_v1');
 let latinConfusions = loadJsonMap('anat_lat_confusions_v1');
 let preferredPhotoIdx = loadJsonMap('anat_photo_idx_v1');
+function loadTicketExamDefaults() {
+  const raw = loadJsonMap('anat_ticket_defaults_v1');
+  return {
+    locked: Boolean(raw.locked),
+    mode: raw.mode === 'reverse' ? 'reverse' : 'with_img',
+    latin: raw.latin === 'mc' ? 'mc' : 'input',
+    shuffle: Boolean(raw.shuffle)
+  };
+}
+
+function loadTicketDecks() {
+  let list = [];
+  try {
+    const parsed = JSON.parse(safeGetLS('anat_ticket_decks_v1', '[]') || '[]');
+    if (Array.isArray(parsed)) {
+      list = parsed.filter(d => d && d.id && d.name).map(d => ({
+        id: String(d.id).replace(/[^a-zA-Z0-9_-]/g, ''),
+        name: String(d.name),
+        nums: Array.isArray(d.nums)
+          ? [...new Set(d.nums.map(x => parseInt(x, 10)).filter(n => n >= 1 && n <= EXAM_TICKETS.length))].sort((a, b) => a - b)
+          : []
+      })).filter(d => d.id);
+    }
+  } catch (e) {}
+  if (!list.some(d => d.id === 'fav')) {
+    list.unshift({ id: 'fav', name: 'Избранное', nums: [] });
+  }
+  return list;
+}
+
+let ticketResults = loadJsonMap('anat_ticket_results_v1'); // ticketNumStr -> { best, total, last, ts }
+let ticketLearned = new Set(loadJsonArray('anat_ticket_learned_v1').map(String));
+let ticketDecks = loadTicketDecks();
+let ticketExamDefaults = loadTicketExamDefaults();
+let selectedTicketNum = null;
+let ticketsSearch = '';
+let ticketsFilter = 'all'; // all | undone | done | pass | learned | unlearned
+let ticketsFolderFilter = 'ALL'; // ALL | deckId
+let ticketViewMode = safeGetLS('anat_ticket_view_v1', 'cards') === 'list' ? 'list' : 'cards';
+let ticketExamMode = ticketExamDefaults.locked
+  ? ticketExamDefaults.mode
+  : (safeGetLS('anat_ticket_mode_v1', 'with_img') === 'reverse' ? 'reverse' : 'with_img');
+let ticketExamLatinMode = ticketExamDefaults.locked
+  ? ticketExamDefaults.latin
+  : (safeGetLS('anat_ticket_lat_mode_v1', 'input') === 'mc' ? 'mc' : 'input');
+let ticketShuffleOpt = ticketExamDefaults.locked
+  ? ticketExamDefaults.shuffle
+  : (safeGetLS('anat_ticket_shuffle_v1', '0') === '1');
+let ticketDeckPickerNum = null;
+let ticketDeckBuilderId = null;
+let ticketDeckBuilderSearch = '';
+let activeTicketExam = null; // dedicated state inside #tab-tickets
+let ticketExamToken = 0;
+let ticketObserver = null;
 let seenInRound = new Set();
 let roundScopeKey = '';
 let deferredRepeats = {}; // scopeKey -> [{ id, dueAt }]
@@ -1810,6 +1967,167 @@ function saveLatinConfusions() {
 function savePreferredPhotoIdx() {
   safeSetLS('anat_photo_idx_v1', JSON.stringify(preferredPhotoIdx));
   markProgressDirty();
+}
+
+function saveTicketResults() {
+  safeSetLS('anat_ticket_results_v1', JSON.stringify(ticketResults));
+  markProgressDirty();
+}
+
+function saveTicketLearned() {
+  safeSetLS('anat_ticket_learned_v1', JSON.stringify([...ticketLearned]));
+  markProgressDirty();
+}
+
+function saveTicketDecks() {
+  safeSetLS('anat_ticket_decks_v1', JSON.stringify(ticketDecks));
+  markProgressDirty();
+}
+
+function saveTicketExamDefaults() {
+  safeSetLS('anat_ticket_defaults_v1', JSON.stringify(ticketExamDefaults));
+  markProgressDirty();
+}
+
+function serializeActiveTicketExam(ex = activeTicketExam) {
+  if (!ex || ex.finished || !Array.isArray(ex.ids) || !ex.ids.length) return null;
+  const resumeIdx = ex.latinAnswered ? ex.idx + 1 : ex.idx;
+  if (resumeIdx >= ex.ids.length) return null;
+  const resArr = ex.ids.map((_, i) => {
+    if (i >= resumeIdx) return -1;
+    const v = ex.results[i];
+    return v === true ? 1 : (v === false ? 0 : -1);
+  });
+  return {
+    num: Number(ex.num),
+    origOrder: Array.isArray(ex.origOrder) && ex.origOrder.length ? ex.origOrder.slice() : ex.ids.slice(),
+    ids: ex.ids.slice(),
+    shuffled: Boolean(ex.shuffled),
+    idx: resumeIdx,
+    results: resArr,
+    onlyMistakes: Boolean(ex.onlyMistakes),
+    ts: Number(ex.ts) || Date.now()
+  };
+}
+
+function normalizeActiveTicketSession(raw) {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const num = parseInt(raw.num, 10);
+  if (!Number.isFinite(num) || num < 1 || num > EXAM_TICKETS.length) return null;
+  const ids = Array.isArray(raw.ids) ? raw.ids.map(String).filter(Boolean) : [];
+  if (!ids.length) return null;
+  const origOrder = Array.isArray(raw.origOrder) && raw.origOrder.length
+    ? raw.origOrder.map(String).filter(Boolean)
+    : ids.slice();
+  const idx = Math.max(0, parseInt(raw.idx, 10) || 0);
+  if (idx >= ids.length) return null;
+  const rawRes = Array.isArray(raw.results) ? raw.results : [];
+  const results = ids.map((_, i) => {
+    if (i >= idx) return -1;
+    const v = rawRes[i];
+    if (v === true || v === 1) return 1;
+    if (v === false || v === 0) return 0;
+    return -1;
+  });
+  return {
+    num,
+    origOrder,
+    ids,
+    shuffled: Boolean(raw.shuffled),
+    idx,
+    results,
+    onlyMistakes: Boolean(raw.onlyMistakes),
+    ts: Number(raw.ts) || 0
+  };
+}
+
+function hydrateActiveTicketExam(raw) {
+  const norm = normalizeActiveTicketSession(raw);
+  if (!norm) return null;
+  const validSet = new Set(items.map(i => i.id));
+  if (validSet.size && !norm.ids.every(id => validSet.has(id))) return null;
+  return {
+    num: norm.num,
+    origOrder: norm.origOrder.slice(),
+    ids: norm.ids.slice(),
+    shuffled: norm.shuffled,
+    idx: norm.idx,
+    results: norm.results.map(v => (v === 1 ? true : (v === 0 ? false : undefined))),
+    onlyMistakes: norm.onlyMistakes,
+    ts: norm.ts || Date.now(),
+    finished: false,
+    item: null,
+    choices: [],
+    choicePhotoSrc: new Map(),
+    photoIdx: 0,
+    stageShowPassed: false,
+    qWrong: false,
+    wrongImgId: null,
+    wasInMistakesBefore: false,
+    addedImgConfId: null,
+    addedLatConfId: null,
+    addedLatConfIsImg: false,
+    latinAnswered: false,
+    latinFeedbackHtml: ''
+  };
+}
+
+function updateTicketsTabBtnUI() {
+  const btn = document.querySelector('.tab-btn[data-tab="tickets"]');
+  if (!btn) return;
+  if (activeTicketExam && !activeTicketExam.finished && Array.isArray(activeTicketExam.ids) && activeTicketExam.ids.length) {
+    const doneCnt = activeTicketExam.results.filter(r => r === true || r === false).length;
+    btn.textContent = `🎫 Билет №${activeTicketExam.num} (${doneCnt}/${activeTicketExam.ids.length})`;
+  } else {
+    btn.textContent = `🎫 Билеты (${EXAM_TICKETS.length})`;
+  }
+}
+
+function saveActiveTicketSession(markDirty = true) {
+  const ser = serializeActiveTicketExam(activeTicketExam);
+  if (ser) safeSetLS('anat_active_ticket_v1', JSON.stringify(ser));
+  else safeRemoveLS('anat_active_ticket_v1');
+  updateTicketsTabBtnUI();
+  if (markDirty) markProgressDirty();
+}
+
+function loadSavedActiveTicketSession() {
+  try {
+    const raw = JSON.parse(safeGetLS('anat_active_ticket_v1', 'null') || 'null');
+    const hydrated = hydrateActiveTicketExam(raw);
+    if (hydrated) {
+      activeTicketExam = hydrated;
+      selectedTicketNum = hydrated.num;
+    }
+  } catch (e) {}
+  updateTicketsTabBtnUI();
+}
+
+function getTicketDeckById(deckId) {
+  return ticketDecks.find(d => d.id === deckId) || null;
+}
+
+function isTicketInDeck(deckId, num) {
+  const d = getTicketDeckById(deckId);
+  return Boolean(d && d.nums.includes(Number(num)));
+}
+
+function getTicketCustomDecksCount(num) {
+  const n = Number(num);
+  let cnt = 0;
+  for (const d of ticketDecks) {
+    if (d.id !== 'fav' && d.nums.includes(n)) cnt++;
+  }
+  return cnt;
+}
+
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
 }
 
 function getPreferredPhotoIdx(it) {
@@ -2355,22 +2673,25 @@ function applyChunkDataToItems(chunk, data) {
   }
   loadedStaticChunks.add(chunk.file);
 
-  if (document.getElementById('quizFilter').value === 'browse') {
-    for (const uid of updatedIds) {
-      const it = items.find(i => i.id === uid);
-      const wrap = document.querySelector(`.browse-card[data-item-id="${uid}"] .browse-img-wrap`);
-      if (it && it.img && wrap) {
-        wrap.classList.toggle('has-multi', getItemImgs(it).length > 1);
-        wrap.innerHTML = buildBrowseImgHtml(it);
-      }
-    }
-    for (const cid of chunk.ids) {
-      if (!updatedIds.has(cid)) {
-        const wrap = document.querySelector(`.browse-card[data-item-id="${cid}"] .browse-img-wrap`);
-        if (wrap && wrap.querySelector('[data-lazy-chunk]')) {
-          wrap.innerHTML = `<div class="browse-no-img">Фото пока не загружено</div>`;
+  for (const uid of updatedIds) {
+    const it = items.find(i => i.id === uid);
+    if (!it || !it.img) continue;
+    document.querySelectorAll(`.browse-card[data-item-id="${uid}"] .browse-img-wrap`).forEach(wrap => {
+      const badgeEl = wrap.querySelector('.ticket-card-num');
+      const badgeHtml = badgeEl ? badgeEl.outerHTML : '';
+      wrap.classList.toggle('has-multi', getItemImgs(it).length > 1);
+      wrap.innerHTML = badgeHtml + buildBrowseImgHtml(it);
+    });
+  }
+  for (const cid of chunk.ids) {
+    if (!updatedIds.has(cid)) {
+      document.querySelectorAll(`.browse-card[data-item-id="${cid}"] .browse-img-wrap`).forEach(wrap => {
+        if (wrap.querySelector('[data-lazy-chunk]')) {
+          const badgeEl = wrap.querySelector('.ticket-card-num');
+          const badgeHtml = badgeEl ? badgeEl.outerHTML : '';
+          wrap.innerHTML = badgeHtml + `<div class="browse-no-img">Фото пока не загружено</div>`;
         }
-      }
+      });
     }
   }
 }
@@ -2430,7 +2751,11 @@ async function initStaticData(hasEmbeddedPhotos) {
       badge.className = 'badge badge-ok';
       badge.removeAttribute('style');
     }
+    if (activeTicketExam && !activeTicketExam.finished && activeTicketExam.item && !activeTicketExam.item.img && staticPhotoIds.has(activeTicketExam.item.id)) {
+      activeTicketExam.item = null;
+    }
     if (activeTab === 'quiz') startNextQuestion();
+    else if (activeTab === 'tickets') renderTicketsTab();
     return true;
   } catch (e) {
     return false;
@@ -2454,11 +2779,9 @@ async function ensureStaticChunkLoaded(chunkOrFile) {
       const url = `./data/${chunk.file}?v=${encodeURIComponent(chunk.v || '1')}`;
       const result = await fetchJsonWithRetry(url, 2, 25000);
       if (!result.ok) {
-        if (document.getElementById('quizFilter').value === 'browse') {
-          document.querySelectorAll(`[data-lazy-chunk="${chunk.file}"]`).forEach(el => {
-            el.innerHTML = `⚠️ Не загрузилось (${result.error})<br><button type="button" class="btn btn-sec btn-sm" style="margin-top:6px" onclick="retryStaticChunk('${chunk.file}')">🔄 Повторить</button>`;
-          });
-        }
+        document.querySelectorAll(`[data-lazy-chunk="${chunk.file}"]`).forEach(el => {
+          el.innerHTML = `⚠️ Не загрузилось (${result.error})<br><button type="button" class="btn btn-sec btn-sm" style="margin-top:6px" onclick="retryStaticChunk('${chunk.file}')">🔄 Повторить</button>`;
+        });
         return { ok: false, error: result.error, file: chunk.file };
       }
 
@@ -2513,6 +2836,7 @@ let accountFormMsg = null;
 let pendingLoginMerge = null; // { login, uid, cloudNorm, cloudTs }
 let accountBusy = false;
 let showAccountSections = false;
+let showAccountTickets = false;
 
 function loadSavedAccount() {
   try {
@@ -2653,6 +2977,27 @@ function buildProgressPayload(ts = Date.now(), loginName = null) {
     imgConfusions: sanitizeFirebaseMap(imgConfusions),
     latinConfusions: sanitizeFirebaseMap(latinConfusions),
     preferredPhotoIdx: sanitizeFirebaseMap(preferredPhotoIdx),
+    ticketResults: sanitizeFirebaseMap(ticketResults),
+    ticketLearned: [...ticketLearned],
+    ticketDecks: ticketDecks.map(d => ({
+      id: String(d.id),
+      name: String(d.name),
+      nums: Array.isArray(d.nums) ? [...new Set(d.nums.map(x => parseInt(x, 10)).filter(n => n >= 1 && n <= EXAM_TICKETS.length))] : []
+    })),
+    ticketExamDefaults: {
+      locked: Boolean(ticketExamDefaults.locked),
+      mode: ticketExamDefaults.mode === 'reverse' ? 'reverse' : 'with_img',
+      latin: ticketExamDefaults.latin === 'mc' ? 'mc' : 'input',
+      shuffle: Boolean(ticketExamDefaults.shuffle)
+    },
+    ticketPrefs: {
+      mode: ticketExamMode === 'reverse' ? 'reverse' : 'with_img',
+      latin: ticketExamLatinMode === 'mc' ? 'mc' : 'input',
+      shuffle: Boolean(ticketShuffleOpt),
+      view: ticketViewMode === 'list' ? 'list' : 'cards'
+    },
+    activeTicketSession: serializeActiveTicketExam(),
+    theme: getCurrentTheme(),
     stats: { correct: Math.max(0, statCorrect), wrong: Math.max(0, statWrong) }
   };
 }
@@ -2709,6 +3054,51 @@ function normalizeProgressPayload(raw) {
       if (n > 0) photoIdxMap[String(k)] = n;
     }
   }
+  const ticketResMap = {};
+  if (src.ticketResults && typeof src.ticketResults === 'object' && !Array.isArray(src.ticketResults)) {
+    for (const [k, v] of Object.entries(src.ticketResults)) {
+      if (!/^\d+$/.test(String(k)) || !v || typeof v !== 'object') continue;
+      const total = Math.max(1, parseInt(v.total, 10) || 10);
+      const best = Math.max(0, Math.min(total, parseInt(v.best, 10) || 0));
+      const last = Math.max(0, Math.min(total, parseInt(v.last, 10) || 0));
+      ticketResMap[String(k)] = { best, total, last, ts: Number(v.ts) || 0 };
+    }
+  }
+  const tDecks = [];
+  const rawTDecks = Array.isArray(src.ticketDecks) ? src.ticketDecks : [];
+  for (const d of rawTDecks) {
+    if (!d || !d.id || !d.name) continue;
+    const id = String(d.id).replace(/[^a-zA-Z0-9_-]/g, '');
+    if (!id || tDecks.some(x => x.id === id)) continue;
+    const nums = Array.isArray(d.nums)
+      ? [...new Set(d.nums.map(x => parseInt(x, 10)).filter(n => n >= 1 && n <= EXAM_TICKETS.length))].sort((a, b) => a - b)
+      : [];
+    tDecks.push({ id, name: String(d.name), nums });
+  }
+  if (!tDecks.some(d => d.id === 'fav')) {
+    tDecks.unshift({ id: 'fav', name: 'Избранное', nums: [] });
+  }
+  const tLearned = Array.isArray(src.ticketLearned)
+    ? [...new Set(src.ticketLearned.map(x => String(parseInt(x, 10))).filter(s => /^\d+$/.test(s)))]
+    : [];
+  const rawTDef = (src.ticketExamDefaults && typeof src.ticketExamDefaults === 'object' && !Array.isArray(src.ticketExamDefaults))
+    ? src.ticketExamDefaults : null;
+  const normTDef = rawTDef ? {
+    locked: Boolean(rawTDef.locked),
+    mode: rawTDef.mode === 'reverse' ? 'reverse' : 'with_img',
+    latin: rawTDef.latin === 'mc' ? 'mc' : 'input',
+    shuffle: Boolean(rawTDef.shuffle)
+  } : null;
+  const rawTPrefs = (src.ticketPrefs && typeof src.ticketPrefs === 'object' && !Array.isArray(src.ticketPrefs))
+    ? src.ticketPrefs : null;
+  const normTPrefs = rawTPrefs ? {
+    mode: rawTPrefs.mode === 'reverse' ? 'reverse' : 'with_img',
+    latin: rawTPrefs.latin === 'mc' ? 'mc' : 'input',
+    shuffle: Boolean(rawTPrefs.shuffle),
+    view: rawTPrefs.view === 'list' ? 'list' : 'cards'
+  } : null;
+  const normActiveSession = normalizeActiveTicketSession(src.activeTicketSession);
+  const normTheme = (src.theme === 'dark' || src.theme === 'light') ? src.theme : null;
   const st = (src.stats && typeof src.stats === 'object') ? src.stats : {};
   return {
     updatedAt: Number(src.updatedAt) || 0,
@@ -2721,6 +3111,13 @@ function normalizeProgressPayload(raw) {
     imgConfusions: normConf(src.imgConfusions),
     latinConfusions: normConf(src.latinConfusions),
     preferredPhotoIdx: photoIdxMap,
+    ticketResults: ticketResMap,
+    ticketLearned: tLearned,
+    ticketDecks: tDecks,
+    ticketExamDefaults: normTDef,
+    ticketPrefs: normTPrefs,
+    activeTicketSession: normActiveSession,
+    theme: normTheme,
     stats: {
       correct: Math.max(0, parseInt(st.correct, 10) || 0),
       wrong: Math.max(0, parseInt(st.wrong, 10) || 0)
@@ -2734,6 +3131,9 @@ function hasMeaningfulLocalProgress() {
   if (Object.values(roundProgressByScope).some(arr => Array.isArray(arr) && arr.length > 0)) return true;
   if (Object.keys(itemSeenCounts).length > 0) return true;
   if (Object.keys(preferredPhotoIdx).length > 0) return true;
+  if (Object.keys(ticketResults).length > 0 || ticketLearned.size > 0) return true;
+  if (ticketDecks.some(d => d.id !== 'fav' || (Array.isArray(d.nums) && d.nums.length > 0))) return true;
+  if (ticketExamDefaults.locked || serializeActiveTicketExam()) return true;
   return false;
 }
 
@@ -2786,17 +3186,87 @@ function mergeProgressNormalized(a, b) {
     ? Object.assign({}, b.preferredPhotoIdx || {}, a.preferredPhotoIdx || {})
     : Object.assign({}, a.preferredPhotoIdx || {}, b.preferredPhotoIdx || {});
 
+  const mergedTickets = {};
+  const tKeys = new Set([...Object.keys(a.ticketResults || {}), ...Object.keys(b.ticketResults || {})]);
+  for (const k of tKeys) {
+    const r1 = (a.ticketResults || {})[k];
+    const r2 = (b.ticketResults || {})[k];
+    if (r1 && r2) {
+      const newer = (r1.ts || 0) >= (r2.ts || 0) ? r1 : r2;
+      const total = Math.max(r1.total || 10, r2.total || 10);
+      mergedTickets[k] = {
+        best: Math.min(total, Math.max(r1.best || 0, r2.best || 0)),
+        total,
+        last: Math.min(total, newer.last || 0),
+        ts: Math.max(r1.ts || 0, r2.ts || 0)
+      };
+    } else {
+      mergedTickets[k] = Object.assign({}, r1 || r2);
+    }
+  }
+
+  const mergedTicketLearned = [...new Set([...(a.ticketLearned || []), ...(b.ticketLearned || [])])];
+  const tDeckMap = new Map();
+  const mergedTDecks = [];
+  const ingestTDeck = d => {
+    const key = d.id === 'fav' ? 'fav' : d.id;
+    let existing = tDeckMap.get(key);
+    if (!existing && d.id !== 'fav') {
+      existing = mergedTDecks.find(x => x.id !== 'fav' && x.name.trim().toLowerCase() === d.name.trim().toLowerCase());
+    }
+    if (existing) {
+      existing.nums = [...new Set([...existing.nums, ...(d.nums || [])])].sort((x, y) => x - y);
+    } else {
+      const copy = { id: d.id, name: d.name, nums: [...new Set(d.nums || [])].sort((x, y) => x - y) };
+      mergedTDecks.push(copy);
+      tDeckMap.set(copy.id, copy);
+    }
+  };
+  for (const d of (a.ticketDecks || [])) ingestTDeck(d);
+  for (const d of (b.ticketDecks || [])) ingestTDeck(d);
+  if (!tDeckMap.has('fav')) mergedTDecks.unshift({ id: 'fav', name: 'Избранное', nums: [] });
+
+  const aNewer = a.updatedAt >= b.updatedAt;
+  const mergedTicketDefaults = (a.ticketExamDefaults && b.ticketExamDefaults)
+    ? (aNewer ? a.ticketExamDefaults : b.ticketExamDefaults)
+    : (a.ticketExamDefaults || b.ticketExamDefaults || null);
+  const mergedTicketPrefs = (a.ticketPrefs && b.ticketPrefs)
+    ? (aNewer ? a.ticketPrefs : b.ticketPrefs)
+    : (a.ticketPrefs || b.ticketPrefs || null);
+  const mergedTheme = (a.theme && b.theme)
+    ? (aNewer ? a.theme : b.theme)
+    : (a.theme || b.theme || null);
+
+  let mergedActiveSession = null;
+  const sA = a.activeTicketSession || null;
+  const sB = b.activeTicketSession || null;
+  if (sA && sB) mergedActiveSession = (sA.ts || 0) >= (sB.ts || 0) ? sA : sB;
+  else mergedActiveSession = sA || sB;
+  if (mergedActiveSession && !mergedActiveSession.onlyMistakes) {
+    const doneRes = mergedTickets[String(mergedActiveSession.num)];
+    if (doneRes && (doneRes.ts || 0) > (mergedActiveSession.ts || 0)) {
+      mergedActiveSession = null;
+    }
+  }
+
   return {
     updatedAt: Math.max(a.updatedAt, b.updatedAt, Date.now()),
     mistakes: mistakesU,
     learned: learnedU,
-    hideLearned: a.updatedAt >= b.updatedAt ? a.hideLearned : b.hideLearned,
+    hideLearned: aNewer ? a.hideLearned : b.hideLearned,
     customDecks: decks,
     roundProgressByScope: rounds,
     itemSeenCounts: seenMap,
     imgConfusions: mergeConf(a.imgConfusions, b.imgConfusions),
     latinConfusions: mergeConf(a.latinConfusions, b.latinConfusions),
     preferredPhotoIdx: mergedPhotoIdx,
+    ticketResults: mergedTickets,
+    ticketLearned: mergedTicketLearned,
+    ticketDecks: mergedTDecks,
+    ticketExamDefaults: mergedTicketDefaults,
+    ticketPrefs: mergedTicketPrefs,
+    activeTicketSession: mergedActiveSession,
+    theme: mergedTheme,
     stats: {
       correct: Math.max(a.stats.correct, b.stats.correct),
       wrong: Math.max(a.stats.wrong, b.stats.wrong)
@@ -2816,6 +3286,17 @@ function persistAllProgressLocal(ts, isDirty = false) {
   safeSetLS('anat_img_confusions_v1', JSON.stringify(imgConfusions));
   safeSetLS('anat_lat_confusions_v1', JSON.stringify(latinConfusions));
   safeSetLS('anat_photo_idx_v1', JSON.stringify(preferredPhotoIdx));
+  safeSetLS('anat_ticket_results_v1', JSON.stringify(ticketResults));
+  safeSetLS('anat_ticket_learned_v1', JSON.stringify([...ticketLearned]));
+  safeSetLS('anat_ticket_decks_v1', JSON.stringify(ticketDecks));
+  safeSetLS('anat_ticket_defaults_v1', JSON.stringify(ticketExamDefaults));
+  safeSetLS('anat_ticket_mode_v1', ticketExamMode);
+  safeSetLS('anat_ticket_lat_mode_v1', ticketExamLatinMode);
+  safeSetLS('anat_ticket_shuffle_v1', ticketShuffleOpt ? '1' : '0');
+  safeSetLS('anat_ticket_view_v1', ticketViewMode);
+  const serActive = serializeActiveTicketExam(activeTicketExam);
+  if (serActive) safeSetLS('anat_active_ticket_v1', JSON.stringify(serActive));
+  else safeRemoveLS('anat_active_ticket_v1');
   safeSetLS('anat_stats_v1', JSON.stringify({ correct: statCorrect, wrong: statWrong }));
   safeSetLS('anat_progress_ts_v1', String(localProgressUpdatedAt));
   safeSetLS('anat_progress_dirty_v1', accountDirty ? '1' : '0');
@@ -2831,6 +3312,55 @@ function applyProgressState(norm, ts, opts = {}) {
   imgConfusions = norm.imgConfusions;
   latinConfusions = norm.latinConfusions;
   preferredPhotoIdx = norm.preferredPhotoIdx || {};
+  ticketResults = norm.ticketResults || {};
+  ticketLearned = new Set(norm.ticketLearned || []);
+  ticketDecks = Array.isArray(norm.ticketDecks) && norm.ticketDecks.length ? norm.ticketDecks : [{ id: 'fav', name: 'Избранное', nums: [] }];
+  if (norm.ticketExamDefaults) {
+    ticketExamDefaults = {
+      locked: Boolean(norm.ticketExamDefaults.locked),
+      mode: norm.ticketExamDefaults.mode === 'reverse' ? 'reverse' : 'with_img',
+      latin: norm.ticketExamDefaults.latin === 'mc' ? 'mc' : 'input',
+      shuffle: Boolean(norm.ticketExamDefaults.shuffle)
+    };
+  }
+  const midTicket = isTicketExamMidQuestion(activeTicketExam);
+  if (norm.ticketPrefs) {
+    ticketViewMode = norm.ticketPrefs.view === 'list' ? 'list' : 'cards';
+    if (!midTicket) {
+      ticketExamMode = norm.ticketPrefs.mode === 'reverse' ? 'reverse' : 'with_img';
+      ticketExamLatinMode = norm.ticketPrefs.latin === 'mc' ? 'mc' : 'input';
+      ticketShuffleOpt = Boolean(norm.ticketPrefs.shuffle);
+    }
+  }
+  if (ticketExamDefaults.locked && !midTicket && (!activeTicketExam || opts.forceReloadQuestion)) {
+    ticketExamMode = ticketExamDefaults.mode;
+    ticketExamLatinMode = ticketExamDefaults.latin;
+    ticketShuffleOpt = ticketExamDefaults.shuffle;
+  }
+  if (norm.theme === 'dark' || norm.theme === 'light') {
+    applyTheme(norm.theme, true);
+  }
+  if (opts.forceReloadQuestion) {
+    activeTicketExam = norm.activeTicketSession ? hydrateActiveTicketExam(norm.activeTicketSession) : null;
+    if (activeTicketExam) selectedTicketNum = activeTicketExam.num;
+  } else if (!midTicket) {
+    const incoming = norm.activeTicketSession || null;
+    if (incoming) {
+      const localTs = activeTicketExam ? (activeTicketExam.ts || 0) : 0;
+      if (!activeTicketExam || activeTicketExam.finished || (incoming.ts || 0) > localTs) {
+        const hyd = hydrateActiveTicketExam(incoming);
+        if (hyd) {
+          activeTicketExam = hyd;
+          selectedTicketNum = hyd.num;
+        }
+      }
+    } else if (activeTicketExam && !activeTicketExam.finished && !activeTicketExam.onlyMistakes) {
+      const doneRes = ticketResults[String(activeTicketExam.num)];
+      if (doneRes && (doneRes.ts || 0) > (activeTicketExam.ts || 0)) {
+        activeTicketExam = null;
+      }
+    }
+  }
   statCorrect = norm.stats.correct;
   statWrong = norm.stats.wrong;
   if (roundScopeKey) {
@@ -2842,10 +3372,12 @@ function applyProgressState(norm, ts, opts = {}) {
   }
   persistAllProgressLocal(ts || norm.updatedAt || Date.now(), Boolean(opts.markDirty));
   syncHideLearnedUI();
+  updateTicketsTabBtnUI();
   populateCategorySelects();
   updateStatsUI();
 
   if (opts.refreshQuiz) {
+    if (activeTab === 'tickets') renderTicketsTab();
     const filterEl = document.getElementById('quizFilter');
     const filterVal = filterEl ? filterEl.value : 'browse';
     if (filterVal === 'browse') {
@@ -3180,6 +3712,65 @@ function togglePwVis(inputId, btn) {
   if (btn) btn.textContent = show ? '🙈' : '👁️';
 }
 
+function getDetailedTicketStats(resMap = ticketResults, lrSet = ticketLearned, decksList = ticketDecks) {
+  const total = EXAM_TICKETS.length;
+  const lr = lrSet instanceof Set ? lrSet : new Set(Array.isArray(lrSet) ? lrSet.map(String) : []);
+  const decks = Array.isArray(decksList) ? decksList : [];
+  let done = 0, pass = 0, warn = 0, err = 0, perfect = 0, learnedCnt = 0, pctSum = 0;
+  const entries = [];
+
+  for (let n = 1; n <= total; n++) {
+    const key = String(n);
+    const isLr = lr.has(key);
+    if (isLr) learnedCnt++;
+    const r = resMap && resMap[key];
+    if (r && r.total > 0) {
+      done++;
+      const tInfo = getTicketScoreTier(r.best, r.total);
+      pctSum += tInfo.pct;
+      if (tInfo.tier === 'ok') pass++;
+      else if (tInfo.tier === 'warn') warn++;
+      else err++;
+      if (r.best >= r.total) perfect++;
+      entries.push({ num: n, best: r.best, total: r.total, pct: tInfo.pct, tier: tInfo.tier, learned: isLr });
+    } else if (isLr) {
+      entries.push({ num: n, best: null, total: EXAM_TICKETS[n - 1].length, pct: null, tier: null, learned: true });
+    }
+  }
+  const favDeck = decks.find(d => d && d.id === 'fav');
+  return {
+    total,
+    done,
+    pass,
+    warn,
+    err,
+    perfect,
+    learned: learnedCnt,
+    learnedPct: total ? Math.round((learnedCnt / total) * 100) : 0,
+    passPct: total ? Math.round((pass / total) * 100) : 0,
+    avgPct: done > 0 ? Math.round(pctSum / done) : null,
+    folders: decks.length,
+    fav: favDeck && Array.isArray(favDeck.nums) ? favDeck.nums.length : 0,
+    entries
+  };
+}
+
+function openTicketFromAccount(num) {
+  closeAccountModal();
+  if (num) {
+    const hadExam = Boolean(activeTicketExam);
+    activeTicketExam = null;
+    if (hadExam) saveActiveTicketSession(true);
+    selectedTicketNum = Number(num);
+  }
+  switchTab('tickets');
+}
+
+function resumeActiveTicketFromAccount() {
+  closeAccountModal();
+  switchTab('tickets');
+}
+
 function renderAccountModalBody() {
   const body = document.getElementById('accountModalBody');
   const title = document.getElementById('accountModalTitle');
@@ -3192,6 +3783,8 @@ function renderAccountModalBody() {
   if (pendingLoginMerge) {
     if (title) title.textContent = '🔄 Объединение прогресса';
     const c = pendingLoginMerge.cloudNorm;
+    const locT = getDetailedTicketStats(ticketResults, ticketLearned, ticketDecks);
+    const cldT = getDetailedTicketStats(c.ticketResults, c.ticketLearned, c.ticketDecks);
     body.innerHTML = `
       ${msgHtml}
       <p style="font-size:0.9rem;color:var(--text)">
@@ -3200,11 +3793,13 @@ function renderAccountModalBody() {
       <div class="acc-stat-grid">
         <div class="acc-stat-tile">
           <div class="acc-stat-lbl">На этом устройстве</div>
-          <div style="font-size:0.86rem;margin-top:4px">Изучено: <b>${learned.size}</b> • Ошибок: <b>${mistakes.size}</b> • Колод: <b>${customDecks.length}</b></div>
+          <div style="font-size:0.84rem;margin-top:4px">Структуры: изучено <b>${learned.size}</b> • ошибок <b>${mistakes.size}</b> • колод <b>${customDecks.length}</b></div>
+          <div style="font-size:0.84rem;margin-top:3px">Билеты: решено <b>${locT.done}</b> (≥70%: <b>${locT.pass}</b>) • изучено <b>${locT.learned}</b></div>
         </div>
         <div class="acc-stat-tile">
           <div class="acc-stat-lbl">В облаке аккаунта</div>
-          <div style="font-size:0.86rem;margin-top:4px">Изучено: <b>${c.learned.length}</b> • Ошибок: <b>${c.mistakes.length}</b> • Колод: <b>${c.customDecks.length}</b></div>
+          <div style="font-size:0.84rem;margin-top:4px">Структуры: изучено <b>${c.learned.length}</b> • ошибок <b>${c.mistakes.length}</b> • колод <b>${c.customDecks.length}</b></div>
+          <div style="font-size:0.84rem;margin-top:3px">Билеты: решено <b>${cldT.done}</b> (≥70%: <b>${cldT.pass}</b>) • изучено <b>${cldT.learned}</b></div>
         </div>
       </div>
       <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
@@ -3226,9 +3821,13 @@ function renderAccountModalBody() {
     const favDeck = getDeckById('fav');
     const favCnt = favDeck ? favDeck.ids.length : 0;
     const cats = [...new Set(items.map(i => i.cat))];
+    const tStat = getDetailedTicketStats();
+    const okW = Math.round((tStat.pass / tStat.total) * 1000) / 10;
+    const warnW = Math.round((tStat.warn / tStat.total) * 1000) / 10;
+    const errW = Math.round((tStat.err / tStat.total) * 1000) / 10;
 
     const sectionsHtml = showAccountSections ? `
-      <div class="dialog-scroll" style="max-height:220px;margin-top:6px">
+      <div class="dialog-scroll" style="max-height:200px;margin-top:6px">
         ${cats.map(cat => {
           const catItems = items.filter(i => i.cat === cat);
           const catLearned = catItems.filter(i => learned.has(i.id)).length;
@@ -3241,6 +3840,33 @@ function renderAccountModalBody() {
             <div class="acc-cat-bar"><div class="acc-cat-bar-fill" style="width:${pct}%"></div></div>
           </div>`;
         }).join('')}
+      </div>
+    ` : '';
+
+    const ticketsDetailHtml = showAccountTickets ? `
+      <div class="dialog-scroll" style="max-height:200px;margin-top:6px">
+        ${tStat.entries.length ? tStat.entries.map(e => {
+          const scorePill = e.tier
+            ? `<span class="ticket-score-pill ${e.tier}">${e.best}/${e.total} (${e.pct}%)</span>`
+            : `<span class="ticket-score-pill">не решался</span>`;
+          return `<button type="button" class="acc-ticket-row" onclick="openTicketFromAccount(${e.num})">
+            <span style="font-weight:700">Билет №${e.num}${e.learned ? ' ✅' : ''}</span>
+            ${scorePill}
+          </button>`;
+        }).join('') : `<div style="text-align:center;padding:12px;color:var(--muted);font-size:0.84rem">Пока нет решённых или изученных билетов</div>`}
+      </div>
+    ` : '';
+
+    const activeTicketBannerHtml = (activeTicketExam && !activeTicketExam.finished) ? `
+      <div class="acc-profile-head" style="padding:8px 12px;margin-top:6px">
+        <span style="font-size:0.84rem">⏳ Незавершённый билет: <b>№${activeTicketExam.num}</b> (${activeTicketExam.results.filter(r => r === true || r === false).length}/${activeTicketExam.ids.length})</span>
+        <button type="button" class="btn btn-sm" onclick="resumeActiveTicketFromAccount()">▶ Продолжить</button>
+      </div>
+    ` : '';
+
+    const defaultsLineHtml = ticketExamDefaults.locked ? `
+      <div style="font-size:0.78rem;color:var(--muted);margin-top:4px">
+        ⚙️ По умолчанию для билетов: <b>${ticketExamDefaults.mode === 'reverse' ? 'Обратный' : 'Назови и покажи'}</b> • <b>${ticketExamDefaults.latin === 'mc' ? '4 варианта' : 'Клавиатура'}</b>${ticketExamDefaults.shuffle ? ' • <b>Вперемешку</b>' : ''}
       </div>
     ` : '';
 
@@ -3262,35 +3888,75 @@ function renderAccountModalBody() {
         <button type="button" class="btn btn-sm" onclick="syncAccountNow()" ${accountBusy ? 'disabled' : ''}>🔄 Синхронизировать</button>
       </div>
 
-      <div class="acc-stat-grid">
-        <div class="acc-stat-tile">
-          <div class="acc-stat-val">✅ ${learnedValidCount} / ${items.length}</div>
-          <div class="acc-stat-lbl">Изучено структур (${learnedPct}%)</div>
+      <div class="dialog-scroll" style="max-height:60vh;gap:10px">
+        <div class="acc-stat-grid">
+          <div class="acc-stat-tile">
+            <div class="acc-stat-val">✅ ${learnedValidCount} / ${items.length}</div>
+            <div class="acc-stat-lbl">Изучено структур (${learnedPct}%)</div>
+          </div>
+          <div class="acc-stat-tile">
+            <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
+            <div class="acc-stat-lbl">Пройдено в тренажёре</div>
+          </div>
+          <div class="acc-stat-tile">
+            <div class="acc-stat-val">📋 ${mistakes.size}</div>
+            <div class="acc-stat-lbl">В списке ошибок</div>
+          </div>
+          <div class="acc-stat-tile">
+            <div class="acc-stat-val">📚 ${customDecks.length}</div>
+            <div class="acc-stat-lbl">Колод (⭐ в избранном: ${favCnt})</div>
+          </div>
         </div>
-        <div class="acc-stat-tile">
-          <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
-          <div class="acc-stat-lbl">Пройдено в тренажёре</div>
-        </div>
-        <div class="acc-stat-tile">
-          <div class="acc-stat-val">📋 ${mistakes.size}</div>
-          <div class="acc-stat-lbl">В списке ошибок</div>
-        </div>
-        <div class="acc-stat-tile">
-          <div class="acc-stat-val">📚 ${customDecks.length}</div>
-          <div class="acc-stat-lbl">Колод (⭐ в избранном: ${favCnt})</div>
-        </div>
-      </div>
 
-      <div>
-        <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountSections=!showAccountSections;renderAccountModalBody()">
-          ${showAccountSections ? '▲ Скрыть прогресс по разделам' : '📊 Показать прогресс по всем 15 разделам'}
-        </button>
-        ${sectionsHtml}
+        <div>
+          <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountSections=!showAccountSections;renderAccountModalBody()">
+            ${showAccountSections ? '▲ Скрыть прогресс по разделам' : '📊 Показать прогресс по всем 15 разделам'}
+          </button>
+          ${sectionsHtml}
+        </div>
+
+        <div class="acc-divider">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+            <span style="font-weight:800;font-size:0.95rem">🎫 Статистика билетов (1–${tStat.total})</span>
+            <button type="button" class="pill-btn" onclick="openTicketFromAccount(null)">Открыть билеты →</button>
+          </div>
+          <div class="acc-ticket-bar" title="≥70%: ${tStat.pass} • 50–69%: ${tStat.warn} • <50%: ${tStat.err}" style="margin-bottom:8px">
+            <div class="acc-ticket-seg ok" style="width:${okW}%"></div>
+            <div class="acc-ticket-seg warn" style="width:${warnW}%"></div>
+            <div class="acc-ticket-seg err" style="width:${errW}%"></div>
+          </div>
+          <div class="acc-stat-grid">
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">🎯 ${tStat.done} / ${tStat.total}</div>
+              <div class="acc-stat-lbl">Решено билетов (100%: ${tStat.perfect})</div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">🟢 ${tStat.pass} / ${tStat.total}</div>
+              <div class="acc-stat-lbl">На ≥70% (🟡 ${tStat.warn} • 🔴 ${tStat.err})</div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">✅ ${tStat.learned} / ${tStat.total}</div>
+              <div class="acc-stat-lbl">Изучено билетов (${tStat.learnedPct}%)</div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">📈 ${tStat.avgPct !== null ? tStat.avgPct + '%' : '—'}</div>
+              <div class="acc-stat-lbl">Средний балл (📁 ${tStat.folders}, ⭐ ${tStat.fav})</div>
+            </div>
+          </div>
+          ${activeTicketBannerHtml}
+          ${defaultsLineHtml}
+          <div style="margin-top:8px">
+            <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountTickets=!showAccountTickets;renderAccountModalBody()">
+              ${showAccountTickets ? '▲ Скрыть список билетов' : `🎫 Показать результаты по билетам (${tStat.entries.length})`}
+            </button>
+            ${ticketsDetailHtml}
+          </div>
+        </div>
       </div>
 
       <div class="acc-divider">
         <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">
-          Прогресс автоматически сохраняется в облако при каждом ответе и подтягивается на других устройствах при открытии вкладки.
+          Прогресс (структуры, билеты, папки, незавершённый билет, настройки и тема) автоматически сохраняется в облако и подтягивается на других устройствах.
         </div>
         <div class="row" style="gap:8px;justify-content:space-between">
           <div style="display:flex;gap:6px;flex-wrap:wrap">
@@ -3311,7 +3977,7 @@ function renderAccountModalBody() {
   const isReg = accountAuthTab === 'register';
   body.innerHTML = `
     <p style="font-size:0.86rem;color:var(--muted)">
-      Войдите или создайте аккаунт, чтобы ваш прогресс (изученные, ошибки, колоды, прогресс круга) не пропадал при очистке кэша и синхронизировался между вашими устройствами.
+      Войдите или создайте аккаунт, чтобы весь прогресс (структуры, ошибки, колоды, результаты и папки билетов, незавершённый билет, настройки по умолчанию и тема) синхронизировался между вашими устройствами.
     </p>
     <div class="acc-tabs">
       <button type="button" class="acc-tab-btn ${!isReg ? 'active' : ''}" onclick="setAccountAuthTab('login')">Вход</button>
@@ -3519,6 +4185,23 @@ async function resolveLoginMerge(choice) {
         imgConfusions: sanitizeFirebaseMap(finalNorm.imgConfusions),
         latinConfusions: sanitizeFirebaseMap(finalNorm.latinConfusions),
         preferredPhotoIdx: sanitizeFirebaseMap(finalNorm.preferredPhotoIdx),
+        ticketResults: sanitizeFirebaseMap(finalNorm.ticketResults),
+        ticketLearned: finalNorm.ticketLearned,
+        ticketDecks: finalNorm.ticketDecks,
+        ticketExamDefaults: finalNorm.ticketExamDefaults || {
+          locked: Boolean(ticketExamDefaults.locked),
+          mode: ticketExamDefaults.mode === 'reverse' ? 'reverse' : 'with_img',
+          latin: ticketExamDefaults.latin === 'mc' ? 'mc' : 'input',
+          shuffle: Boolean(ticketExamDefaults.shuffle)
+        },
+        ticketPrefs: finalNorm.ticketPrefs || {
+          mode: ticketExamMode === 'reverse' ? 'reverse' : 'with_img',
+          latin: ticketExamLatinMode === 'mc' ? 'mc' : 'input',
+          shuffle: Boolean(ticketShuffleOpt),
+          view: ticketViewMode === 'list' ? 'list' : 'cards'
+        },
+        activeTicketSession: finalNorm.activeTicketSession || null,
+        theme: finalNorm.theme || getCurrentTheme(),
         stats: finalNorm.stats
       };
       const putRes = await putAccountPayloadToCloud(uid, payload);
@@ -3614,7 +4297,7 @@ function importProgressJson(e) {
   reader.onload = async ev => {
     try {
       const parsed = JSON.parse(ev.target.result);
-      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (!Array.isArray(parsed.learned) && !Array.isArray(parsed.mistakes) && !Array.isArray(parsed.customDecks))) {
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || (!Array.isArray(parsed.learned) && !Array.isArray(parsed.mistakes) && !Array.isArray(parsed.customDecks) && !parsed.ticketResults && !Array.isArray(parsed.ticketLearned))) {
         accountFormMsg = { type: 'err', text: 'Этот файл не похож на файл с данными прогресса.' };
         renderAccountModalBody();
         return;
@@ -3625,7 +4308,8 @@ function importProgressJson(e) {
       if (authAccount && firebaseUrl) {
         await pushAccountProgress(true);
       }
-      accountFormMsg = { type: 'ok', text: `Данные загружены (изучено: ${norm.learned.length}, ошибок: ${norm.mistakes.length}, колод: ${norm.customDecks.length}).` };
+      const tDone = Object.keys(norm.ticketResults || {}).length;
+      accountFormMsg = { type: 'ok', text: `Данные загружены (структур изучено: ${norm.learned.length}, ошибок: ${norm.mistakes.length}, билетов решено: ${tDone}, изучено билетов: ${norm.ticketLearned.length}).` };
       renderAccountModalBody();
     } catch (err) {
       accountFormMsg = { type: 'err', text: 'Ошибка чтения файла прогресса JSON.' };
@@ -3669,6 +4353,7 @@ async function initDatabase() {
     await loadEditorCacheIntoItems(hasEmbeddedPhotos);
   }
 
+  loadSavedActiveTicketSession();
   updateThemeToggleUI();
   syncHideLearnedUI();
   updateDecksBadge();
@@ -3679,14 +4364,15 @@ async function initDatabase() {
   populateCategorySelects();
   setTool(currentTool);
   renderEditorList();
-  switchTab('quiz');
+  switchTab(activeTicketExam ? 'tickets' : 'quiz');
 
-  const tabBtns = document.querySelectorAll('.tab-btn');
+  const edTabBtn = document.querySelector('.tab-btn[data-tab="editor"]');
+  const cloudTabBtn = document.querySelector('.tab-btn[data-tab="cloud"]');
   const cloudCards = document.querySelectorAll('#tab-cloud .card');
 
   if (!isVolunteerMode) {
-    if (tabBtns[1]) tabBtns[1].style.display = 'none';
-    if (tabBtns[2]) tabBtns[2].textContent = 'Скачать сайт';
+    if (edTabBtn) edTabBtn.style.display = 'none';
+    if (cloudTabBtn) cloudTabBtn.textContent = 'Скачать сайт';
     if (cloudCards[0]) cloudCards[0].style.display = 'none';
     if (cloudCards[2]) cloudCards[2].style.display = 'none';
     if (cloudCards[1]) cloudCards[1].querySelectorAll('.btn-sec').forEach(b => b.style.display = 'none');
@@ -3697,11 +4383,12 @@ async function initDatabase() {
       await loadEditorCacheIntoItems(hasEmbeddedPhotos);
       populateCategorySelects();
       if (activeTab === 'quiz') startNextQuestion();
+      else if (activeTab === 'tickets') renderTicketsTab();
       syncFromFirebase(false);
     }
   } else {
-    if (tabBtns[1]) tabBtns[1].style.display = '';
-    if (tabBtns[2]) tabBtns[2].textContent = 'Облако и Скачивание HTML';
+    if (edTabBtn) edTabBtn.style.display = '';
+    if (cloudTabBtn) cloudTabBtn.textContent = 'Облако и Скачивание HTML';
     if (cloudCards[0]) cloudCards[0].style.display = '';
     if (cloudCards[2]) cloudCards[2].style.display = '';
     if (cloudCards[1]) cloudCards[1].querySelectorAll('.btn-sec').forEach(b => b.style.display = '');
@@ -3884,13 +4571,14 @@ function switchTab(tab) {
 
 function applySwitchTab(tab) {
   activeTab = tab;
-  ['quiz','editor','cloud'].forEach((t, i) => {
+  ['quiz', 'tickets', 'editor', 'cloud'].forEach(t => {
     const el = document.getElementById('tab-' + t);
     if (el) el.classList.toggle('hidden', t !== tab);
-    const btn = document.querySelectorAll('.tab-btn')[i];
+    const btn = document.querySelector(`.tab-btn[data-tab="${t}"]`);
     if (btn) btn.classList.toggle('active', t === tab);
   });
   if (tab === 'quiz') startNextQuestion();
+  if (tab === 'tickets') renderTicketsTab();
   if (tab === 'editor') renderEditorList();
 }
 
@@ -4662,7 +5350,7 @@ function refreshCardActionButtons(itemId) {
     btn.classList.toggle('learned-on', isLr);
     btn.textContent = isLr ? '✅ Изучено' : (isQuiz ? '○ Отметить изученным' : '○ Изучить');
   });
-  document.querySelectorAll(`.browse-card[data-item-id="${itemId}"]`).forEach(card => {
+  document.querySelectorAll(`#tab-quiz .browse-card[data-item-id="${itemId}"]`).forEach(card => {
     card.classList.toggle('is-learned', isLr);
   });
 }
@@ -5034,8 +5722,11 @@ function stepBrowsePhoto(itemId, delta, e) {
   const cur = getPreferredPhotoIdx(it);
   const next = (cur + delta + imgs.length) % imgs.length;
   setPreferredPhotoIdx(itemId, next);
-  const wrap = document.querySelector(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`);
-  if (wrap) wrap.innerHTML = buildBrowseImgHtml(it);
+  document.querySelectorAll(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`).forEach(wrap => {
+    const badgeEl = wrap.querySelector('.ticket-card-num');
+    const badgeHtml = badgeEl ? badgeEl.outerHTML : '';
+    wrap.innerHTML = badgeHtml + buildBrowseImgHtml(it);
+  });
 }
 
 function renderBrowseMode(sectionPool) {
@@ -5137,10 +5828,1680 @@ function updateBrowseGrid(explicitPool) {
   }
 }
 
+
+// === 4.2. ЭКЗАМЕНАЦИОННЫЕ БИЛЕТЫ (100 БИЛЕТОВ + ПАПКИ/ИЗУЧЕНО ДЛЯ БИЛЕТОВ + ОТДЕЛЬНЫЙ ЭКРАН СДАЧИ) ===
+function getTicketItemIds(num) {
+  const arr = EXAM_TICKETS[num - 1];
+  if (!Array.isArray(arr)) return [];
+  return arr.map(n => 's_' + n);
+}
+
+function getTicketItems(num) {
+  const byId = new Map(items.map(i => [i.id, i]));
+  return getTicketItemIds(num).map(id => byId.get(id)).filter(Boolean);
+}
+
+function getTicketScoreTier(score, total) {
+  const pct = total > 0 ? Math.round((score / total) * 100) : 0;
+  if (pct >= 70) return { tier: 'ok', pct };
+  if (pct >= 50) return { tier: 'warn', pct };
+  return { tier: 'err', pct };
+}
+
+function getTicketStatsSummary(numsPool = null) {
+  const list = Array.isArray(numsPool) ? numsPool : Array.from({ length: EXAM_TICKETS.length }, (_, i) => i + 1);
+  let done = 0, pass = 0, lr = 0;
+  for (const n of list) {
+    const key = String(n);
+    const r = ticketResults[key];
+    if (r && r.total > 0) {
+      done++;
+      if (getTicketScoreTier(r.best, r.total).tier === 'ok') pass++;
+    }
+    if (ticketLearned.has(key)) lr++;
+  }
+  return { done, pass, learned: lr, total: list.length };
+}
+
+function isTicketExamMidQuestion(ex) {
+  return Boolean(
+    ex && !ex.finished && ex.item && ex.item.img &&
+    ticketExamMode === 'with_img' && ex.choices.length > 1 &&
+    ex.stageShowPassed && !ex.latinAnswered
+  );
+}
+
+function showTicketWarningModal(msg) {
+  const txt = document.getElementById('ticketWarningText');
+  if (txt) txt.textContent = msg;
+  const m = document.getElementById('ticketWarningModal');
+  if (m) m.classList.remove('hidden');
+}
+
+function closeTicketWarningModal() {
+  const m = document.getElementById('ticketWarningModal');
+  if (m) m.classList.add('hidden');
+}
+
+function isCurrentExamMatchingDefaults(mode, latin, shuffle) {
+  return Boolean(
+    ticketExamDefaults.locked &&
+    ticketExamDefaults.mode === mode &&
+    ticketExamDefaults.latin === latin &&
+    ticketExamDefaults.shuffle === Boolean(shuffle)
+  );
+}
+
+function applyTicketExamDefaults(mode, latin, shuffle) {
+  const cleanMode = mode === 'reverse' ? 'reverse' : 'with_img';
+  const cleanLat = latin === 'mc' ? 'mc' : 'input';
+  const cleanShuf = Boolean(shuffle);
+  ticketExamMode = cleanMode;
+  ticketExamLatinMode = cleanLat;
+  ticketShuffleOpt = cleanShuf;
+  safeSetLS('anat_ticket_mode_v1', cleanMode);
+  safeSetLS('anat_ticket_lat_mode_v1', cleanLat);
+  safeSetLS('anat_ticket_shuffle_v1', cleanShuf ? '1' : '0');
+  ticketExamDefaults = { locked: true, mode: cleanMode, latin: cleanLat, shuffle: cleanShuf };
+  saveTicketExamDefaults();
+}
+
+function resetTicketExamDefaults() {
+  ticketExamDefaults.locked = false;
+  saveTicketExamDefaults();
+  const rm = document.getElementById('randomExamModal');
+  if (rm && !rm.classList.contains('hidden')) renderRandomExamModalBody();
+  if (activeTab === 'tickets') {
+    if (activeTicketExam && !activeTicketExam.finished) {
+      const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+      if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+    } else if (!activeTicketExam && selectedTicketNum === null) {
+      renderTicketsCatalog();
+    }
+  }
+}
+
+function setTicketExamMode(val) {
+  const nextMode = val === 'reverse' ? 'reverse' : 'with_img';
+  if (activeTicketExam && !activeTicketExam.finished && isTicketExamMidQuestion(activeTicketExam)) {
+    const sel = document.getElementById('txModeSel');
+    if (sel) sel.value = ticketExamMode;
+    showTicketWarningModal('Закончите отвечать на текущий вопрос (введите или выберите латинское название), прежде чем менять режим, чтобы не потерять ответ по препарату.');
+    return;
+  }
+  ticketExamMode = nextMode;
+  safeSetLS('anat_ticket_mode_v1', ticketExamMode);
+  markProgressDirty();
+  if (activeTicketExam && !activeTicketExam.finished) {
+    if (!activeTicketExam.latinAnswered) loadTicketExamQuestion(activeTicketExam.idx);
+    else {
+      const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+      if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+    }
+  }
+}
+
+function setTicketExamLatinMode(val) {
+  ticketExamLatinMode = val === 'mc' ? 'mc' : 'input';
+  safeSetLS('anat_ticket_lat_mode_v1', ticketExamLatinMode);
+  markProgressDirty();
+  if (activeTicketExam && !activeTicketExam.finished) {
+    const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+    if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+    if (activeTicketExam.stageShowPassed && !activeTicketExam.latinAnswered) {
+      renderTicketExamLatinStep();
+    }
+  }
+}
+
+function setTicketShufflePref(val) {
+  ticketShuffleOpt = Boolean(val);
+  safeSetLS('anat_ticket_shuffle_v1', ticketShuffleOpt ? '1' : '0');
+  markProgressDirty();
+}
+
+function toggleTicketExamShuffle(wantShuffle) {
+  const ex = activeTicketExam;
+  if (!ex || ex.finished) return;
+  if (isTicketExamMidQuestion(ex)) {
+    const chk = document.getElementById('txShuffleChk');
+    if (chk) chk.checked = ex.shuffled;
+    showTicketWarningModal('Закончите отвечать на текущий вопрос (введите или выберите латинское название), прежде чем переключать режим «Вперемешку», чтобы не получить ошибку.');
+    return;
+  }
+
+  ex.shuffled = Boolean(wantShuffle);
+  setTicketShufflePref(ex.shuffled);
+
+  const startIdx = ex.latinAnswered ? ex.idx + 1 : ex.idx;
+  if (startIdx < ex.ids.length) {
+    let rem = ex.ids.slice(startIdx);
+    if (ex.shuffled) {
+      rem = shuffleArray(rem);
+    } else if (Array.isArray(ex.origOrder)) {
+      const orderMap = new Map(ex.origOrder.map((id, i) => [id, i]));
+      rem.sort((a, b) => (orderMap.get(a) ?? 999) - (orderMap.get(b) ?? 999));
+    }
+    for (let i = 0; i < rem.length; i++) {
+      ex.ids[startIdx + i] = rem[i];
+    }
+  }
+
+  ex.ts = Date.now();
+  saveActiveTicketSession(true);
+  if (!ex.latinAnswered && ex.item && ex.ids[ex.idx] !== ex.item.id) {
+    loadTicketExamQuestion(ex.idx);
+  } else {
+    const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+    if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+  }
+}
+
+function saveTicketDefaultsFromExam() {
+  const ex = activeTicketExam;
+  const shuf = ex ? Boolean(ex.shuffled) : Boolean(ticketShuffleOpt);
+  applyTicketExamDefaults(ticketExamMode, ticketExamLatinMode, shuf);
+  const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+  if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+}
+
+// === ДЕЙСТВИЯ ДЛЯ БИЛЕТОВ (⭐ ИЗБРАННОЕ, 📁 ПАПКИ БИЛЕТОВ, ✅ БИЛЕТ ИЗУЧЕН) ===
+function buildTicketActionsHtml(num) {
+  const isFav = isTicketInDeck('fav', num);
+  const isLr = ticketLearned.has(String(num));
+  const folderCnt = getTicketCustomDecksCount(num);
+  const favTxt = isFav ? '⭐ В избранном' : '☆ В избранное';
+  const foldTxt = folderCnt > 0 ? `📁 Папки (${folderCnt})` : '📁 В папку';
+  const lrTxt = isLr ? '✅ Билет изучен' : '○ Отметить изученным';
+  return `
+    <button type="button" class="pill-btn ${isFav ? 'fav-on' : ''}" data-tact-fav="${num}" onclick="toggleTicketFavorite(${num}, event)">${favTxt}</button>
+    <button type="button" class="pill-btn ${folderCnt > 0 ? 'deck-on' : ''}" data-tact-deck="${num}" onclick="openTicketDeckPicker(${num}, event)">${foldTxt}</button>
+    <button type="button" class="pill-btn ${isLr ? 'learned-on' : ''}" data-tact-lr="${num}" onclick="toggleTicketLearned(${num}, event)">${lrTxt}</button>
+  `;
+}
+
+function refreshTicketActionButtons(num) {
+  const isFav = isTicketInDeck('fav', num);
+  const isLr = ticketLearned.has(String(num));
+  const folderCnt = getTicketCustomDecksCount(num);
+  document.querySelectorAll(`[data-tact-fav="${num}"]`).forEach(btn => {
+    btn.classList.toggle('fav-on', isFav);
+    btn.textContent = isFav ? '⭐ В избранном' : '☆ В избранное';
+  });
+  document.querySelectorAll(`[data-tact-deck="${num}"]`).forEach(btn => {
+    btn.classList.toggle('deck-on', folderCnt > 0);
+    btn.textContent = folderCnt > 0 ? `📁 Папки (${folderCnt})` : '📁 В папку';
+  });
+  document.querySelectorAll(`[data-tact-lr="${num}"]`).forEach(btn => {
+    btn.classList.toggle('learned-on', isLr);
+    btn.textContent = isLr ? '✅ Билет изучен' : '○ Отметить изученным';
+  });
+}
+
+function toggleTicketFavorite(num, e) {
+  if (e) e.stopPropagation();
+  const fav = getTicketDeckById('fav');
+  if (!fav) return;
+  const n = Number(num);
+  const idx = fav.nums.indexOf(n);
+  if (idx >= 0) fav.nums.splice(idx, 1);
+  else { fav.nums.push(n); fav.nums.sort((a, b) => a - b); }
+  saveTicketDecks();
+  refreshTicketActionButtons(n);
+  if (activeTab === 'tickets' && !activeTicketExam && selectedTicketNum === null) {
+    renderTicketsCatalog();
+  }
+}
+
+function toggleTicketLearned(num, e) {
+  if (e) e.stopPropagation();
+  const key = String(num);
+  if (ticketLearned.has(key)) ticketLearned.delete(key);
+  else ticketLearned.add(key);
+  saveTicketLearned();
+  refreshTicketActionButtons(num);
+  if (activeTab === 'tickets' && !activeTicketExam && selectedTicketNum === null) {
+    renderTicketsCatalog();
+  }
+}
+
+function openTicketDeckPicker(num, e) {
+  if (e) e.stopPropagation();
+  ticketDeckPickerNum = Number(num);
+  const tEl = document.getElementById('ticketDeckPickerTitle');
+  if (tEl) tEl.textContent = `Билет №${ticketDeckPickerNum}`;
+  renderTicketDeckPickerList();
+  document.getElementById('ticketDeckPickerModal').classList.remove('hidden');
+}
+
+function closeTicketDeckPickerModal() {
+  document.getElementById('ticketDeckPickerModal').classList.add('hidden');
+  ticketDeckPickerNum = null;
+}
+
+function renderTicketDeckPickerList() {
+  const list = document.getElementById('ticketDeckPickerList');
+  if (!list || !ticketDeckPickerNum) return;
+  list.innerHTML = ticketDecks.map(d => {
+    const checked = d.nums.includes(ticketDeckPickerNum);
+    const icon = d.id === 'fav' ? '⭐' : '📁';
+    return `<label class="check-row">
+      <input type="checkbox" ${checked ? 'checked' : ''} onchange="toggleTicketInDeck('${escapeHtml(d.id)}', ${ticketDeckPickerNum}, this.checked)">
+      <span style="flex:1;font-weight:600">${icon} ${escapeHtml(d.name)}</span>
+      <span style="font-size:0.8rem;color:var(--muted)">${d.nums.length}</span>
+    </label>`;
+  }).join('');
+}
+
+function toggleTicketInDeck(deckId, num, add) {
+  const d = getTicketDeckById(deckId);
+  if (!d) return;
+  const n = Number(num);
+  const idx = d.nums.indexOf(n);
+  if (add && idx < 0) { d.nums.push(n); d.nums.sort((a, b) => a - b); }
+  if (!add && idx >= 0) d.nums.splice(idx, 1);
+  saveTicketDecks();
+  refreshTicketActionButtons(n);
+  renderTicketDeckPickerList();
+  if (activeTab === 'tickets' && !activeTicketExam && selectedTicketNum === null) {
+    renderTicketsCatalog();
+  }
+}
+
+function createTicketDeckFromPicker() {
+  const inp = document.getElementById('quickNewTicketDeckInput');
+  const name = inp ? inp.value.trim() : '';
+  if (!name) return;
+  const newDeck = { id: 'td_' + Date.now(), name, nums: ticketDeckPickerNum ? [ticketDeckPickerNum] : [] };
+  ticketDecks.push(newDeck);
+  if (inp) inp.value = '';
+  saveTicketDecks();
+  if (ticketDeckPickerNum) refreshTicketActionButtons(ticketDeckPickerNum);
+  renderTicketDeckPickerList();
+}
+
+function openTicketDecksModal(editDeckId = null) {
+  ticketDeckBuilderId = editDeckId;
+  ticketDeckBuilderSearch = '';
+  renderTicketDecksModalBody();
+  document.getElementById('ticketDecksModal').classList.remove('hidden');
+}
+
+function closeTicketDecksModal() {
+  document.getElementById('ticketDecksModal').classList.add('hidden');
+  ticketDeckBuilderId = null;
+}
+
+function renderTicketDecksModalBody() {
+  const body = document.getElementById('ticketDecksModalBody');
+  const title = document.getElementById('ticketDecksModalTitle');
+  if (!body) return;
+
+  if (ticketDeckBuilderId) {
+    const deck = getTicketDeckById(ticketDeckBuilderId);
+    if (!deck) { ticketDeckBuilderId = null; renderTicketDecksModalBody(); return; }
+    if (title) title.textContent = `${deck.id === 'fav' ? '⭐' : '📁'} Папка: ${deck.name}`;
+    body.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="btn btn-sec btn-sm" onclick="ticketDeckBuilderId=null;renderTicketDecksModalBody()">◀ К списку папок</button>
+        <span id="ticketDeckBuilderCnt" style="font-size:0.85rem;font-weight:700;color:var(--accent-text)">Билетов в папке: ${deck.nums.length}</span>
+        <button type="button" class="btn btn-success btn-sm" onclick="openTicketFolderInCatalog('${escapeHtml(deck.id)}')">👁️ Открыть папку</button>
+      </div>
+      <input type="text" value="${escapeHtml(ticketDeckBuilderSearch)}" placeholder="Поиск по номеру (1–100) или названию структуры..." oninput="ticketDeckBuilderSearch=this.value;renderTicketDeckBuilderListOnly()" style="margin-bottom:8px;padding:8px 10px;font-size:0.88rem">
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px">
+        <button type="button" class="btn btn-sec btn-sm" onclick="bulkToggleTicketDeckBuilder(true)">☑️ Выбрать все показанные</button>
+        <button type="button" class="btn btn-sec btn-sm" onclick="bulkToggleTicketDeckBuilder(false)">☐ Снять показанные</button>
+      </div>
+      <div id="ticketDeckBuilderScroll" class="dialog-scroll"></div>
+    `;
+    renderTicketDeckBuilderListOnly();
+    return;
+  }
+
+  if (title) title.textContent = '📁 Папки билетов и избранное';
+  body.innerHTML = `
+    <p style="font-size:0.86rem;color:var(--muted);margin-bottom:10px">
+      Собирайте билеты по папкам (например, «Сложные», «Повторить перед экзаменом», «Билеты 1–20»).
+    </p>
+    <div class="row" style="margin-bottom:12px;gap:8px">
+      <input type="text" id="newTicketDeckNameInput" placeholder="Название новой папки..." style="flex:1;padding:8px 10px" onkeydown="if(event.key==='Enter')createNewTicketDeck()">
+      <button type="button" class="btn btn-sm" onclick="createNewTicketDeck()">➕ Создать папку</button>
+    </div>
+    <div class="dialog-scroll">
+      ${ticketDecks.map(d => {
+        const icon = d.id === 'fav' ? '⭐' : '📁';
+        const isFav = d.id === 'fav';
+        return `<div class="deck-row">
+          <div>
+            <div style="font-weight:700">${icon} ${escapeHtml(d.name)}</div>
+            <div style="font-size:0.8rem;color:var(--muted)">Билетов: ${d.nums.length}</div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap">
+            <button type="button" class="btn btn-sm" onclick="openTicketFolderInCatalog('${escapeHtml(d.id)}')">👁️ Открыть</button>
+            <button type="button" class="btn btn-sec btn-sm" onclick="ticketDeckBuilderId='${escapeHtml(d.id)}';ticketDeckBuilderSearch='';renderTicketDecksModalBody()">✏️ Билеты</button>
+            ${!isFav ? `<button type="button" class="btn btn-sec btn-sm" onclick="renameTicketDeck('${escapeHtml(d.id)}')" title="Переименовать">📝</button>` : ''}
+            ${!isFav ? `<button type="button" class="btn btn-danger btn-sm" onclick="deleteTicketDeck('${escapeHtml(d.id)}')" title="Удалить">🗑️</button>` : (d.nums.length ? `<button type="button" class="btn btn-sec btn-sm" onclick="clearTicketDeck('${escapeHtml(d.id)}')" title="Очистить">🧹</button>` : '')}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>
+  `;
+}
+
+function getFilteredNumsForTicketBuilder() {
+  const q = ticketDeckBuilderSearch.toLowerCase().trim();
+  const qNum = /^\d+$/.test(q) ? parseInt(q, 10) : null;
+  const byId = new Map(items.map(i => [i.id, i]));
+  const out = [];
+  for (let n = 1; n <= EXAM_TICKETS.length; n++) {
+    if (q) {
+      if (qNum !== null) {
+        if (n !== qNum && !String(n).includes(q)) continue;
+      } else {
+        const tItems = getTicketItemIds(n).map(id => byId.get(id)).filter(Boolean);
+        if (!tItems.some(it => it.ru.toLowerCase().includes(q) || it.lat.toLowerCase().includes(q))) continue;
+      }
+    }
+    out.push(n);
+  }
+  return out;
+}
+
+function renderTicketDeckBuilderListOnly() {
+  const box = document.getElementById('ticketDeckBuilderScroll');
+  const deck = getTicketDeckById(ticketDeckBuilderId);
+  if (!box || !deck) return;
+  const nums = getFilteredNumsForTicketBuilder();
+  const inSet = new Set(deck.nums);
+  if (!nums.length) {
+    box.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted)">Ничего не найдено</div>`;
+    return;
+  }
+  box.innerHTML = nums.map(n => {
+    const res = ticketResults[String(n)];
+    const resTxt = res && res.total > 0 ? ` • ${res.best}/${res.total}` : '';
+    const lrTxt = ticketLearned.has(String(n)) ? ' • ✅' : '';
+    return `<label class="check-row">
+      <input type="checkbox" ${inSet.has(n) ? 'checked' : ''} onchange="toggleTicketInDeckBuilder(${n}, this.checked)">
+      <span style="flex:1;font-weight:600">Билет №${n}</span>
+      <span style="font-size:0.8rem;color:var(--muted)">${EXAM_TICKETS[n - 1].length} вопр.${resTxt}${lrTxt}</span>
+    </label>`;
+  }).join('');
+}
+
+function toggleTicketInDeckBuilder(num, checked) {
+  const deck = getTicketDeckById(ticketDeckBuilderId);
+  if (!deck) return;
+  const idx = deck.nums.indexOf(num);
+  if (checked && idx < 0) { deck.nums.push(num); deck.nums.sort((a, b) => a - b); }
+  if (!checked && idx >= 0) deck.nums.splice(idx, 1);
+  saveTicketDecks();
+  refreshTicketActionButtons(num);
+  const cntEl = document.getElementById('ticketDeckBuilderCnt');
+  if (cntEl) cntEl.textContent = `Билетов в папке: ${deck.nums.length}`;
+}
+
+function bulkToggleTicketDeckBuilder(add) {
+  const deck = getTicketDeckById(ticketDeckBuilderId);
+  if (!deck) return;
+  const nums = getFilteredNumsForTicketBuilder();
+  const set = new Set(deck.nums);
+  for (const n of nums) {
+    if (add) set.add(n);
+    else set.delete(n);
+  }
+  deck.nums = [...set].sort((a, b) => a - b);
+  saveTicketDecks();
+  renderTicketDecksModalBody();
+}
+
+function createNewTicketDeck() {
+  const inp = document.getElementById('newTicketDeckNameInput');
+  const name = inp ? inp.value.trim() : '';
+  if (!name) return;
+  const id = 'td_' + Date.now();
+  ticketDecks.push({ id, name, nums: [] });
+  saveTicketDecks();
+  ticketDeckBuilderId = id;
+  ticketDeckBuilderSearch = '';
+  renderTicketDecksModalBody();
+}
+
+function renameTicketDeck(deckId) {
+  const d = getTicketDeckById(deckId);
+  if (!d || d.id === 'fav') return;
+  const next = prompt('Новое название папки:', d.name);
+  if (next && next.trim()) {
+    d.name = next.trim();
+    saveTicketDecks();
+    renderTicketDecksModalBody();
+  }
+}
+
+function deleteTicketDeck(deckId) {
+  if (deckId === 'fav') return;
+  const d = getTicketDeckById(deckId);
+  if (!d || !confirm(`Удалить папку «${d.name}»?`)) return;
+  ticketDecks = ticketDecks.filter(x => x.id !== deckId);
+  if (ticketsFolderFilter === deckId) ticketsFolderFilter = 'ALL';
+  saveTicketDecks();
+  renderTicketDecksModalBody();
+  if (activeTab === 'tickets' && !activeTicketExam && selectedTicketNum === null) renderTicketsCatalog();
+}
+
+function clearTicketDeck(deckId) {
+  const d = getTicketDeckById(deckId);
+  if (!d || !confirm(`Очистить все билеты из «${d.name}»?`)) return;
+  d.nums = [];
+  saveTicketDecks();
+  renderTicketDecksModalBody();
+  if (activeTab === 'tickets' && !activeTicketExam && selectedTicketNum === null) renderTicketsCatalog();
+}
+
+function openTicketFolderInCatalog(deckId) {
+  closeTicketDecksModal();
+  ticketsFolderFilter = deckId || 'ALL';
+  const hadExam = Boolean(activeTicketExam);
+  activeTicketExam = null;
+  if (hadExam) saveActiveTicketSession(true);
+  selectedTicketNum = null;
+  if (activeTab !== 'tickets') applySwitchTab('tickets');
+  else renderTicketsCatalog();
+}
+
+// === МОДАЛКА «СЛУЧАЙНЫЙ ЭКЗАМЕН» И ПАРАМЕТРЫ ПО УМОЛЧАНИЮ ===
+function getRandomTicketPool() {
+  let base = Array.from({ length: EXAM_TICKETS.length }, (_, i) => i + 1);
+  if (ticketsFolderFilter !== 'ALL') {
+    const deck = getTicketDeckById(ticketsFolderFilter);
+    if (deck && deck.nums.length) base = deck.nums.slice();
+  }
+  const preferred = base.filter(n => {
+    if (ticketLearned.has(String(n))) return false;
+    const r = ticketResults[String(n)];
+    return !r || getTicketScoreTier(r.best, r.total).tier !== 'ok';
+  });
+  if (preferred.length) return preferred;
+  const unlearned = base.filter(n => !ticketLearned.has(String(n)));
+  return unlearned.length ? unlearned : base;
+}
+
+function pickRandomTicketNumber() {
+  const pool = getRandomTicketPool();
+  return pool[Math.floor(Math.random() * pool.length)];
+}
+
+function requestRandomTicketExam(forceShowModal = false) {
+  if (!forceShowModal && ticketExamDefaults.locked) {
+    ticketExamMode = ticketExamDefaults.mode;
+    ticketExamLatinMode = ticketExamDefaults.latin;
+    ticketShuffleOpt = ticketExamDefaults.shuffle;
+    startTicketExam(pickRandomTicketNumber());
+    return;
+  }
+  openRandomExamModal();
+}
+
+function openRandomExamModal() {
+  renderRandomExamModalBody();
+  document.getElementById('randomExamModal').classList.remove('hidden');
+}
+
+function closeRandomExamModal() {
+  document.getElementById('randomExamModal').classList.add('hidden');
+}
+
+function renderRandomExamModalBody() {
+  const body = document.getElementById('randomExamModalBody');
+  if (!body) return;
+  const curMode = ticketExamMode;
+  const curLat = ticketExamLatinMode;
+  const curShuf = Boolean(ticketShuffleOpt);
+  const matchesDef = isCurrentExamMatchingDefaults(curMode, curLat, curShuf);
+  const folderDeck = ticketsFolderFilter !== 'ALL' ? getTicketDeckById(ticketsFolderFilter) : null;
+  const scopeNote = (folderDeck && folderDeck.nums.length)
+    ? `Выбор из папки «${folderDeck.name}» (${folderDeck.nums.length} бил.)`
+    : `Выбор из всех ${EXAM_TICKETS.length} билетов (в приоритете неизученные)`;
+
+  body.innerHTML = `
+    <div style="font-size:0.84rem;color:var(--muted)">${escapeHtml(scopeNote)}</div>
+    <div class="acc-field" style="margin-bottom:0">
+      <label for="reModeSel">РЕЖИМ КАРТИНОК</label>
+      <select id="reModeSel" onchange="onRandomExamModalFieldChange()">
+        <option value="with_img" ${curMode === 'with_img' ? 'selected' : ''}>Назови и покажи (3 фото + лат)</option>
+        <option value="reverse" ${curMode === 'reverse' ? 'selected' : ''}>Обратный (1 фото → рус + лат)</option>
+      </select>
+    </div>
+    <div class="acc-field" style="margin-bottom:0">
+      <label for="reLatSel">ПРОВЕРКА ЛАТЫНИ</label>
+      <select id="reLatSel" onchange="onRandomExamModalFieldChange()">
+        <option value="input" ${curLat === 'input' ? 'selected' : ''}>Ввод с клавиатуры (с пониманием сокр.)</option>
+        <option value="mc" ${curLat === 'mc' ? 'selected' : ''}>Выбор из 4 вариантов</option>
+      </select>
+    </div>
+    <label class="toggle-chip ${curShuf ? 'active' : ''}" id="reShuffleChip" style="align-self:flex-start">
+      <input type="checkbox" id="reShuffleChk" ${curShuf ? 'checked' : ''} onchange="onRandomExamModalFieldChange()">
+      <span>🔀 Вопросы вперемешку</span>
+    </label>
+    <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
+      <button type="button" class="btn btn-success" onclick="confirmRandomExamStart()">🎯 Начать случайный экзамен</button>
+      <div class="row" style="gap:8px">
+        <button type="button" class="btn ${matchesDef ? 'btn-sec' : ''}" style="flex:1" onclick="saveDefaultsFromRandomModal()">
+          ${matchesDef ? '✅ Установлено по умолчанию' : '📌 Установить по умолчанию'}
+        </button>
+        ${ticketExamDefaults.locked ? `<button type="button" class="btn btn-sec btn-sm" onclick="resetTicketExamDefaults()">Сбросить</button>` : ''}
+      </div>
+      <div class="ticket-defaults-note">
+        При установке параметров по умолчанию система больше не будет просить подтверждения при нажатии на «Случайный экзамен».
+      </div>
+    </div>
+  `;
+}
+
+function onRandomExamModalFieldChange() {
+  const mSel = document.getElementById('reModeSel');
+  const lSel = document.getElementById('reLatSel');
+  const sChk = document.getElementById('reShuffleChk');
+  if (mSel) { ticketExamMode = mSel.value === 'reverse' ? 'reverse' : 'with_img'; safeSetLS('anat_ticket_mode_v1', ticketExamMode); }
+  if (lSel) { ticketExamLatinMode = lSel.value === 'mc' ? 'mc' : 'input'; safeSetLS('anat_ticket_lat_mode_v1', ticketExamLatinMode); }
+  if (sChk) { setTicketShufflePref(sChk.checked); }
+  renderRandomExamModalBody();
+}
+
+function saveDefaultsFromRandomModal() {
+  const mSel = document.getElementById('reModeSel');
+  const lSel = document.getElementById('reLatSel');
+  const sChk = document.getElementById('reShuffleChk');
+  applyTicketExamDefaults(
+    mSel ? mSel.value : ticketExamMode,
+    lSel ? lSel.value : ticketExamLatinMode,
+    sChk ? sChk.checked : ticketShuffleOpt
+  );
+  renderRandomExamModalBody();
+}
+
+function confirmRandomExamStart() {
+  const mSel = document.getElementById('reModeSel');
+  const lSel = document.getElementById('reLatSel');
+  const sChk = document.getElementById('reShuffleChk');
+  if (mSel) { ticketExamMode = mSel.value === 'reverse' ? 'reverse' : 'with_img'; safeSetLS('anat_ticket_mode_v1', ticketExamMode); }
+  if (lSel) { ticketExamLatinMode = lSel.value === 'mc' ? 'mc' : 'input'; safeSetLS('anat_ticket_lat_mode_v1', ticketExamLatinMode); }
+  if (sChk) { setTicketShufflePref(sChk.checked); }
+  closeRandomExamModal();
+  startTicketExam(pickRandomTicketNumber());
+}
+
+// === ОТОБРАЖЕНИЕ ВКЛАДКИ БИЛЕТОВ ===
+function renderTicketsTab() {
+  const box = document.getElementById('ticketsContent');
+  if (!box) return;
+  if (ticketObserver) {
+    ticketObserver.disconnect();
+    ticketObserver = null;
+  }
+  if (activeTicketExam) {
+    if (activeTicketExam.finished) {
+      renderTicketExamSummary();
+    } else if (activeTicketExam.item) {
+      renderTicketExamArena();
+    } else {
+      loadTicketExamQuestion(Math.max(0, activeTicketExam.idx));
+    }
+    return;
+  }
+  if (selectedTicketNum !== null) {
+    renderSingleTicketView(selectedTicketNum);
+  } else {
+    renderTicketsCatalog();
+  }
+}
+
+function renderTicketsCatalog() {
+  const box = document.getElementById('ticketsContent');
+  if (!box) return;
+  if (ticketsFolderFilter !== 'ALL' && !getTicketDeckById(ticketsFolderFilter)) {
+    ticketsFolderFilter = 'ALL';
+  }
+  const activeFolder = ticketsFolderFilter !== 'ALL' ? getTicketDeckById(ticketsFolderFilter) : null;
+  const folderNums = activeFolder ? activeFolder.nums : null;
+  const sum = getTicketStatsSummary(folderNums);
+  const allSum = getTicketStatsSummary();
+  const favDeck = getTicketDeckById('fav');
+  const favCnt = favDeck ? favDeck.nums.length : 0;
+  const extraFolders = Math.max(0, ticketDecks.length - 1);
+  const foldersBtnText = extraFolders > 0 ? `📁 Папки (${ticketDecks.length})` : `⭐ Избранное / Папки (${favCnt})`;
+
+  box.innerHTML = `
+    <div class="card">
+      <div class="ticket-head-bar" style="margin-bottom:10px">
+        <div>
+          <h2 style="font-size:1.25rem">🎫 Экзаменационные билеты (1–${EXAM_TICKETS.length})</h2>
+          <div style="font-size:0.86rem;color:var(--muted);margin-top:2px">
+            Решено: <b>${allSum.done} / ${allSum.total}</b> • ≥70%: <b>${allSum.pass}</b> • Изучено: <b>${allSum.learned}</b>
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-sec btn-sm" onclick="openTicketDecksModal()">${foldersBtnText}</button>
+          <button type="button" class="btn btn-success" onclick="openRandomTicket(false)">🎲 Случайный билет</button>
+          <button type="button" class="btn" onclick="requestRandomTicketExam(false)">🎯 Случайный экзамен</button>
+          <button type="button" class="btn btn-sec btn-sm" onclick="requestRandomTicketExam(true)" title="Параметры случайного экзамена и настройки по умолчанию">⚙️</button>
+          ${allSum.done > 0 ? `<button type="button" class="btn btn-sec btn-sm" onclick="resetAllTicketResults()" title="Сбросить результаты по билетам">↺ Сброс</button>` : ''}
+        </div>
+      </div>
+      <div class="browse-bar" style="margin-bottom:14px">
+        <input type="text" id="ticketsSearchInput" value="${escapeHtml(ticketsSearch)}" placeholder="Поиск по номеру (1–100) или названию структуры (рус / лат)..." oninput="ticketsSearch=this.value;updateTicketsCatalogGrid()" style="flex:1;min-width:200px">
+        <select id="ticketsFolderSel" onchange="ticketsFolderFilter=this.value;renderTicketsCatalog()" style="width:auto;min-width:170px;padding:7px 10px;font-size:0.86rem">
+          <option value="ALL" ${ticketsFolderFilter === 'ALL' ? 'selected' : ''}>Все билеты (${EXAM_TICKETS.length})</option>
+          ${ticketDecks.map(d => `<option value="${escapeHtml(d.id)}" ${ticketsFolderFilter === d.id ? 'selected' : ''}>${d.id === 'fav' ? '⭐' : '📁'} ${escapeHtml(d.name)} (${d.nums.length})</option>`).join('')}
+        </select>
+        <div class="filter-pills">
+          <button type="button" class="filter-pill ${ticketsFilter === 'all' ? 'active' : ''}" onclick="setTicketsFilter('all')">Все (${sum.total})</button>
+          <button type="button" class="filter-pill ${ticketsFilter === 'undone' ? 'active' : ''}" onclick="setTicketsFilter('undone')">Не решённые (${sum.total - sum.done})</button>
+          <button type="button" class="filter-pill ${ticketsFilter === 'done' ? 'active' : ''}" onclick="setTicketsFilter('done')">Решённые (${sum.done})</button>
+          <button type="button" class="filter-pill ${ticketsFilter === 'pass' ? 'active' : ''}" onclick="setTicketsFilter('pass')">≥70% (${sum.pass})</button>
+          <button type="button" class="filter-pill ${ticketsFilter === 'unlearned' ? 'active' : ''}" onclick="setTicketsFilter('unlearned')">Неизученные (${sum.total - sum.learned})</button>
+          <button type="button" class="filter-pill ${ticketsFilter === 'learned' ? 'active' : ''}" onclick="setTicketsFilter('learned')">Изученные (${sum.learned})</button>
+        </div>
+      </div>
+      <div id="ticketsCatalogGrid"></div>
+    </div>
+  `;
+  updateTicketsCatalogGrid();
+}
+
+function setTicketsFilter(f) {
+  ticketsFilter = f;
+  renderTicketsCatalog();
+}
+
+function updateTicketsCatalogGrid() {
+  const grid = document.getElementById('ticketsCatalogGrid');
+  if (!grid) return;
+  const q = ticketsSearch.toLowerCase().trim();
+  const qNum = /^\d+$/.test(q) ? parseInt(q, 10) : null;
+  const byId = new Map(items.map(i => [i.id, i]));
+  const activeFolder = ticketsFolderFilter !== 'ALL' ? getTicketDeckById(ticketsFolderFilter) : null;
+  const allowedSet = activeFolder ? new Set(activeFolder.nums) : null;
+
+  const matched = [];
+  for (let num = 1; num <= EXAM_TICKETS.length; num++) {
+    if (allowedSet && !allowedSet.has(num)) continue;
+    const res = ticketResults[String(num)];
+    const isDone = Boolean(res && res.total > 0);
+    const tierInfo = isDone ? getTicketScoreTier(res.best, res.total) : null;
+    const isLr = ticketLearned.has(String(num));
+    if (ticketsFilter === 'undone' && isDone) continue;
+    if (ticketsFilter === 'done' && !isDone) continue;
+    if (ticketsFilter === 'pass' && (!tierInfo || tierInfo.tier !== 'ok')) continue;
+    if (ticketsFilter === 'learned' && !isLr) continue;
+    if (ticketsFilter === 'unlearned' && isLr) continue;
+
+    const tItems = getTicketItemIds(num).map(id => byId.get(id)).filter(Boolean);
+    let matchHints = [];
+    if (q) {
+      if (qNum !== null) {
+        if (num !== qNum && !String(num).includes(q)) continue;
+      } else {
+        matchHints = tItems.filter(it => it.ru.toLowerCase().includes(q) || it.lat.toLowerCase().includes(q));
+        if (!matchHints.length) continue;
+      }
+    }
+    matched.push({ num, tItems, res, tierInfo, isLr, matchHints });
+  }
+
+  if (!matched.length) {
+    grid.className = '';
+    if (activeFolder && !activeFolder.nums.length) {
+      grid.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+        <h3>В папке «${escapeHtml(activeFolder.name)}» пока нет билетов</h3>
+        <div style="margin-top:12px"><button type="button" class="btn" onclick="openTicketDecksModal('${escapeHtml(activeFolder.id)}')">➕ Добавить билеты в папку</button></div>
+      </div>`;
+    } else {
+      grid.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)"><h3>По выбранному фильтру билетов не найдено</h3></div>`;
+    }
+    return;
+  }
+
+  grid.className = 'tickets-grid';
+  grid.innerHTML = matched.map(({ num, tItems, res, tierInfo, isLr, matchHints }) => {
+    const photoCnt = tItems.filter(itemHasPhoto).length;
+    const isFav = isTicketInDeck('fav', num);
+    const folderCnt = getTicketCustomDecksCount(num);
+    const tileCls = `${tierInfo ? 'ticket-' + tierInfo.tier : ''} ${isLr ? 'ticket-learned' : ''}`.trim();
+    const pill = tierInfo
+      ? `<span class="ticket-score-pill ${tierInfo.tier}">${res.best}/${res.total}</span>`
+      : `<span class="ticket-score-pill">${tItems.length} вопр.</span>`;
+    const hintHtml = matchHints.length
+      ? `<div class="ticket-match-hint">↳ ${matchHints.slice(0, 2).map(it => escapeHtml(it.ru)).join('; ')}${matchHints.length > 2 ? '…' : ''}</div>`
+      : '';
+    return `<button type="button" class="ticket-tile ${tileCls}" onclick="openTicket(${num})">
+      <div class="ticket-tile-top">
+        <span class="ticket-num">Билет №${num}</span>
+        ${pill}
+      </div>
+      <div class="ticket-meta">
+        <span>📷 ${photoCnt}/${tItems.length}</span>
+        ${isLr ? '<span title="Билет изучен">✅</span>' : ''}
+        ${isFav ? '<span title="В избранном">⭐</span>' : ''}
+        ${folderCnt > 0 ? `<span title="В папках: ${folderCnt}">📁${folderCnt}</span>` : ''}
+      </div>
+      ${hintHtml}
+    </button>`;
+  }).join('');
+}
+
+function openTicket(num) {
+  if (num < 1 || num > EXAM_TICKETS.length) return;
+  const hadExam = Boolean(activeTicketExam);
+  activeTicketExam = null;
+  if (hadExam) saveActiveTicketSession(true);
+  selectedTicketNum = num;
+  renderSingleTicketView(num);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function backToTicketsList() {
+  const hadExam = Boolean(activeTicketExam);
+  activeTicketExam = null;
+  if (hadExam) saveActiveTicketSession(true);
+  selectedTicketNum = null;
+  renderTicketsCatalog();
+}
+
+function openRandomTicket(startExamImmediately = false) {
+  if (startExamImmediately) {
+    requestRandomTicketExam(false);
+    return;
+  }
+  openTicket(pickRandomTicketNumber());
+}
+
+function setTicketViewMode(mode) {
+  ticketViewMode = mode === 'list' ? 'list' : 'cards';
+  safeSetLS('anat_ticket_view_v1', ticketViewMode);
+  markProgressDirty();
+  if (selectedTicketNum !== null && !activeTicketExam) renderSingleTicketView(selectedTicketNum);
+}
+
+function resetAllTicketResults() {
+  if (!confirm('Сбросить статистику по всем 100 билетам?')) return;
+  ticketResults = {};
+  saveTicketResults();
+  renderTicketsTab();
+}
+
+function renderSingleTicketView(num) {
+  const box = document.getElementById('ticketsContent');
+  if (!box) return;
+  if (ticketObserver) {
+    ticketObserver.disconnect();
+    ticketObserver = null;
+  }
+  const tItems = getTicketItems(num);
+  const res = ticketResults[String(num)];
+  const photoCnt = tItems.filter(itemHasPhoto).length;
+
+  let scoreBadge = '';
+  if (res && res.total > 0) {
+    const tInfo = getTicketScoreTier(res.best, res.total);
+    scoreBadge = `<span class="badge badge-${tInfo.tier}">${res.best} / ${res.total} (${tInfo.pct}%)</span>`;
+  }
+
+  let bodyHtml = '';
+  if (ticketViewMode === 'list') {
+    bodyHtml = `<div class="ticket-list-wrap">
+      ${tItems.map((it, i) => {
+        const hasP = itemHasPhoto(it);
+        const canZoomNow = Boolean(it.img);
+        return `<div class="ticket-list-row" data-item-id="${it.id}">
+          <div style="flex:1;min-width:210px">
+            <div style="font-weight:700"><span style="color:var(--muted);margin-right:6px">${i + 1}.</span>${escapeHtml(it.ru)}</div>
+            <div style="font-style:italic;font-size:0.88rem;color:var(--accent-text);margin-top:2px">${escapeHtml(it.lat)} <span style="font-style:normal;color:var(--muted);font-size:0.78rem">• ${escapeHtml(it.cat)}</span></div>
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+            ${canZoomNow ? `<button type="button" class="pill-btn" onclick="zoomImage('${it.id}', event, getPreferredPhotoIdx(items.find(x=>x.id==='${it.id}')), true)">🔍 Фото</button>` : (hasP ? `<span style="font-size:0.78rem;color:var(--muted)">📷</span>` : '')}
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  } else {
+    bodyHtml = `<div class="browse-grid" id="ticketCardsGrid">
+      ${tItems.map((it, i) => {
+        const hasMulti = getItemImgs(it).length > 1;
+        return `<div class="browse-card" data-item-id="${it.id}">
+          <div class="browse-img-wrap ${hasMulti ? 'has-multi' : ''}">
+            <span class="ticket-card-num">#${i + 1}</span>
+            ${buildBrowseImgHtml(it)}
+          </div>
+          <div class="browse-body">
+            <div class="browse-ru">${escapeHtml(it.ru)}</div>
+            <div class="browse-lat">${escapeHtml(it.lat)}</div>
+            <div style="font-size:0.76rem;color:var(--muted)">${escapeHtml(it.cat)}</div>
+          </div>
+        </div>`;
+      }).join('')}
+    </div>`;
+  }
+
+  box.innerHTML = `
+    <div class="card">
+      <div class="ticket-head-bar">
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <button type="button" class="btn btn-sec btn-sm" onclick="backToTicketsList()">◀ Все билеты</button>
+          <h2 style="font-size:1.25rem">🎫 Билет №${num}</h2>
+          ${scoreBadge}
+        </div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap">
+          <button type="button" class="btn btn-sec btn-sm" onclick="openTicket(${num > 1 ? num - 1 : EXAM_TICKETS.length})">◀ №${num > 1 ? num - 1 : EXAM_TICKETS.length}</button>
+          <button type="button" class="btn btn-sec btn-sm" onclick="openTicket(${num < EXAM_TICKETS.length ? num + 1 : 1})">№${num < EXAM_TICKETS.length ? num + 1 : 1} ▶</button>
+          <button type="button" class="btn btn-sec btn-sm" onclick="openRandomTicket(false)">🎲 Случайный</button>
+        </div>
+      </div>
+
+      <div class="ticket-actions-bar">
+        ${buildTicketActionsHtml(num)}
+      </div>
+
+      <div class="ticket-launch-bar">
+        <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center">
+          <button type="button" class="btn btn-success" onclick="startTicketExam(${num})">🎯 Решать билет №${num}</button>
+          <select id="ticketLaunchModeSel" onchange="setTicketExamMode(this.value)" style="width:auto;min-width:170px;padding:8px 10px;font-size:0.86rem">
+            <option value="with_img" ${ticketExamMode === 'with_img' ? 'selected' : ''}>Назови и покажи (3 фото + лат)</option>
+            <option value="reverse" ${ticketExamMode === 'reverse' ? 'selected' : ''}>Обратный (1 фото → рус + лат)</option>
+          </select>
+          <select id="ticketLaunchLatSel" onchange="setTicketExamLatinMode(this.value)" style="width:auto;min-width:165px;padding:8px 10px;font-size:0.86rem">
+            <option value="input" ${ticketExamLatinMode === 'input' ? 'selected' : ''}>Латынь: клавиатура</option>
+            <option value="mc" ${ticketExamLatinMode === 'mc' ? 'selected' : ''}>Латынь: 4 варианта</option>
+          </select>
+          <label class="toggle-chip ${ticketShuffleOpt ? 'active' : ''}" style="margin:0">
+            <input type="checkbox" ${ticketShuffleOpt ? 'checked' : ''} onchange="setTicketShufflePref(this.checked);this.parentElement.classList.toggle('active',this.checked)">
+            <span>🔀 Вперемешку</span>
+          </label>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <span style="font-size:0.82rem;color:var(--muted)">📷 ${photoCnt}/${tItems.length}</span>
+          <div class="filter-pills">
+            <button type="button" class="filter-pill ${ticketViewMode === 'cards' ? 'active' : ''}" onclick="setTicketViewMode('cards')">🖼️ Карточки</button>
+            <button type="button" class="filter-pill ${ticketViewMode === 'list' ? 'active' : ''}" onclick="setTicketViewMode('list')">📋 Список</button>
+          </div>
+        </div>
+      </div>
+
+      ${bodyHtml}
+    </div>
+  `;
+
+  if (ticketViewMode === 'cards' && staticManifest) {
+    const grid = document.getElementById('ticketCardsGrid');
+    const placeholders = grid ? grid.querySelectorAll('[data-lazy-chunk]') : [];
+    if (placeholders.length) {
+      if ('IntersectionObserver' in window) {
+        ticketObserver = new IntersectionObserver(entries => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) {
+              const file = entry.target.getAttribute('data-lazy-chunk');
+              if (file) ensureStaticChunkLoaded(file);
+              ticketObserver.unobserve(entry.target);
+            }
+          }
+        }, { rootMargin: '500px 0px' });
+        placeholders.forEach(el => ticketObserver.observe(el));
+      } else {
+        const filesToLoad = [...new Set([...placeholders].map(el => el.getAttribute('data-lazy-chunk')))];
+        filesToLoad.forEach(f => ensureStaticChunkLoaded(f));
+      }
+    }
+  }
+}
+
+function startTicketExam(num, customIds = null, isOnlyMistakes = false) {
+  const rawIds = Array.isArray(customIds) && customIds.length ? customIds.slice() : getTicketItemIds(num);
+  const origOrder = rawIds.filter(id => items.some(i => i.id === id));
+  if (!origOrder.length) return;
+  const doShuffle = Boolean(ticketShuffleOpt && !isOnlyMistakes);
+  const validIds = doShuffle ? shuffleArray(origOrder) : origOrder.slice();
+
+  selectedTicketNum = num;
+  activeTicketExam = {
+    num,
+    origOrder,
+    ids: validIds,
+    shuffled: doShuffle,
+    idx: 0,
+    results: new Array(validIds.length).fill(undefined),
+    onlyMistakes: Boolean(isOnlyMistakes),
+    ts: Date.now(),
+    finished: false,
+    item: null,
+    choices: [],
+    choicePhotoSrc: new Map(),
+    photoIdx: 0,
+    stageShowPassed: false,
+    qWrong: false,
+    wrongImgId: null,
+    wasInMistakesBefore: false,
+    addedImgConfId: null,
+    addedLatConfId: null,
+    addedLatConfIsImg: false,
+    latinAnswered: false,
+    latinFeedbackHtml: ''
+  };
+
+  saveActiveTicketSession(true);
+  if (activeTab !== 'tickets') {
+    applySwitchTab('tickets');
+    return;
+  }
+  loadTicketExamQuestion(0);
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function exitTicketExam(toCatalog = false) {
+  const num = activeTicketExam ? activeTicketExam.num : selectedTicketNum;
+  activeTicketExam = null;
+  saveActiveTicketSession(true);
+  if (toCatalog) {
+    selectedTicketNum = null;
+    renderTicketsCatalog();
+  } else if (num) {
+    selectedTicketNum = num;
+    renderSingleTicketView(num);
+  } else {
+    renderTicketsCatalog();
+  }
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function buildTicketExamHeaderHtml() {
+  const ex = activeTicketExam;
+  if (!ex) return '';
+  const total = ex.ids.length;
+  const curNum = Math.min(total, ex.idx + 1);
+  const okCnt = ex.results.filter(r => r === true).length;
+  const errCnt = ex.results.filter(r => r === false).length;
+  const pct = Math.round(((okCnt + errCnt) / total) * 100);
+  const titleText = ex.onlyMistakes ? `🎫 Билет №${ex.num} (ошибки)` : `🎫 Билет №${ex.num}`;
+  const matchesDef = isCurrentExamMatchingDefaults(ticketExamMode, ticketExamLatinMode, ex.shuffled);
+
+  return `
+    <div class="ticket-exam-header">
+      <div class="ticket-exam-header-top">
+        <div style="flex:1;min-width:200px">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span style="font-weight:800;font-size:1.12rem">${titleText}</span>
+            <span class="badge">Вопрос ${curNum} из ${total}</span>
+            <span style="font-size:0.86rem;color:var(--muted);font-weight:600">✅ ${okCnt} • ❌ ${errCnt}</span>
+          </div>
+          <div class="ticket-progress-bar"><div class="ticket-progress-fill" style="width:${pct}%"></div></div>
+        </div>
+        <div class="ticket-exam-controls">
+          <select id="txModeSel" onchange="setTicketExamMode(this.value)" title="Режим билета">
+            <option value="with_img" ${ticketExamMode === 'with_img' ? 'selected' : ''}>Назови и покажи</option>
+            <option value="reverse" ${ticketExamMode === 'reverse' ? 'selected' : ''}>Обратный (1 фото)</option>
+          </select>
+          <select id="txLatModeSel" onchange="setTicketExamLatinMode(this.value)" title="Проверка латыни">
+            <option value="input" ${ticketExamLatinMode === 'input' ? 'selected' : ''}>Клавиатура</option>
+            <option value="mc" ${ticketExamLatinMode === 'mc' ? 'selected' : ''}>4 варианта</option>
+          </select>
+          <label class="toggle-chip ${ex.shuffled ? 'active' : ''}" style="margin:0;padding:5px 10px" title="Перемешать все ещё не решённые вопросы билета">
+            <input type="checkbox" id="txShuffleChk" ${ex.shuffled ? 'checked' : ''} onchange="toggleTicketExamShuffle(this.checked)">
+            <span>🔀 Вперемешку</span>
+          </label>
+          <button type="button" class="btn btn-sec btn-sm" onclick="saveTicketDefaultsFromExam()">
+            ${matchesDef ? '✅ По умолчанию' : '📌 Установить по умолчанию'}
+          </button>
+          <button type="button" class="btn btn-sec btn-sm" onclick="exitTicketExam(false)">◀ К билету</button>
+        </div>
+      </div>
+      <div class="ticket-defaults-note">
+        При установке параметров по умолчанию система больше не будет просить подтверждения при нажатии на «Случайный экзамен».
+        ${ticketExamDefaults.locked ? '<button type="button" class="ticket-reset-link" onclick="resetTicketExamDefaults()">Сбросить по умолчанию</button>' : ''}
+      </div>
+    </div>
+  `;
+}
+
+async function loadTicketExamQuestion(qIdx) {
+  const ex = activeTicketExam;
+  if (!ex) return;
+  const token = ++ticketExamToken;
+  const box = document.getElementById('ticketsContent');
+  if (!box) return;
+
+  if (qIdx >= ex.ids.length) {
+    ex.finished = true;
+    renderTicketExamSummary();
+    return;
+  }
+
+  const chosenItem = items.find(i => i.id === ex.ids[qIdx]);
+  if (!chosenItem) {
+    loadTicketExamQuestion(qIdx + 1);
+    return;
+  }
+
+  ex.idx = qIdx;
+  const wantChoices = itemHasPhoto(chosenItem) && ticketExamMode !== 'reverse';
+  let plannedDistractors = wantChoices ? pickSmartDistractors(chosenItem, 2, true, false) : [];
+
+  if (staticManifest && itemHasPhoto(chosenItem)) {
+    const neededMap = new Map();
+    for (const it of [chosenItem, ...plannedDistractors]) {
+      if (it && !it.img) {
+        const ch = staticChunkByItemId.get(it.id);
+        if (ch && !loadedStaticChunks.has(ch.file)) neededMap.set(ch.file, ch);
+      }
+    }
+    if (neededMap.size) {
+      box.innerHTML = `<div class="card">
+        ${buildTicketExamHeaderHtml()}
+        <div style="text-align:center;padding:32px;color:var(--muted);font-weight:600">Загрузка фото (вопрос ${qIdx + 1} из ${ex.ids.length})...</div>
+      </div>`;
+      const results = await Promise.all([...neededMap.values()].map(ch => ensureStaticChunkLoaded(ch)));
+      if (token !== ticketExamToken || activeTicketExam !== ex) return;
+      if (!chosenItem.img) {
+        const mainChunk = staticChunkByItemId.get(chosenItem.id);
+        const failRes = results.find(r => r && !r.ok && (!mainChunk || r.file === mainChunk.file)) || results.find(r => r && !r.ok);
+        box.innerHTML = `<div class="card">
+          ${buildTicketExamHeaderHtml()}
+          <div style="text-align:center;padding:24px;color:var(--danger)">
+            <h3>Не удалось загрузить фото</h3>
+            <p style="margin:8px 0 14px;color:var(--muted);font-size:0.9rem">Файл <code>data/${mainChunk ? mainChunk.file : ''}</code>: ${failRes ? failRes.error : 'Ошибка загрузки'}</p>
+            <button type="button" class="btn" onclick="loadTicketExamQuestion(${qIdx})">🔄 Повторить</button>
+          </div>
+        </div>`;
+        return;
+      }
+    }
+  }
+
+  ex.item = chosenItem;
+  ex.stageShowPassed = !chosenItem.img || ticketExamMode === 'reverse';
+  ex.qWrong = false;
+  ex.wrongImgId = null;
+  ex.wasInMistakesBefore = mistakes.has(chosenItem.id);
+  ex.addedImgConfId = null;
+  ex.addedLatConfId = null;
+  ex.addedLatConfIsImg = false;
+  ex.latinAnswered = false;
+  ex.latinFeedbackHtml = '';
+  ex.choicePhotoSrc = new Map();
+  ex.photoIdx = getPreferredPhotoIdx(chosenItem);
+
+  if (!ex.stageShowPassed) {
+    let validDistractors = plannedDistractors.filter(d => d && d.img);
+    if (validDistractors.length < 2) {
+      const usedIds = new Set([chosenItem.id, ...validDistractors.map(d => d.id)]);
+      const fallback = pickSmartDistractors(chosenItem, 4, true, true).filter(d => !usedIds.has(d.id));
+      validDistractors = [...validDistractors, ...fallback].slice(0, 2);
+    }
+    ex.choices = shuffleArray([chosenItem, ...validDistractors]);
+    for (const ch of ex.choices) {
+      const chImgs = getItemImgs(ch);
+      const pIdx = getPreferredPhotoIdx(ch);
+      ex.choicePhotoSrc.set(ch.id, { src: chImgs[pIdx] || ch.img, idx: pIdx });
+    }
+    if (ex.choices.length <= 1) ex.stageShowPassed = true;
+  } else {
+    ex.choices = [chosenItem];
+  }
+
+  renderTicketExamArena();
+}
+
+function buildTicketExamSinglePhotoHtml(it) {
+  const ex = activeTicketExam;
+  const imgs = getItemImgs(it);
+  const idx = Math.max(0, Math.min(ex ? ex.photoIdx : 0, imgs.length - 1));
+  if (ex) ex.photoIdx = idx;
+  const navHtml = imgs.length > 1
+    ? `<button type="button" class="photo-nav-btn photo-nav-prev" onclick="stepTicketExamPhoto(-1, event)" title="Предыдущее фото">◀</button>
+       <button type="button" class="photo-nav-btn photo-nav-next" onclick="stepTicketExamPhoto(1, event)" title="Следующее фото">▶</button>
+       <span class="photo-counter">${idx + 1} / ${imgs.length}</span>`
+    : '';
+  return `<img src="${imgs[idx]}" onclick="zoomImage('${it.id}', event, ${idx}, true)" style="cursor:zoom-in">
+    ${navHtml}
+    <button type="button" class="zoom-btn" onclick="zoomImage('${it.id}', event, ${idx}, true)">🔍 Лупа</button>`;
+}
+
+function stepTicketExamPhoto(delta, e) {
+  if (e) e.stopPropagation();
+  const ex = activeTicketExam;
+  if (!ex || !ex.item) return;
+  const imgs = getItemImgs(ex.item);
+  if (imgs.length <= 1) return;
+  ex.photoIdx = (ex.photoIdx + delta + imgs.length) % imgs.length;
+  setPreferredPhotoIdx(ex.item.id, ex.photoIdx);
+  const box = document.getElementById('txSingleImgBox');
+  if (box) box.innerHTML = buildTicketExamSinglePhotoHtml(ex.item);
+}
+
+function buildTicketExamChoiceHtml(ch, orderIdx) {
+  const ex = activeTicketExam;
+  const imgs = getItemImgs(ch);
+  const picked = (ex && ex.choicePhotoSrc.get(ch.id)) || { src: imgs[0] || ch.img, idx: 0 };
+  const idx = Math.max(0, Math.min(picked.idx || 0, Math.max(0, imgs.length - 1)));
+  const src = imgs[idx] || picked.src || ch.img;
+  if (ex) ex.choicePhotoSrc.set(ch.id, { src, idx });
+  const navHtml = imgs.length > 1
+    ? `<button type="button" class="photo-nav-btn photo-nav-prev" onclick="stepTicketExamChoicePhoto('${ch.id}', -1, event)" title="Предыдущее фото">◀</button>
+       <button type="button" class="photo-nav-btn photo-nav-next" onclick="stepTicketExamChoicePhoto('${ch.id}', 1, event)" title="Следующее фото">▶</button>
+       <span class="photo-counter">${idx + 1} / ${imgs.length}</span>`
+    : '';
+  return `<img src="${src}" alt="Вариант ${(orderIdx || 0) + 1}">
+    ${navHtml}
+    <button type="button" class="zoom-btn" onclick="zoomImage('${ch.id}', event, ${idx}, true)">🔍 Лупа</button>`;
+}
+
+function stepTicketExamChoicePhoto(itemId, delta, e) {
+  if (e) e.stopPropagation();
+  const ex = activeTicketExam;
+  if (!ex) return;
+  const orderIdx = ex.choices.findIndex(c => c.id === itemId);
+  const ch = orderIdx >= 0 ? ex.choices[orderIdx] : items.find(i => i.id === itemId);
+  if (!ch) return;
+  const imgs = getItemImgs(ch);
+  if (imgs.length <= 1) return;
+  const cur = (ex.choicePhotoSrc.get(itemId) || { idx: 0 }).idx || 0;
+  const next = (cur + delta + imgs.length) % imgs.length;
+  setPreferredPhotoIdx(itemId, next);
+  ex.choicePhotoSrc.set(itemId, { src: imgs[next], idx: next });
+  const el = document.getElementById('tx-choice-' + itemId);
+  if (el) el.innerHTML = buildTicketExamChoiceHtml(ch, orderIdx);
+}
+
+function attachTicketExamPhotoSwipe() {
+  const singleEl = document.getElementById('txSingleImgBox');
+  if (singleEl) {
+    bindSwipeToPhotoBox(
+      singleEl,
+      () => (activeTicketExam && activeTicketExam.item) ? getItemImgs(activeTicketExam.item).length : 0,
+      delta => stepTicketExamPhoto(delta),
+      true
+    );
+  }
+  document.querySelectorAll('#ticketsContent .img-choice.has-multi[data-tx-choice-id]').forEach(el => {
+    const cid = el.getAttribute('data-tx-choice-id');
+    bindSwipeToPhotoBox(
+      el,
+      () => {
+        const ch = activeTicketExam ? activeTicketExam.choices.find(c => c.id === cid) : null;
+        return ch ? getItemImgs(ch).length : 0;
+      },
+      delta => stepTicketExamChoicePhoto(cid, delta),
+      true
+    );
+  });
+}
+
+function renderTicketExamArena() {
+  const ex = activeTicketExam;
+  const box = document.getElementById('ticketsContent');
+  if (!ex || !ex.item || !box) return;
+  const it = ex.item;
+  const isReverse = ticketExamMode === 'reverse';
+
+  let bodyHtml = '';
+  if (isReverse && it.img) {
+    const imgs = getItemImgs(it);
+    const hasMulti = imgs.length > 1;
+    const multiHint = hasMulti ? ` • Фото: ${imgs.length} (свайп или ◀ ▶)` : '';
+    bodyHtml = `
+      <div class="quiz-subtitle">Назовите структуру по-русски и по-латыни${multiHint}</div>
+      <div style="max-width:480px;margin:0 auto 14px">
+        <div class="img-choice correct ${hasMulti ? 'has-multi' : ''}" id="txSingleImgBox" style="cursor:default">
+          ${buildTicketExamSinglePhotoHtml(it)}
+        </div>
+      </div>
+      <div id="txLatinContainer"></div>
+    `;
+  } else {
+    bodyHtml = `
+      <div style="text-align:center"><span class="badge">${escapeHtml(it.cat)}</span></div>
+      <div class="quiz-title">${escapeHtml(it.ru)}</div>
+    `;
+    if (it.img && ex.choices.length > 1) {
+      bodyHtml += `<div class="quiz-subtitle">Этап 1 («Покажи»): выберите препарат, где выделена эта структура</div>
+      <div class="img-grid">
+        ${ex.choices.map((ch, idx) => {
+          const hasMulti = getItemImgs(ch).length > 1;
+          const cls = ex.stageShowPassed
+            ? (ch.id === it.id ? 'correct' : (ch.id === ex.wrongImgId ? 'wrong' : ''))
+            : '';
+          return `<div class="img-choice ${hasMulti ? 'has-multi' : ''} ${cls}" id="tx-choice-${ch.id}" data-tx-choice-id="${ch.id}" onclick="selectTicketExamImageChoice('${ch.id}', event)">
+            ${buildTicketExamChoiceHtml(ch, idx)}
+          </div>`;
+        }).join('')}
+      </div>
+      <div id="txImgFeedback">${buildTicketExamImgFeedbackHtml()}</div>`;
+    } else if (it.img) {
+      const hasMulti = getItemImgs(it).length > 1;
+      bodyHtml += `<div style="max-width:420px;margin:10px auto">
+        <div class="img-choice correct ${hasMulti ? 'has-multi' : ''}" id="txSingleImgBox">
+          ${buildTicketExamSinglePhotoHtml(it)}
+        </div>
+      </div>`;
+    } else {
+      bodyHtml += `<div class="quiz-subtitle">Фото пока не загружено — проверьте латинское название</div>`;
+    }
+    bodyHtml += `<div id="txLatinContainer"></div>`;
+  }
+
+  box.innerHTML = `<div class="card">${buildTicketExamHeaderHtml()}${bodyHtml}</div>`;
+  attachTicketExamPhotoSwipe();
+  if (ex.stageShowPassed) renderTicketExamLatinStep();
+}
+
+function buildTicketExamImgFeedbackHtml() {
+  const ex = activeTicketExam;
+  if (!ex || !ex.stageShowPassed || !ex.qWrong) return '';
+  const overrideBtn = !ex.latinAnswered
+    ? `<div style="margin-top:8px"><button type="button" class="btn btn-warning btn-sm" onclick="overrideTicketExamImageMistake()">✔️ Мой ответ был верным (засчитать)</button></div>`
+    : '';
+  return `<div class="feedback err" style="margin-top:0;margin-bottom:14px;text-align:center">
+    <div>❌ Неверный препарат — правильный выделен зелёным. Теперь назовите латинский термин.</div>
+    ${overrideBtn}
+  </div>`;
+}
+
+function rollbackTicketExamConfusions(ex) {
+  if (!ex || !ex.item) return;
+  const tid = ex.item.id;
+  if (ex.addedImgConfId && Array.isArray(imgConfusions[tid])) {
+    const next = imgConfusions[tid].filter(x => x !== ex.addedImgConfId);
+    if (next.length) imgConfusions[tid] = next;
+    else delete imgConfusions[tid];
+    ex.addedImgConfId = null;
+    saveImgConfusions();
+  }
+  if (ex.addedLatConfId) {
+    if (ex.addedLatConfIsImg && Array.isArray(imgConfusions[tid])) {
+      const next = imgConfusions[tid].filter(x => x !== ex.addedLatConfId);
+      if (next.length) imgConfusions[tid] = next;
+      else delete imgConfusions[tid];
+      saveImgConfusions();
+    } else if (!ex.addedLatConfIsImg && Array.isArray(latinConfusions[tid])) {
+      const next = latinConfusions[tid].filter(x => x !== ex.addedLatConfId);
+      if (next.length) latinConfusions[tid] = next;
+      else delete latinConfusions[tid];
+      saveLatinConfusions();
+    }
+    ex.addedLatConfId = null;
+  }
+}
+
+function overrideTicketExamImageMistake() {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item || !ex.qWrong || ex.latinAnswered) return;
+  ex.qWrong = false;
+  ex.wrongImgId = null;
+  ex.results[ex.idx] = undefined;
+  rollbackTicketExamConfusions(ex);
+  if (!ex.wasInMistakesBefore) {
+    mistakes.delete(ex.item.id);
+    saveMistakes();
+    updateStatsUI();
+  }
+  document.querySelectorAll('#ticketsContent .img-choice.wrong').forEach(el => el.classList.remove('wrong'));
+  const fb = document.getElementById('txImgFeedback');
+  if (fb) fb.innerHTML = '';
+  const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+  if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+}
+
+function overrideTicketExamAnswer() {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item || !ex.latinAnswered) return;
+  ex.qWrong = false;
+  ex.wrongImgId = null;
+  ex.results[ex.idx] = true;
+  ex.ts = Date.now();
+  rollbackTicketExamConfusions(ex);
+  if (!ex.wasInMistakesBefore) {
+    mistakes.delete(ex.item.id);
+    saveMistakes();
+    updateStatsUI();
+  }
+  saveActiveTicketSession(true);
+  loadTicketExamQuestion(ex.idx + 1);
+}
+
+function selectTicketExamImageChoice(id, e) {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item) return;
+  if (Date.now() < quizSwipeSuppressClickUntil) return;
+  if (e && e.target && (e.target.closest('.photo-nav-btn') || e.target.closest('.zoom-btn'))) return;
+  const el = document.getElementById('tx-choice-' + id);
+  if (!el) return;
+  if (e && el.classList.contains('has-multi') && typeof e.clientX === 'number') {
+    const rect = el.getBoundingClientRect();
+    const relX = e.clientX - rect.left;
+    if (relX < 38 || relX > rect.width - 38) return;
+  }
+  if (ex.stageShowPassed) {
+    const picked = ex.choicePhotoSrc.get(id) || { idx: 0 };
+    zoomImage(id, e, picked.idx || 0, true);
+    return;
+  }
+
+  ex.stageShowPassed = true;
+  const rightEl = document.getElementById('tx-choice-' + ex.item.id);
+  if (rightEl) rightEl.classList.add('correct');
+
+  if (id !== ex.item.id) {
+    el.classList.add('wrong');
+    ex.qWrong = true;
+    ex.wrongImgId = id;
+    ex.results[ex.idx] = false;
+    mistakes.add(ex.item.id);
+    const hadBefore = Array.isArray(imgConfusions[ex.item.id]) && imgConfusions[ex.item.id].includes(id);
+    addImgConfusion(ex.item.id, id);
+    if (!hadBefore) ex.addedImgConfId = id;
+    saveMistakes();
+    updateStatsUI();
+    const fb = document.getElementById('txImgFeedback');
+    if (fb) fb.innerHTML = buildTicketExamImgFeedbackHtml();
+    const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+    if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+  }
+  renderTicketExamLatinStep();
+}
+
+function renderTicketExamLatinStep() {
+  const ex = activeTicketExam;
+  const container = document.getElementById('txLatinContainer');
+  if (!ex || !ex.item || !container || !ex.stageShowPassed) return;
+  if (ex.latinAnswered && ex.latinFeedbackHtml) {
+    container.innerHTML = `<div class="latin-box">${ex.latinFeedbackHtml}</div>`;
+    return;
+  }
+
+  const it = ex.item;
+  const isReverse = ticketExamMode === 'reverse' && Boolean(it.img);
+
+  if (ticketExamLatinMode === 'input') {
+    if (isReverse) {
+      container.innerHTML = `
+        <div class="latin-box">
+          <div style="font-weight:700;margin-bottom:8px">Введите название на русском и латинском</div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <input type="text" id="txRuInput" placeholder="Русское название..." onkeydown="if(event.key==='Enter'){const l=document.getElementById('txLatinInput');if(l&&!l.value.trim())l.focus();else submitTicketExamInput(false);}">
+            <div class="row">
+              <input type="text" id="txLatinInput" placeholder="Латинское название..." onkeydown="if(event.key==='Enter')submitTicketExamInput(false)" style="flex:1;min-width:180px">
+              <button type="button" class="btn" id="txSubmitBtn" onclick="submitTicketExamInput(false)">Ответить</button>
+              <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">Пропустить</button>
+            </div>
+          </div>
+          <div id="txLatinFeedback"></div>
+        </div>
+      `;
+      setTimeout(() => { const inp = document.getElementById('txRuInput'); if (inp) inp.focus(); }, 40);
+    } else {
+      container.innerHTML = `
+        <div class="latin-box">
+          <div style="font-weight:700;margin-bottom:8px">Этап 2 («Назови»): введите латинское название</div>
+          <div class="row">
+            <input type="text" id="txLatinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter')submitTicketExamInput(false)" style="flex:1;min-width:180px">
+            <button type="button" class="btn" id="txSubmitBtn" onclick="submitTicketExamInput(false)">Ответить</button>
+            <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">Пропустить</button>
+          </div>
+          <div id="txLatinFeedback"></div>
+        </div>
+      `;
+      setTimeout(() => { const inp = document.getElementById('txLatinInput'); if (inp) inp.focus(); }, 40);
+    }
+  } else {
+    const distractors = isReverse
+      ? pickSmartDistractors(it, 3, false)
+      : pickSmartLatinDistractors(it, 3);
+    const opts = shuffleArray([it, ...distractors]);
+
+    const strippedMap = new Map();
+    const strippedCounts = new Map();
+    for (const o of opts) {
+      const sh = stripLatinParens(o.lat) || o.lat;
+      const k = sh.toLowerCase();
+      strippedMap.set(o.id, sh);
+      strippedCounts.set(k, (strippedCounts.get(k) || 0) + 1);
+    }
+    const getBtnLat = o => {
+      const sh = strippedMap.get(o.id) || o.lat;
+      return (strippedCounts.get(sh.toLowerCase()) > 1) ? o.lat : sh;
+    };
+
+    container.innerHTML = `
+      <div class="latin-box">
+        <div style="font-weight:700">${isReverse ? 'Выберите верное название (русский + латынь)' : 'Этап 2 («Назови»): выберите верный латинский термин'}</div>
+        <div class="mc-grid">
+          ${opts.map(o => {
+            const shownLat = getBtnLat(o);
+            return isReverse
+              ? `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--accent-text);font-size:0.88rem;margin-top:2px">${escapeHtml(shownLat)}</div></button>`
+              : `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')">${escapeHtml(shownLat)}</button>`;
+          }).join('')}
+        </div>
+        <div id="txLatinFeedback"></div>
+      </div>
+    `;
+  }
+}
+
+function finalizeTicketExamQuestion(latinOk) {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item) return;
+  const fullOk = Boolean(latinOk && !ex.qWrong);
+  ex.latinAnswered = true;
+  ex.results[ex.idx] = fullOk;
+  ex.ts = Date.now();
+  itemSeenCounts[ex.item.id] = (itemSeenCounts[ex.item.id] || 0) + 1;
+  saveItemSeenCounts();
+  if (!fullOk) {
+    mistakes.add(ex.item.id);
+    saveMistakes();
+    updateStatsUI();
+  }
+  saveActiveTicketSession(true);
+  const imgFb = document.getElementById('txImgFeedback');
+  if (imgFb) imgFb.innerHTML = buildTicketExamImgFeedbackHtml();
+  const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+  if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+}
+
+function submitTicketExamInput(isSkip) {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item || ex.latinAnswered) return;
+  const it = ex.item;
+  const isReverse = ticketExamMode === 'reverse' && Boolean(it.img);
+  const inp = document.getElementById('txLatinInput');
+  const ruInp = document.getElementById('txRuInput');
+  const subBtn = document.getElementById('txSubmitBtn');
+  const skipBtn = document.getElementById('txSkipBtn');
+  if (!isSkip && inp && !inp.value.trim() && (!isReverse || (ruInp && !ruInp.value.trim()))) {
+    if (isReverse && ruInp) ruInp.focus();
+    else inp.focus();
+    return;
+  }
+
+  const latOk = !isSkip && inp ? isLatinInputMatch(inp.value, it.lat) : false;
+  const ruOk = isReverse ? (!isSkip && ruInp ? isRussianInputMatch(ruInp.value, it.ru) : false) : true;
+  const stepOk = ruOk && latOk;
+
+  if (inp) inp.disabled = true;
+  if (ruInp) ruInp.disabled = true;
+  if (subBtn) subBtn.disabled = true;
+  if (skipBtn) skipBtn.disabled = true;
+
+  finalizeTicketExamQuestion(stepOk);
+
+  const isLast = ex.idx + 1 >= ex.ids.length;
+  const nextLabel = isLast ? 'Итоги билета ➔' : 'Следующий вопрос ➔';
+  const fb = document.getElementById('txLatinFeedback');
+  let html = '';
+
+  if (stepOk && !ex.qWrong) {
+    html = `<div class="feedback ok">✅ Верно! <b>${escapeHtml(it.lat)}</b>${isReverse ? ` (${escapeHtml(it.ru)})` : ''}</div>`;
+  } else if (stepOk && ex.qWrong) {
+    html = `<div class="feedback warn">⚠️ Латынь верна (<b>${escapeHtml(it.lat)}</b>), но была ошибка на выборе препарата.</div>`;
+  } else if (isReverse) {
+    html = `<div class="feedback err">
+      <div>${ruOk ? '✅' : '❌'} Русский: <b>${escapeHtml(it.ru)}</b></div>
+      <div>${latOk ? '✅' : '❌'} Латынь: <b>${escapeHtml(it.lat)}</b></div>
+    </div>`;
+  } else {
+    html = `<div class="feedback err">❌ Эталон: <b>${escapeHtml(it.lat)}</b></div>`;
+  }
+
+  const canOverride = !(stepOk && !ex.qWrong);
+  html += `<div class="row" style="margin-top:10px">
+    <button type="button" class="btn" id="txNextBtn" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
+    ${canOverride ? `<button type="button" class="btn btn-warning" onclick="overrideTicketExamAnswer()">✔️ Мой ответ был верным (засчитать)</button>` : ''}
+  </div>`;
+
+  ex.latinFeedbackHtml = html;
+  if (fb) fb.innerHTML = html;
+  const nextBtn = document.getElementById('txNextBtn');
+  if (nextBtn) nextBtn.focus();
+}
+
+function submitTicketExamMC(id) {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item || ex.latinAnswered) return;
+  const it = ex.item;
+  const isReverse = ticketExamMode === 'reverse' && Boolean(it.img);
+  const pickedBtn = document.getElementById('tx-mc-' + id);
+  const rightBtn = document.getElementById('tx-mc-' + it.id);
+
+  document.querySelectorAll('#txLatinContainer .mc-btn').forEach(b => { b.disabled = true; });
+  if (rightBtn) {
+    rightBtn.classList.add('correct');
+    restoreFullMcLabel(rightBtn, it);
+  }
+
+  const stepOk = id === it.id;
+  if (!stepOk) {
+    if (pickedBtn) pickedBtn.classList.add('wrong');
+    if (isReverse) {
+      const had = Array.isArray(imgConfusions[it.id]) && imgConfusions[it.id].includes(id);
+      addImgConfusion(it.id, id);
+      if (!had) { ex.addedLatConfId = id; ex.addedLatConfIsImg = true; }
+    } else {
+      const had = Array.isArray(latinConfusions[it.id]) && latinConfusions[it.id].includes(id);
+      addLatinConfusion(it.id, id);
+      if (!had) { ex.addedLatConfId = id; ex.addedLatConfIsImg = false; }
+    }
+  }
+
+  finalizeTicketExamQuestion(stepOk);
+
+  const isLast = ex.idx + 1 >= ex.ids.length;
+  const nextLabel = isLast ? 'Итоги билета ➔' : 'Следующий вопрос ➔';
+  const fb = document.getElementById('txLatinFeedback');
+  let html = '';
+
+  if (stepOk && !ex.qWrong) {
+    const syn = it.lat.includes('(') ? `Полная форма: <b>${escapeHtml(it.lat)}</b>` : `<b>${escapeHtml(it.lat)}</b>`;
+    html = `<div class="feedback ok">✅ Верно! ${syn}</div>`;
+  } else if (stepOk && ex.qWrong) {
+    html = `<div class="feedback warn">⚠️ Термин выбран верно (<b>${escapeHtml(it.lat)}</b>), но была ошибка на препарате.</div>`;
+  } else {
+    html = `<div class="feedback err">❌ Верный ответ: ${isReverse ? `<b>${escapeHtml(it.ru)}</b> — ` : ''}<b>${escapeHtml(it.lat)}</b></div>`;
+  }
+
+  const canOverride = !(stepOk && !ex.qWrong);
+  html += `<div class="row" style="margin-top:10px">
+    <button type="button" class="btn" id="txNextBtn" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
+    ${canOverride ? `<button type="button" class="btn btn-warning" onclick="overrideTicketExamAnswer()">✔️ Мой ответ был верным (засчитать)</button>` : ''}
+  </div>`;
+
+  ex.latinFeedbackHtml = html;
+  if (fb) fb.innerHTML = html;
+}
+
+function renderTicketExamSummary() {
+  const ex = activeTicketExam;
+  const box = document.getElementById('ticketsContent');
+  if (!ex || !box) return;
+  const byId = new Map(items.map(i => [i.id, i]));
+  const total = ex.ids.length;
+  const okCnt = ex.results.filter(r => r === true).length;
+  const wrongIds = ex.ids.filter((id, i) => ex.results[i] !== true);
+  const tInfo = getTicketScoreTier(okCnt, total);
+
+  ex.finished = true;
+  saveActiveTicketSession(false);
+  if (!ex.onlyMistakes && !ex.savedResult) {
+    ex.savedResult = true;
+    const key = String(ex.num);
+    const prev = ticketResults[key];
+    ticketResults[key] = {
+      best: Math.max(prev ? (prev.best || 0) : 0, okCnt),
+      total,
+      last: okCnt,
+      ts: Date.now()
+    };
+    saveTicketResults();
+  } else if (ex.onlyMistakes) {
+    markProgressDirty();
+  }
+
+  const nextNum = ex.num < EXAM_TICKETS.length ? ex.num + 1 : 1;
+  const titleStr = ex.onlyMistakes ? `Билет №${ex.num} (ошибки)` : `Билет №${ex.num}`;
+
+  box.innerHTML = `
+    <div class="card">
+      <div style="max-width:740px;margin:0 auto">
+        <div class="feedback ${tInfo.tier}" style="margin-top:0;margin-bottom:12px;text-align:center">
+          <div style="font-size:1.15rem;font-weight:800">🎫 ${titleStr}</div>
+          <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${okCnt} / ${total} (${tInfo.pct}%)</div>
+        </div>
+
+        <div class="ticket-actions-bar" style="justify-content:center;margin-bottom:14px">
+          ${buildTicketActionsHtml(ex.num)}
+        </div>
+
+        <div class="row" style="justify-content:center;margin-bottom:16px">
+          ${wrongIds.length ? `<button type="button" class="btn btn-warning" onclick="retryTicketExamMistakes()">🔁 Повторить ошибки (${wrongIds.length})</button>` : ''}
+          <button type="button" class="btn btn-success" onclick="startTicketExam(${ex.num})">🔄 Решить заново</button>
+          <button type="button" class="btn" onclick="startTicketExam(${nextNum})">▶ Билет №${nextNum}</button>
+          <button type="button" class="btn btn-sec" onclick="requestRandomTicketExam(false)">🎯 Случайный экзамен</button>
+          <button type="button" class="btn btn-sec" onclick="exitTicketExam(false)">📋 Открыть билет №${ex.num}</button>
+          <button type="button" class="btn btn-sec" onclick="exitTicketExam(true)">Все билеты</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px">
+          ${ex.ids.map((id, i) => {
+            const it = byId.get(id);
+            if (!it) return '';
+            const ok = ex.results[i] === true;
+            return `<div class="ticket-summary-row ${ok ? 'ok' : 'err'}">
+              <div>
+                <span>${ok ? '✅' : '❌'} <b>${i + 1}. ${escapeHtml(it.ru)}</b></span>
+                <div style="font-style:italic;color:var(--accent-text);font-size:0.86rem;margin-left:24px">${escapeHtml(it.lat)}</div>
+              </div>
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap">
+                ${it.img ? `<button type="button" class="pill-btn" onclick="zoomImage('${it.id}', event, getPreferredPhotoIdx(items.find(x=>x.id==='${it.id}')), true)">🔍 Фото</button>` : ''}
+              </div>
+            </div>`;
+          }).join('')}
+        </div>
+      </div>
+    </div>
+  `;
+}
+
+function retryTicketExamMistakes() {
+  if (!activeTicketExam) return;
+  const wrongIds = activeTicketExam.ids.filter((id, i) => activeTicketExam.results[i] !== true);
+  if (!wrongIds.length) return;
+  startTicketExam(activeTicketExam.num, wrongIds, true);
+}
+
 async function startNextQuestion() {
   const token = ++quizQuestionToken;
   const cat = document.getElementById('quizCategory').value;
   const filter = document.getElementById('quizFilter').value;
+  const rWrap = document.getElementById('statRoundWrap');
+  const box = document.getElementById('quizContent');
   let pool = getSelectedPoolItems();
 
   const withPhotoCount = pool.filter(itemHasPhoto).length;
@@ -5163,8 +7524,6 @@ async function startNextQuestion() {
     pool = pool.filter(i => !learned.has(i.id));
   }
 
-  const rWrap = document.getElementById('statRoundWrap');
-  const box = document.getElementById('quizContent');
   if (!pool.length) {
     currentQuizItem = null;
     if (rWrap) rWrap.classList.add('hidden');
@@ -5499,14 +7858,14 @@ function renderQuizArena() {
 let quizSwipeSuppressClickUntil = 0;
 
 function isAnyModalOpen() {
-  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'unsavedModal', 'clearMistakesModal']
+  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
     .some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
     });
 }
 
-function bindSwipeToPhotoBox(el, getPhotoCount, onStep) {
+function bindSwipeToPhotoBox(el, getPhotoCount, onStep, allowInTickets = false) {
   if (!el || el.dataset.swipeBound === '1') return;
   el.dataset.swipeBound = '1';
 
@@ -5515,7 +7874,7 @@ function bindSwipeToPhotoBox(el, getPhotoCount, onStep) {
   el.addEventListener('touchstart', e => {
     if (isAnyModalOpen() || e.touches.length !== 1) { tracking = false; return; }
     if (getPhotoCount() <= 1) { tracking = false; return; }
-    if (document.getElementById('quizFilter').value === 'browse') { tracking = false; return; }
+    if (!allowInTickets && document.getElementById('quizFilter').value === 'browse') { tracking = false; return; }
     sx = e.touches[0].clientX;
     sy = e.touches[0].clientY;
     st = Date.now();
@@ -5634,6 +7993,7 @@ function overrideImageMistake() {
   if (!wasInMistakesBefore) {
     mistakes.delete(currentQuizItem.id);
   }
+
   saveSessionStats();
   saveMistakes();
   updateStatsUI();
@@ -5672,10 +8032,12 @@ function syncVisiblePhotoForItem(itemId, idx) {
   const imgs = getItemImgs(it);
   if (!imgs.length) return;
   const safeIdx = Math.max(0, Math.min(idx, imgs.length - 1));
-  if (document.getElementById('quizFilter').value === 'browse') {
-    const wrap = document.querySelector(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`);
-    if (wrap) wrap.innerHTML = buildBrowseImgHtml(it);
-  } else {
+  document.querySelectorAll(`.browse-card[data-item-id="${itemId}"] .browse-img-wrap`).forEach(wrap => {
+    const badgeEl = wrap.querySelector('.ticket-card-num');
+    const badgeHtml = badgeEl ? badgeEl.outerHTML : '';
+    wrap.innerHTML = badgeHtml + buildBrowseImgHtml(it);
+  });
+  if (activeTab === 'quiz' && document.getElementById('quizFilter').value !== 'browse') {
     const singleBox = document.getElementById('quizSingleImgBox');
     if (singleBox && currentQuizItem && currentQuizItem.id === itemId) {
       currentQuizPhotoIdx = safeIdx;
@@ -5686,6 +8048,19 @@ function syncVisiblePhotoForItem(itemId, idx) {
       const orderIdx = currentChoices.findIndex(c => c.id === itemId);
       quizChoicePhotoSrc.set(itemId, { src: imgs[safeIdx], idx: safeIdx });
       choiceEl.innerHTML = buildQuizChoiceHtml(it, orderIdx >= 0 ? orderIdx : 0);
+    }
+  }
+  if (activeTab === 'tickets' && activeTicketExam && !activeTicketExam.finished) {
+    const txSingle = document.getElementById('txSingleImgBox');
+    if (txSingle && activeTicketExam.item && activeTicketExam.item.id === itemId) {
+      activeTicketExam.photoIdx = safeIdx;
+      txSingle.innerHTML = buildTicketExamSinglePhotoHtml(activeTicketExam.item);
+    }
+    const txChoice = document.getElementById('tx-choice-' + itemId);
+    if (txChoice) {
+      const orderIdx = activeTicketExam.choices.findIndex(c => c.id === itemId);
+      activeTicketExam.choicePhotoSrc.set(itemId, { src: imgs[safeIdx], idx: safeIdx });
+      txChoice.innerHTML = buildTicketExamChoiceHtml(it, orderIdx >= 0 ? orderIdx : 0);
     }
   }
 }
@@ -5787,7 +8162,15 @@ function setupInteractiveZoom() {
       const dm = document.getElementById('decksModal');
       const lm = document.getElementById('learnedModal');
       const am = document.getElementById('accountModal');
+      const tw = document.getElementById('ticketWarningModal');
+      const re = document.getElementById('randomExamModal');
+      const tdp = document.getElementById('ticketDeckPickerModal');
+      const tdm = document.getElementById('ticketDecksModal');
       if (!modal.classList.contains('hidden')) closeZoomModal();
+      else if (tw && !tw.classList.contains('hidden')) closeTicketWarningModal();
+      else if (re && !re.classList.contains('hidden')) closeRandomExamModal();
+      else if (tdp && !tdp.classList.contains('hidden')) closeTicketDeckPickerModal();
+      else if (tdm && !tdm.classList.contains('hidden')) closeTicketDecksModal();
       else if (um && !um.classList.contains('hidden')) resolveUnsavedModal('stay');
       else if (cm && !cm.classList.contains('hidden')) closeClearMistakesModal();
       else if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
@@ -6314,6 +8697,7 @@ function overrideAsCorrect() {
       mistakes.delete(currentQuizItem.id);
     }
   }
+
   saveSessionStats();
   saveMistakes();
   updateStatsUI();
@@ -6455,6 +8839,7 @@ function recordResult(isOk) {
     cancelDeferredRepeat(currentQuizItem.id);
     lastAnswerWrong = false;
   }
+
   saveSessionStats();
   saveMistakes();
   updateStatsUI();
@@ -7660,6 +10045,11 @@ async function _doSyncFromFirebase(forceFull = false) {
             if (activeTab === 'quiz') {
               if (document.getElementById('quizFilter').value === 'browse') updateBrowseGrid();
               else if (!currentQuizItem) startNextQuestion();
+            } else if (activeTab === 'tickets') {
+              if (activeTicketExam && !activeTicketExam.finished && activeTicketExam.item && !activeTicketExam.item.img && itemHasPhoto(activeTicketExam.item)) {
+                activeTicketExam.item = null;
+              }
+              renderTicketsTab();
             }
           }
 
@@ -7763,7 +10153,11 @@ async function _doSyncFromFirebase(forceFull = false) {
     populateCategorySelects();
     renderEditorList();
     if (currentEdId && !hasUnsavedEditorChanges()) applySelectItemForEdit(currentEdId);
+    if (activeTicketExam && !activeTicketExam.finished && activeTicketExam.item && !activeTicketExam.item.img && itemHasPhoto(activeTicketExam.item)) {
+      activeTicketExam.item = null;
+    }
     if (activeTab === 'quiz') startNextQuestion();
+    else if (activeTab === 'tickets') renderTicketsTab();
 
     lastCardMetaCheckAt = Date.now();
     updateEditorCloudBadge();
@@ -7960,11 +10354,11 @@ async function downloadStandaloneHtml() {
   const clone = document.documentElement.cloneNode(true);
   clone.removeAttribute('data-theme');
   clone.querySelectorAll('head script[src]').forEach(s => s.remove());
-  ['quizCategory', 'edCategory', 'structList', 'quizContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'accountModalBody'].forEach(id => {
+  ['quizCategory', 'edCategory', 'structList', 'quizContent', 'ticketsContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'accountModalBody', 'ticketDecksModalBody', 'ticketDeckPickerList', 'randomExamModalBody'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
@@ -7989,17 +10383,19 @@ async function downloadStandaloneHtml() {
     if (el) el.textContent = '0';
   });
 
-  ['quiz','editor','cloud'].forEach((t, i) => {
+  ['quiz', 'tickets', 'editor', 'cloud'].forEach(t => {
     const tabEl = clone.querySelector('#tab-' + t);
     if (tabEl) tabEl.classList.toggle('hidden', t !== 'quiz');
-    const btns = clone.querySelectorAll('.tab-btn');
-    if (btns[i]) {
-      btns[i].classList.toggle('active', t === 'quiz');
-      btns[i].style.display = '';
+    const btn = clone.querySelector(`.tab-btn[data-tab="${t}"]`);
+    if (btn) {
+      btn.classList.toggle('active', t === 'quiz');
+      btn.style.display = '';
     }
   });
-  const btns = clone.querySelectorAll('.tab-btn');
-  if (btns[2]) btns[2].textContent = 'Облако и Скачивание HTML';
+  const expCloudBtn = clone.querySelector('.tab-btn[data-tab="cloud"]');
+  if (expCloudBtn) expCloudBtn.textContent = 'Облако и Скачивание HTML';
+  const expTicketsBtn = clone.querySelector('.tab-btn[data-tab="tickets"]');
+  if (expTicketsBtn) expTicketsBtn.textContent = `🎫 Билеты (${EXAM_TICKETS.length})`;
   clone.querySelectorAll('#tab-cloud .card').forEach(c => {
     c.style.display = '';
     c.querySelectorAll('.btn-sec').forEach(b => b.style.display = '');
