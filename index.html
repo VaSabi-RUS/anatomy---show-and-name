@@ -191,8 +191,8 @@
   .photo-count-tag { font-size: 0.72rem; font-weight: 700; color: var(--ok-text); background: var(--ok-bg); padding: 1px 6px; border-radius: 99px; flex-shrink: 0; }
 
   /* Модалки колод и изученного */
-  .dialog-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.72); z-index: 150; display: flex; align-items: center; justify-content: center; padding: 14px; overflow-y: auto; }
-  .dialog-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; width: 100%; max-width: 560px; max-height: 88vh; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--modal-shadow); }
+  .dialog-modal { position: fixed; inset: 0; background: rgba(15,23,42,0.72); z-index: 150; display: flex; align-items: flex-start; justify-content: center; padding: 14px; overflow-y: auto; }
+  .dialog-card { background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px; width: 100%; max-width: 560px; max-height: 90vh; max-height: 90dvh; margin: auto 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: 12px; box-shadow: var(--modal-shadow); }
   .dialog-scroll { overflow-y: auto; max-height: 52vh; display: flex; flex-direction: column; gap: 6px; padding-right: 2px; }
   .deck-row { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 10px 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-alt); }
   .check-row { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; background: var(--card); cursor: pointer; font-size: 0.9rem; }
@@ -263,6 +263,13 @@
   .account-btn { border: 1px solid var(--border); background: var(--card); color: var(--text); padding: 8px 13px; border-radius: 8px; cursor: pointer; font-weight: 600; font-size: 0.9rem; transition: 0.15s; display: inline-flex; align-items: center; gap: 6px; max-width: 210px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .account-btn:hover { border-color: var(--primary); color: var(--accent-text); background: var(--info-bg); }
   .account-btn.logged-in { background: var(--info-bg); border-color: var(--info-border); color: var(--accent-text); }
+  .account-btn.active { background: var(--primary); border-color: var(--primary); color: #fff; }
+  .account-btn.active:hover { background: var(--primary-hover); border-color: var(--primary-hover); color: #fff; }
+  .account-btn.active .acc-sync-dot { box-shadow: 0 0 0 1.5px rgba(255,255,255,0.75); }
+  .acc-page-wrap { max-width: 780px; margin: 0 auto; }
+  .acc-page-narrow { max-width: 540px; margin: 0 auto; }
+  .acc-section-head { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+  .acc-head-actions { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
   .acc-sync-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; background: var(--success); }
   .acc-sync-dot.pending { background: var(--warning); }
   .acc-sync-dot.err { background: var(--danger); }
@@ -349,7 +356,7 @@
       <button class="tab-btn" data-tab="tickets" onclick="switchTab('tickets')">🎫 Билеты (100)</button>
       <button class="tab-btn" data-tab="editor" onclick="switchTab('editor')">Редактор для добровольцев</button>
       <button class="tab-btn" data-tab="cloud" onclick="switchTab('cloud')">Облако и Скачивание HTML</button>
-      <button type="button" class="account-btn" id="accountHeaderBtn" onclick="openAccountModal()" title="Личный кабинет и синхронизация прогресса">👤 Войти</button>
+      <button type="button" class="account-btn" id="accountHeaderBtn" data-tab="account" onclick="openAccountModal()" title="Личный кабинет и синхронизация прогресса">👤 Войти</button>
       <button type="button" class="theme-btn" id="themeToggleBtn" onclick="toggleTheme()" title="Включить тёмную тему" aria-label="Переключить тему">🌙</button>
     </div>
   </div>
@@ -555,7 +562,7 @@
         Вы в любой момент можете скачать весь этот сайт вместе со всеми загруженными фотографиями в один-единственный файл <b>.html</b>. Он будет открываться на любом телефоне и компьютере вообще без интернета.
       </p>
       <div class="row">
-        <button class="btn btn-success" id="downloadHtmlBtn" onclick="downloadStandaloneHtml()">⬇️ Скачать готовый сайт со всеми фото (.HTML)</button>
+        <button class="btn btn-success" id="downloadHtmlBtn" onclick="downloadStandaloneHtml(this)">⬇️ Скачать готовый сайт со всеми фото (.HTML)</button>
         <button class="btn btn-sec" id="exportStaticZipBtn" onclick="exportStaticSectionsZip()">🗂️ Экспорт разделов для Cloudflare / GitHub (.ZIP)</button>
         <button class="btn btn-sec" onclick="exportJsonBackup()">📦 Экспорт пакета базы (.JSON)</button>
         <label class="btn btn-sec" style="cursor:pointer">
@@ -575,6 +582,11 @@
         <button class="btn" onclick="importBulkText()">Добавить структуры в базу</button>
       </div>
     </div>
+  </div>
+
+  <!-- ВКЛАДКА 4: ЛИЧНЫЙ КАБИНЕТ -->
+  <div id="tab-account" class="hidden">
+    <div id="accountPageContent"></div>
   </div>
 </div>
 
@@ -661,17 +673,6 @@
       <button class="btn btn-sec btn-sm" onclick="closeLearnedModal()">✕ Закрыть</button>
     </div>
     <div id="learnedModalBody"></div>
-  </div>
-</div>
-
-<!-- Личный кабинет и облачная синхронизация прогресса -->
-<div id="accountModal" class="dialog-modal hidden" onclick="if(event.target===this)closeAccountModal()">
-  <div class="dialog-card">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
-      <h3 style="font-size:1.12rem" id="accountModalTitle">👤 Личный кабинет</h3>
-      <button type="button" class="btn btn-sec btn-sm" onclick="closeAccountModal()">✕ Закрыть</button>
-    </div>
-    <div id="accountModalBody"></div>
   </div>
 </div>
 
@@ -2234,6 +2235,7 @@ let statCorrect = _initStats.correct, statWrong = _initStats.wrong;
 let currentQuizItem = null, currentChoices = [], stageShowPassed = false, lastAnswerWrong = false;
 let currentQuestionWrong = false, currentQuestionRecorded = false, latinStepAnswered = false, wasInMistakesBefore = false;
 let activeTab = 'quiz';
+let lastNonAccountTab = 'quiz';
 let currentEdId = null;
 let edPhotoIdx = 0;
 let pendingEdId = null;
@@ -2837,6 +2839,7 @@ let pendingLoginMerge = null; // { login, uid, cloudNorm, cloudTs }
 let accountBusy = false;
 let showAccountSections = false;
 let showAccountTickets = false;
+let isDownloadingStandaloneHtml = false;
 
 function loadSavedAccount() {
   try {
@@ -3377,6 +3380,7 @@ function applyProgressState(norm, ts, opts = {}) {
   updateStatsUI();
 
   if (opts.refreshQuiz) {
+    if (activeTab === 'account') refreshAccountModalIfOpen();
     if (activeTab === 'tickets') renderTicketsTab();
     const filterEl = document.getElementById('quizFilter');
     const filterVal = filterEl ? filterEl.value : 'browse';
@@ -3412,6 +3416,7 @@ function formatSyncTime(ts) {
 function updateAccountHeaderUI() {
   const btn = document.getElementById('accountHeaderBtn');
   if (!btn) return;
+  btn.classList.toggle('active', activeTab === 'account');
   if (authAccount) {
     btn.classList.add('logged-in');
     const dotCls = accountSyncState === 'err' ? 'err' : ((accountSyncState === 'pending' || accountSyncState === 'syncing' || accountDirty) ? 'pending' : '');
@@ -3678,22 +3683,26 @@ document.addEventListener('visibilitychange', () => {
 window.addEventListener('pagehide', flushAccountProgressKeepalive);
 
 function openAccountModal() {
+  if (activeTab === 'account' && !pendingLoginMerge) {
+    switchTab(lastNonAccountTab || 'quiz');
+    return;
+  }
   accountFormMsg = null;
   pendingLoginMerge = null;
-  renderAccountModalBody();
-  document.getElementById('accountModal').classList.remove('hidden');
+  switchTab('account');
 }
 
 function closeAccountModal() {
-  document.getElementById('accountModal').classList.add('hidden');
   pendingLoginMerge = null;
   accountFormMsg = null;
   accountDraftLogin = '';
+  if (activeTab === 'account') {
+    switchTab(lastNonAccountTab || 'quiz');
+  }
 }
 
 function refreshAccountModalIfOpen() {
-  const m = document.getElementById('accountModal');
-  if (m && !m.classList.contains('hidden') && !pendingLoginMerge && authAccount) {
+  if (activeTab === 'account' && !pendingLoginMerge && authAccount) {
     renderAccountModalBody();
   }
 }
@@ -3756,7 +3765,6 @@ function getDetailedTicketStats(resMap = ticketResults, lrSet = ticketLearned, d
 }
 
 function openTicketFromAccount(num) {
-  closeAccountModal();
   if (num) {
     const hadExam = Boolean(activeTicketExam);
     activeTicketExam = null;
@@ -3767,13 +3775,11 @@ function openTicketFromAccount(num) {
 }
 
 function resumeActiveTicketFromAccount() {
-  closeAccountModal();
   switchTab('tickets');
 }
 
 function renderAccountModalBody() {
-  const body = document.getElementById('accountModalBody');
-  const title = document.getElementById('accountModalTitle');
+  const body = document.getElementById('accountPageContent');
   if (!body) return;
 
   const msgHtml = accountFormMsg
@@ -3781,39 +3787,45 @@ function renderAccountModalBody() {
     : '';
 
   if (pendingLoginMerge) {
-    if (title) title.textContent = '🔄 Объединение прогресса';
     const c = pendingLoginMerge.cloudNorm;
     const locT = getDetailedTicketStats(ticketResults, ticketLearned, ticketDecks);
     const cldT = getDetailedTicketStats(c.ticketResults, c.ticketLearned, c.ticketDecks);
     body.innerHTML = `
-      ${msgHtml}
-      <p style="font-size:0.9rem;color:var(--text)">
-        Вы входите в аккаунт <b>@${escapeHtml(pendingLoginMerge.login)}</b>, но на этом устройстве уже есть локальный прогресс. Как поступить?
-      </p>
-      <div class="acc-stat-grid">
-        <div class="acc-stat-tile">
-          <div class="acc-stat-lbl">На этом устройстве</div>
-          <div style="font-size:0.84rem;margin-top:4px">Структуры: изучено <b>${learned.size}</b> • ошибок <b>${mistakes.size}</b> • колод <b>${customDecks.length}</b></div>
-          <div style="font-size:0.84rem;margin-top:3px">Билеты: решено <b>${locT.done}</b> (≥70%: <b>${locT.pass}</b>) • изучено <b>${locT.learned}</b></div>
+      <div class="acc-page-narrow">
+        <div class="card">
+          <div class="acc-section-head">
+            <h2 style="font-size:1.2rem">🔄 Объединение прогресса</h2>
+            <button type="button" class="btn btn-sec btn-sm" onclick="pendingLoginMerge=null;renderAccountModalBody()">◀ Назад</button>
+          </div>
+          ${msgHtml}
+          <p style="font-size:0.92rem;color:var(--text);margin-bottom:12px">
+            Вы входите в аккаунт <b>@${escapeHtml(pendingLoginMerge.login)}</b>, но на этом устройстве уже есть локальный прогресс. Как поступить?
+          </p>
+          <div class="acc-stat-grid" style="margin-bottom:14px">
+            <div class="acc-stat-tile">
+              <div class="acc-stat-lbl">На этом устройстве</div>
+              <div style="font-size:0.84rem;margin-top:4px">Структуры: изучено <b>${learned.size}</b> • ошибок <b>${mistakes.size}</b> • колод <b>${customDecks.length}</b></div>
+              <div style="font-size:0.84rem;margin-top:3px">Билеты: решено <b>${locT.done}</b> (≥70%: <b>${locT.pass}</b>) • изучено <b>${locT.learned}</b></div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-lbl">В облаке аккаунта</div>
+              <div style="font-size:0.84rem;margin-top:4px">Структуры: изучено <b>${c.learned.length}</b> • ошибок <b>${c.mistakes.length}</b> • колод <b>${c.customDecks.length}</b></div>
+              <div style="font-size:0.84rem;margin-top:3px">Билеты: решено <b>${cldT.done}</b> (≥70%: <b>${cldT.pass}</b>) • изучено <b>${cldT.learned}</b></div>
+            </div>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button type="button" class="btn btn-success" onclick="resolveLoginMerge('merge')" ${accountBusy ? 'disabled' : ''}>🔗 Объединить прогресс с обоих устройств (рекомендуется)</button>
+            <button type="button" class="btn" onclick="resolveLoginMerge('cloud')" ${accountBusy ? 'disabled' : ''}>☁️ Загрузить из облака (заменить локальный)</button>
+            <button type="button" class="btn btn-sec" onclick="resolveLoginMerge('local')" ${accountBusy ? 'disabled' : ''}>💻 Оставить локальный (перезаписать облако)</button>
+            <button type="button" class="btn btn-sec btn-sm" onclick="pendingLoginMerge=null;renderAccountModalBody()">Отмена</button>
+          </div>
         </div>
-        <div class="acc-stat-tile">
-          <div class="acc-stat-lbl">В облаке аккаунта</div>
-          <div style="font-size:0.84rem;margin-top:4px">Структуры: изучено <b>${c.learned.length}</b> • ошибок <b>${c.mistakes.length}</b> • колод <b>${c.customDecks.length}</b></div>
-          <div style="font-size:0.84rem;margin-top:3px">Билеты: решено <b>${cldT.done}</b> (≥70%: <b>${cldT.pass}</b>) • изучено <b>${cldT.learned}</b></div>
-        </div>
-      </div>
-      <div style="display:flex;flex-direction:column;gap:8px;margin-top:4px">
-        <button type="button" class="btn btn-success" onclick="resolveLoginMerge('merge')" ${accountBusy ? 'disabled' : ''}>🔗 Объединить прогресс с обоих устройств (рекомендуется)</button>
-        <button type="button" class="btn" onclick="resolveLoginMerge('cloud')" ${accountBusy ? 'disabled' : ''}>☁️ Загрузить из облака (заменить локальный)</button>
-        <button type="button" class="btn btn-sec" onclick="resolveLoginMerge('local')" ${accountBusy ? 'disabled' : ''}>💻 Оставить локальный (перезаписать облако)</button>
-        <button type="button" class="btn btn-sec btn-sm" onclick="pendingLoginMerge=null;renderAccountModalBody()">Отмена</button>
       </div>
     `;
     return;
   }
 
   if (authAccount) {
-    if (title) title.textContent = '👤 Личный кабинет';
     const totalCount = items.length || 1;
     const learnedValidCount = items.filter(i => learned.has(i.id)).length;
     const learnedPct = Math.round((learnedValidCount / totalCount) * 100);
@@ -3827,7 +3839,7 @@ function renderAccountModalBody() {
     const errW = Math.round((tStat.err / tStat.total) * 1000) / 10;
 
     const sectionsHtml = showAccountSections ? `
-      <div class="dialog-scroll" style="max-height:200px;margin-top:6px">
+      <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px">
         ${cats.map(cat => {
           const catItems = items.filter(i => i.cat === cat);
           const catLearned = catItems.filter(i => learned.has(i.id)).length;
@@ -3844,7 +3856,7 @@ function renderAccountModalBody() {
     ` : '';
 
     const ticketsDetailHtml = showAccountTickets ? `
-      <div class="dialog-scroll" style="max-height:200px;margin-top:6px">
+      <div class="dialog-scroll" style="max-height:320px;margin-top:10px">
         ${tStat.entries.length ? tStat.entries.map(e => {
           const scorePill = e.tier
             ? `<span class="ticket-score-pill ${e.tier}">${e.best}/${e.total} (${e.pct}%)</span>`
@@ -3853,19 +3865,19 @@ function renderAccountModalBody() {
             <span style="font-weight:700">Билет №${e.num}${e.learned ? ' ✅' : ''}</span>
             ${scorePill}
           </button>`;
-        }).join('') : `<div style="text-align:center;padding:12px;color:var(--muted);font-size:0.84rem">Пока нет решённых или изученных билетов</div>`}
+        }).join('') : `<div style="text-align:center;padding:12px;color:var(--muted);font-size:0.86rem">Пока нет решённых или изученных билетов</div>`}
       </div>
     ` : '';
 
     const activeTicketBannerHtml = (activeTicketExam && !activeTicketExam.finished) ? `
-      <div class="acc-profile-head" style="padding:8px 12px;margin-top:6px">
-        <span style="font-size:0.84rem">⏳ Незавершённый билет: <b>№${activeTicketExam.num}</b> (${activeTicketExam.results.filter(r => r === true || r === false).length}/${activeTicketExam.ids.length})</span>
+      <div class="acc-profile-head" style="padding:10px 12px;margin-top:10px">
+        <span style="font-size:0.88rem">⏳ Незавершённый билет: <b>№${activeTicketExam.num}</b> (${activeTicketExam.results.filter(r => r === true || r === false).length}/${activeTicketExam.ids.length})</span>
         <button type="button" class="btn btn-sm" onclick="resumeActiveTicketFromAccount()">▶ Продолжить</button>
       </div>
     ` : '';
 
     const defaultsLineHtml = ticketExamDefaults.locked ? `
-      <div style="font-size:0.78rem;color:var(--muted);margin-top:4px">
+      <div style="font-size:0.82rem;color:var(--muted);margin-top:10px">
         ⚙️ По умолчанию для билетов: <b>${ticketExamDefaults.mode === 'reverse' ? 'Обратный' : 'Назови и покажи'}</b> • <b>${ticketExamDefaults.latin === 'mc' ? '4 варианта' : 'Клавиатура'}</b>${ticketExamDefaults.shuffle ? ' • <b>Вперемешку</b>' : ''}
       </div>
     ` : '';
@@ -3879,48 +3891,58 @@ function renderAccountModalBody() {
           : `☁️ Синхронизировано (${formatSyncTime(authAccount.lastSyncedAt)})`));
 
     body.innerHTML = `
-      ${msgHtml}
-      <div class="acc-profile-head">
-        <div>
-          <div style="font-weight:800;font-size:1.05rem;color:var(--accent-text)">@${escapeHtml(authAccount.login)}</div>
-          <div style="font-size:0.8rem;color:var(--muted);margin-top:2px">${escapeHtml(syncLabel)}</div>
-        </div>
-        <button type="button" class="btn btn-sm" onclick="syncAccountNow()" ${accountBusy ? 'disabled' : ''}>🔄 Синхронизировать</button>
-      </div>
-
-      <div class="dialog-scroll" style="max-height:60vh;gap:10px">
-        <div class="acc-stat-grid">
-          <div class="acc-stat-tile">
-            <div class="acc-stat-val">✅ ${learnedValidCount} / ${items.length}</div>
-            <div class="acc-stat-lbl">Изучено структур (${learnedPct}%)</div>
-          </div>
-          <div class="acc-stat-tile">
-            <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
-            <div class="acc-stat-lbl">Пройдено в тренажёре</div>
-          </div>
-          <div class="acc-stat-tile">
-            <div class="acc-stat-val">📋 ${mistakes.size}</div>
-            <div class="acc-stat-lbl">В списке ошибок</div>
-          </div>
-          <div class="acc-stat-tile">
-            <div class="acc-stat-val">📚 ${customDecks.length}</div>
-            <div class="acc-stat-lbl">Колод (⭐ в избранном: ${favCnt})</div>
+      <div class="acc-page-wrap">
+        <div class="card">
+          ${msgHtml}
+          <div class="acc-profile-head">
+            <div>
+              <div style="font-weight:800;font-size:1.18rem;color:var(--accent-text)">👤 @${escapeHtml(authAccount.login)}</div>
+              <div style="font-size:0.84rem;color:var(--muted);margin-top:2px">${escapeHtml(syncLabel)}</div>
+            </div>
+            <div class="acc-head-actions">
+              <button type="button" class="btn btn-sm" onclick="syncAccountNow()" ${accountBusy ? 'disabled' : ''}>🔄 Синхронизировать</button>
+              <button type="button" class="btn btn-danger btn-sm" onclick="logoutAccount()" ${accountBusy ? 'disabled' : ''}>🚪 Выйти</button>
+            </div>
           </div>
         </div>
 
-        <div>
-          <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountSections=!showAccountSections;renderAccountModalBody()">
-            ${showAccountSections ? '▲ Скрыть прогресс по разделам' : '📊 Показать прогресс по всем 15 разделам'}
-          </button>
-          ${sectionsHtml}
+        <div class="card">
+          <div class="acc-section-head">
+            <h3 style="font-size:1.08rem">📚 Статистика тренажёра</h3>
+            <button type="button" class="pill-btn" onclick="switchTab('quiz')">Открыть тренажёр →</button>
+          </div>
+          <div class="acc-stat-grid">
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">✅ ${learnedValidCount} / ${items.length}</div>
+              <div class="acc-stat-lbl">Изучено структур (${learnedPct}%)</div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
+              <div class="acc-stat-lbl">Пройдено в тренажёре</div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">📋 ${mistakes.size}</div>
+              <div class="acc-stat-lbl">В списке ошибок</div>
+            </div>
+            <div class="acc-stat-tile">
+              <div class="acc-stat-val">📚 ${customDecks.length}</div>
+              <div class="acc-stat-lbl">Колод (⭐ в избранном: ${favCnt})</div>
+            </div>
+          </div>
+          <div style="margin-top:10px">
+            <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountSections=!showAccountSections;renderAccountModalBody()">
+              ${showAccountSections ? '▲ Скрыть прогресс по разделам' : '📊 Показать прогресс по всем 15 разделам'}
+            </button>
+            ${sectionsHtml}
+          </div>
         </div>
 
-        <div class="acc-divider">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
-            <span style="font-weight:800;font-size:0.95rem">🎫 Статистика билетов (1–${tStat.total})</span>
+        <div class="card">
+          <div class="acc-section-head">
+            <h3 style="font-size:1.08rem">🎫 Статистика билетов (1–${tStat.total})</h3>
             <button type="button" class="pill-btn" onclick="openTicketFromAccount(null)">Открыть билеты →</button>
           </div>
-          <div class="acc-ticket-bar" title="≥70%: ${tStat.pass} • 50–69%: ${tStat.warn} • <50%: ${tStat.err}" style="margin-bottom:8px">
+          <div class="acc-ticket-bar" title="≥70%: ${tStat.pass} • 50–69%: ${tStat.warn} • <50%: ${tStat.err}" style="margin-bottom:10px">
             <div class="acc-ticket-seg ok" style="width:${okW}%"></div>
             <div class="acc-ticket-seg warn" style="width:${warnW}%"></div>
             <div class="acc-ticket-seg err" style="width:${errW}%"></div>
@@ -3945,80 +3967,90 @@ function renderAccountModalBody() {
           </div>
           ${activeTicketBannerHtml}
           ${defaultsLineHtml}
-          <div style="margin-top:8px">
+          <div style="margin-top:10px">
             <button type="button" class="btn btn-sec btn-sm" style="width:100%" onclick="showAccountTickets=!showAccountTickets;renderAccountModalBody()">
               ${showAccountTickets ? '▲ Скрыть список билетов' : `🎫 Показать результаты по билетам (${tStat.entries.length})`}
             </button>
             ${ticketsDetailHtml}
           </div>
         </div>
-      </div>
 
-      <div class="acc-divider">
-        <div style="font-size:0.8rem;color:var(--muted);margin-bottom:8px">
-          Прогресс (структуры, билеты, папки, незавершённый билет, настройки и тема) автоматически сохраняется в облако и подтягивается на других устройствах.
-        </div>
-        <div class="row" style="gap:8px;justify-content:space-between">
-          <div style="display:flex;gap:6px;flex-wrap:wrap">
-            <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Скачать данные (.JSON)</button>
-            <label class="btn btn-sec btn-sm" style="cursor:pointer">
+        <div class="card">
+          <h3 style="font-size:1.05rem;margin-bottom:6px">💾 Резервная копия и автономная версия</h3>
+          <p style="font-size:0.88rem;color:var(--muted);margin-bottom:12px">
+            Прогресс (структуры, билеты, папки, незавершённый билет, настройки и тема) автоматически сохраняется в облако и подтягивается на других устройствах. Вы также можете сохранить или загрузить данные вручную либо скачать весь сайт со всеми фото в один файл <b>.html</b> для работы без интернета:
+          </p>
+          <div class="row" style="gap:8px">
+            <button type="button" class="btn btn-sec" onclick="exportProgressJson()">⬇️ Скачать данные (.JSON)</button>
+            <label class="btn btn-sec" style="cursor:pointer">
               📂 Загрузить данные (.JSON)
               <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
             </label>
+            <button type="button" class="btn btn-success" id="accountDownloadHtmlBtn" onclick="downloadStandaloneHtml(this)" ${isDownloadingStandaloneHtml ? 'disabled' : ''}>${isDownloadingStandaloneHtml ? '⏳ Загрузка всех разделов...' : '⬇️ Скачать сайт со всеми фото (.HTML)'}</button>
           </div>
-          <button type="button" class="btn btn-danger btn-sm" onclick="logoutAccount()" ${accountBusy ? 'disabled' : ''}>🚪 Выйти</button>
         </div>
       </div>
     `;
     return;
   }
 
-  if (title) title.textContent = '👤 Вход и синхронизация';
   const isReg = accountAuthTab === 'register';
   body.innerHTML = `
-    <p style="font-size:0.86rem;color:var(--muted)">
-      Войдите или создайте аккаунт, чтобы весь прогресс (структуры, ошибки, колоды, результаты и папки билетов, незавершённый билет, настройки по умолчанию и тема) синхронизировался между вашими устройствами.
-    </p>
-    <div class="acc-tabs">
-      <button type="button" class="acc-tab-btn ${!isReg ? 'active' : ''}" onclick="setAccountAuthTab('login')">Вход</button>
-      <button type="button" class="acc-tab-btn ${isReg ? 'active' : ''}" onclick="setAccountAuthTab('register')">Регистрация</button>
-    </div>
-    ${msgHtml}
-    <div>
-      <div class="acc-field">
-        <label for="accLoginInput">ЛОГИН (латиница, цифры, _ или -, от 3 символов)</label>
-        <input type="text" id="accLoginInput" value="${escapeHtml(accountDraftLogin)}" oninput="accountDraftLogin=this.value" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="например: John_Doe" onkeydown="if(event.key==='Enter'){const p=document.getElementById('accPassInput');if(p)p.focus();}">
-      </div>
-      <div class="acc-field">
-        <label for="accPassInput">ПАРОЛЬ (минимум 4 символа)</label>
-        <div class="pw-row">
-          <input type="password" id="accPassInput" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="Введите пароль..." onkeydown="if(event.key==='Enter'){${isReg ? "const c=document.getElementById('accPassConfirmInput');if(c)c.focus();" : 'submitAccountAuth();'}}">
-          <button type="button" class="btn btn-sec btn-sm" onclick="togglePwVis('accPassInput', this)" title="Показать/скрыть пароль">👁️</button>
+    <div class="acc-page-narrow">
+      <div class="card">
+        <div class="acc-section-head">
+          <h2 style="font-size:1.2rem">👤 Вход и синхронизация</h2>
+        </div>
+        <p style="font-size:0.88rem;color:var(--muted);margin-bottom:12px">
+          Войдите или создайте аккаунт, чтобы весь прогресс (структуры, ошибки, колоды, результаты и папки билетов, незавершённый билет, настройки по умолчанию и тема) синхронизировался между вашими устройствами.
+        </p>
+        <div class="acc-tabs" style="margin-bottom:12px">
+          <button type="button" class="acc-tab-btn ${!isReg ? 'active' : ''}" onclick="setAccountAuthTab('login')">Вход</button>
+          <button type="button" class="acc-tab-btn ${isReg ? 'active' : ''}" onclick="setAccountAuthTab('register')">Регистрация</button>
+        </div>
+        ${msgHtml}
+        <div>
+          <div class="acc-field">
+            <label for="accLoginInput">ЛОГИН (латиница, цифры, _ или -, от 3 символов)</label>
+            <input type="text" id="accLoginInput" value="${escapeHtml(accountDraftLogin)}" oninput="accountDraftLogin=this.value" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="например: John_Doe" onkeydown="if(event.key==='Enter'){const p=document.getElementById('accPassInput');if(p)p.focus();}">
+          </div>
+          <div class="acc-field">
+            <label for="accPassInput">ПАРОЛЬ (минимум 4 символа)</label>
+            <div class="pw-row">
+              <input type="password" id="accPassInput" autocomplete="${isReg ? 'new-password' : 'current-password'}" placeholder="Введите пароль..." onkeydown="if(event.key==='Enter'){${isReg ? "const c=document.getElementById('accPassConfirmInput');if(c)c.focus();" : 'submitAccountAuth();'}}">
+              <button type="button" class="btn btn-sec btn-sm" onclick="togglePwVis('accPassInput', this)" title="Показать/скрыть пароль">👁️</button>
+            </div>
+          </div>
+          ${isReg ? `
+          <div class="acc-field">
+            <label for="accPassConfirmInput">ПОВТОРИТЕ ПАРОЛЬ</label>
+            <div class="pw-row">
+              <input type="password" id="accPassConfirmInput" autocomplete="new-password" placeholder="Повторите пароль..." onkeydown="if(event.key==='Enter')submitAccountAuth()">
+              <button type="button" class="btn btn-sec btn-sm" onclick="togglePwVis('accPassConfirmInput', this)" title="Показать/скрыть пароль">👁️</button>
+            </div>
+          </div>
+          <div style="font-size:0.8rem;color:var(--muted);margin-bottom:12px">
+            Почта не требуется — запомните логин и пароль (или сохраните их в менеджере паролей браузера).
+          </div>` : ''}
+          <button type="button" class="btn ${isReg ? 'btn-success' : ''}" style="width:100%" id="accSubmitBtn" onclick="submitAccountAuth()" ${accountBusy ? 'disabled' : ''}>
+            ${accountBusy ? '⏳ Подождите...' : (isReg ? '✨ Создать аккаунт и сохранить прогресс' : '🔓 Войти и синхронизировать')}
+          </button>
         </div>
       </div>
-      ${isReg ? `
-      <div class="acc-field">
-        <label for="accPassConfirmInput">ПОВТОРИТЕ ПАРОЛЬ</label>
-        <div class="pw-row">
-          <input type="password" id="accPassConfirmInput" autocomplete="new-password" placeholder="Повторите пароль..." onkeydown="if(event.key==='Enter')submitAccountAuth()">
-          <button type="button" class="btn btn-sec btn-sm" onclick="togglePwVis('accPassConfirmInput', this)" title="Показать/скрыть пароль">👁️</button>
+
+      <div class="card">
+        <h3 style="font-size:1.02rem;margin-bottom:6px">💾 Данные без аккаунта и автономная версия</h3>
+        <p style="font-size:0.86rem;color:var(--muted);margin-bottom:12px">
+          Вы можете вручную скачать или загрузить файл со своим прогрессом, а также скачать весь сайт со всеми фотографиями в один файл <b>.html</b> — он будет открываться на телефоне и ПК без интернета.
+        </p>
+        <div class="row" style="gap:8px">
+          <button type="button" class="btn btn-sec" onclick="exportProgressJson()">⬇️ Скачать данные (.JSON)</button>
+          <label class="btn btn-sec" style="cursor:pointer">
+            📂 Загрузить данные (.JSON)
+            <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
+          </label>
+          <button type="button" class="btn btn-success" id="accountDownloadHtmlBtn" onclick="downloadStandaloneHtml(this)" ${isDownloadingStandaloneHtml ? 'disabled' : ''}>${isDownloadingStandaloneHtml ? '⏳ Загрузка всех разделов...' : '⬇️ Скачать сайт со всеми фото (.HTML)'}</button>
         </div>
-      </div>
-      <div style="font-size:0.78rem;color:var(--muted);margin-bottom:10px">
-        Почта не требуется — запомните логин и пароль (или сохраните их в менеджере паролей браузера).
-      </div>` : ''}
-      <button type="button" class="btn ${isReg ? 'btn-success' : ''}" style="width:100%" id="accSubmitBtn" onclick="submitAccountAuth()" ${accountBusy ? 'disabled' : ''}>
-        ${accountBusy ? '⏳ Подождите...' : (isReg ? '✨ Создать аккаунт и сохранить прогресс' : '🔓 Войти и синхронизировать')}
-      </button>
-    </div>
-    <div class="acc-divider">
-      <div style="font-size:0.8rem;font-weight:700;color:var(--muted);margin-bottom:6px">СОХРАНЕНИЕ ДАННЫХ БЕЗ АККАУНТА</div>
-      <div class="row" style="gap:8px">
-        <button type="button" class="btn btn-sec btn-sm" onclick="exportProgressJson()">⬇️ Скачать данные (.JSON)</button>
-        <label class="btn btn-sec btn-sm" style="cursor:pointer">
-          📂 Загрузить данные (.JSON)
-          <input type="file" accept=".json" style="display:none" onchange="importProgressJson(event)">
-        </label>
       </div>
     </div>
   `;
@@ -4372,7 +4404,7 @@ async function initDatabase() {
 
   if (!isVolunteerMode) {
     if (edTabBtn) edTabBtn.style.display = 'none';
-    if (cloudTabBtn) cloudTabBtn.textContent = 'Скачать сайт';
+    if (cloudTabBtn) cloudTabBtn.style.display = 'none';
     if (cloudCards[0]) cloudCards[0].style.display = 'none';
     if (cloudCards[2]) cloudCards[2].style.display = 'none';
     if (cloudCards[1]) cloudCards[1].querySelectorAll('.btn-sec').forEach(b => b.style.display = 'none');
@@ -4388,7 +4420,7 @@ async function initDatabase() {
     }
   } else {
     if (edTabBtn) edTabBtn.style.display = '';
-    if (cloudTabBtn) cloudTabBtn.textContent = 'Облако и Скачивание HTML';
+    if (cloudTabBtn) { cloudTabBtn.style.display = ''; cloudTabBtn.textContent = 'Облако и Скачивание HTML'; }
     if (cloudCards[0]) cloudCards[0].style.display = '';
     if (cloudCards[2]) cloudCards[2].style.display = '';
     if (cloudCards[1]) cloudCards[1].querySelectorAll('.btn-sec').forEach(b => b.style.display = '');
@@ -4570,16 +4602,25 @@ function switchTab(tab) {
 }
 
 function applySwitchTab(tab) {
+  const prevTab = activeTab;
   activeTab = tab;
-  ['quiz', 'tickets', 'editor', 'cloud'].forEach(t => {
+  if (tab !== 'account') lastNonAccountTab = tab;
+  ['quiz', 'tickets', 'editor', 'cloud', 'account'].forEach(t => {
     const el = document.getElementById('tab-' + t);
     if (el) el.classList.toggle('hidden', t !== tab);
-    const btn = document.querySelector(`.tab-btn[data-tab="${t}"]`);
+    const btn = document.querySelector(`[data-tab="${t}"]`);
     if (btn) btn.classList.toggle('active', t === tab);
   });
-  if (tab === 'quiz') startNextQuestion();
+  if (tab === 'quiz') {
+    const qBox = document.getElementById('quizContent');
+    if (!qBox || !qBox.innerHTML.trim() || prevTab === 'editor') startNextQuestion();
+  }
   if (tab === 'tickets') renderTicketsTab();
   if (tab === 'editor') renderEditorList();
+  if (tab === 'account') {
+    renderAccountModalBody();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  }
 }
 
 function scrollToTop() {
@@ -7858,7 +7899,7 @@ function renderQuizArena() {
 let quizSwipeSuppressClickUntil = 0;
 
 function isAnyModalOpen() {
-  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
+  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
     .some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -8161,7 +8202,6 @@ function setupInteractiveZoom() {
       const dp = document.getElementById('deckPickerModal');
       const dm = document.getElementById('decksModal');
       const lm = document.getElementById('learnedModal');
-      const am = document.getElementById('accountModal');
       const tw = document.getElementById('ticketWarningModal');
       const re = document.getElementById('randomExamModal');
       const tdp = document.getElementById('ticketDeckPickerModal');
@@ -8176,7 +8216,6 @@ function setupInteractiveZoom() {
       else if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
       else if (dm && !dm.classList.contains('hidden')) closeDecksModal();
       else if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
-      else if (am && !am.classList.contains('hidden')) closeAccountModal();
       else if (typeof pendingText !== 'undefined' && pendingText) cancelPendingText();
     } else if (!modal.classList.contains('hidden')) {
       if (e.key === 'ArrowLeft') stepZoomGallery(-1);
@@ -10330,19 +10369,21 @@ async function exportStaticSectionsZip() {
   }
 }
 
-async function downloadStandaloneHtml() {
-  const dlBtn = document.getElementById('downloadHtmlBtn');
+async function downloadStandaloneHtml(triggerBtn = null) {
+  if (isDownloadingStandaloneHtml) return;
+  isDownloadingStandaloneHtml = true;
+  const dlBtn = triggerBtn || document.getElementById('accountDownloadHtmlBtn') || document.getElementById('downloadHtmlBtn');
   const origText = dlBtn ? dlBtn.textContent : '';
-  if (staticManifest) {
-    if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Загрузка всех разделов...'; }
-    const st = await loadAllStaticSections();
-    if (dlBtn) { dlBtn.textContent = origText; dlBtn.disabled = false; }
-    if (st && st.failed > 0) {
-      if (!confirm(`Не удалось загрузить ${st.failed} из ${st.total} пакетов фото из-за сбоя сети. Скачать файл всё равно (часть фото будет отсутствовать)?`)) {
-        return;
+  try {
+    if (staticManifest) {
+      if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Загрузка всех разделов...'; }
+      const st = await loadAllStaticSections();
+      if (st && st.failed > 0) {
+        if (!confirm(`Не удалось загрузить ${st.failed} из ${st.total} пакетов фото из-за сбоя сети. Скачать файл всё равно (часть фото будет отсутствовать)?`)) {
+          return;
+        }
       }
     }
-  }
 
   const packed = {};
   for (const it of items) {
@@ -10354,16 +10395,16 @@ async function downloadStandaloneHtml() {
   const clone = document.documentElement.cloneNode(true);
   clone.removeAttribute('data-theme');
   clone.querySelectorAll('head script[src]').forEach(s => s.remove());
-  ['quizCategory', 'edCategory', 'structList', 'quizContent', 'ticketsContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'accountModalBody', 'ticketDecksModalBody', 'ticketDeckPickerList', 'randomExamModalBody'].forEach(id => {
+  ['quizCategory', 'edCategory', 'structList', 'quizContent', 'ticketsContent', 'accountPageContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'ticketDecksModalBody', 'ticketDeckPickerList', 'randomExamModalBody'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'accountModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
   const expAccBtn = clone.querySelector('#accountHeaderBtn');
-  if (expAccBtn) { expAccBtn.classList.remove('logged-in'); expAccBtn.textContent = '👤 Войти'; }
+  if (expAccBtn) { expAccBtn.classList.remove('logged-in', 'active'); expAccBtn.textContent = '👤 Войти'; }
   const expThemeBtn = clone.querySelector('#themeToggleBtn');
   if (expThemeBtn) { expThemeBtn.textContent = '🌙'; expThemeBtn.title = 'Включить тёмную тему'; }
   const expHideChip = clone.querySelector('#hideLearnedChip');
@@ -10383,10 +10424,10 @@ async function downloadStandaloneHtml() {
     if (el) el.textContent = '0';
   });
 
-  ['quiz', 'tickets', 'editor', 'cloud'].forEach(t => {
+  ['quiz', 'tickets', 'editor', 'cloud', 'account'].forEach(t => {
     const tabEl = clone.querySelector('#tab-' + t);
     if (tabEl) tabEl.classList.toggle('hidden', t !== 'quiz');
-    const btn = clone.querySelector(`.tab-btn[data-tab="${t}"]`);
+    const btn = clone.querySelector(`[data-tab="${t}"]`);
     if (btn) {
       btn.classList.toggle('active', t === 'quiz');
       btn.style.display = '';
@@ -10408,13 +10449,19 @@ async function downloadStandaloneHtml() {
   const regex = new RegExp('\\/\\*__DB_START__\\*\\/[\\s\\S]*?\\/\\*__DB_END__\\*\\/');
   htmlSource = '<!DOCTYPE html>\n' + htmlSource.replace(regex, () => replacement);
 
-  const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
-  const blobUrl = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = blobUrl;
-  a.download = 'index.html';
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+    const blob = new Blob([htmlSource], { type: 'text/html;charset=utf-8' });
+    const blobUrl = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = blobUrl;
+    a.download = 'index.html';
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(blobUrl), 10000);
+  } finally {
+    isDownloadingStandaloneHtml = false;
+    const curBtn = document.getElementById('accountDownloadHtmlBtn');
+    if (curBtn) { curBtn.disabled = false; curBtn.textContent = '⬇️ Скачать сайт со всеми фото (.HTML)'; }
+    if (dlBtn && dlBtn !== curBtn) { dlBtn.disabled = false; dlBtn.textContent = origText; }
+  }
 }
 
 function exportJsonBackup() {
