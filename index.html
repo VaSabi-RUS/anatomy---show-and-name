@@ -4817,10 +4817,6 @@ function commonSuffixLen(a, b) {
   return i;
 }
 
-function stripLatinParens(lat) {
-  return String(lat || '').replace(/\s*\([^)]*\)/g, '').replace(/\s+/g, ' ').trim();
-}
-
 function getLatinStructureInfo(lat) {
   const cleaned = (lat || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[^a-z\s]/g, ' ').trim();
   const words = cleaned ? cleaned.split(/\s+/) : [];
@@ -7297,29 +7293,14 @@ function renderTicketExamLatinStep() {
       : pickSmartLatinDistractors(it, 3);
     const opts = shuffleArray([it, ...distractors]);
 
-    const strippedMap = new Map();
-    const strippedCounts = new Map();
-    for (const o of opts) {
-      const sh = stripLatinParens(o.lat) || o.lat;
-      const k = sh.toLowerCase();
-      strippedMap.set(o.id, sh);
-      strippedCounts.set(k, (strippedCounts.get(k) || 0) + 1);
-    }
-    const getBtnLat = o => {
-      const sh = strippedMap.get(o.id) || o.lat;
-      return (strippedCounts.get(sh.toLowerCase()) > 1) ? o.lat : sh;
-    };
-
     container.innerHTML = `
       <div class="latin-box">
         <div style="font-weight:700">${isReverse ? 'Выберите верное название (русский + латынь)' : 'Этап 2 («Назови»): выберите верный латинский термин'}</div>
         <div class="mc-grid">
-          ${opts.map(o => {
-            const shownLat = getBtnLat(o);
-            return isReverse
-              ? `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--accent-text);font-size:0.88rem;margin-top:2px">${escapeHtml(shownLat)}</div></button>`
-              : `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')">${escapeHtml(shownLat)}</button>`;
-          }).join('')}
+          ${opts.map(o => isReverse
+            ? `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--accent-text);font-size:0.88rem;margin-top:2px">${escapeHtml(o.lat)}</div></button>`
+            : `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')">${escapeHtml(o.lat)}</button>`
+          ).join('')}
         </div>
         <div id="txLatinFeedback"></div>
       </div>
@@ -7415,7 +7396,6 @@ function submitTicketExamMC(id) {
   document.querySelectorAll('#txLatinContainer .mc-btn').forEach(b => { b.disabled = true; });
   if (rightBtn) {
     rightBtn.classList.add('correct');
-    restoreFullMcLabel(rightBtn, it);
   }
 
   const stepOk = id === it.id;
@@ -7440,8 +7420,7 @@ function submitTicketExamMC(id) {
   let html = '';
 
   if (stepOk && !ex.qWrong) {
-    const syn = it.lat.includes('(') ? `Полная форма: <b>${escapeHtml(it.lat)}</b>` : `<b>${escapeHtml(it.lat)}</b>`;
-    html = `<div class="feedback ok">✅ Верно! ${syn}</div>`;
+    html = `<div class="feedback ok">✅ Верно! <b>${escapeHtml(it.lat)}</b></div>`;
   } else if (stepOk && ex.qWrong) {
     html = `<div class="feedback warn">⚠️ Термин выбран верно (<b>${escapeHtml(it.lat)}</b>), но была ошибка на препарате.</div>`;
   } else {
@@ -8556,30 +8535,14 @@ function renderLatinStep() {
       : pickSmartLatinDistractors(currentQuizItem, 3);
     const opts = [currentQuizItem, ...distractors].sort(() => Math.random() - 0.5);
 
-    // Скрываем синонимы в скобках на кнопках (если после обрезки не возникает дублей среди 4 вариантов)
-    const strippedMap = new Map();
-    const strippedCounts = new Map();
-    for (const o of opts) {
-      const sh = stripLatinParens(o.lat) || o.lat;
-      const k = sh.toLowerCase();
-      strippedMap.set(o.id, sh);
-      strippedCounts.set(k, (strippedCounts.get(k) || 0) + 1);
-    }
-    const getBtnLat = o => {
-      const sh = strippedMap.get(o.id) || o.lat;
-      return (strippedCounts.get(sh.toLowerCase()) > 1) ? o.lat : sh;
-    };
-
     container.innerHTML = `
       <div class="latin-box">
         <div style="font-weight:700">${isReverse ? 'Выберите верное название (русский + латынь)' : 'Этап 2 («Назови»): выберите верный латинский термин'}</div>
         <div class="mc-grid">
-          ${opts.map(o => {
-            const shownLat = getBtnLat(o);
-            return isReverse
-              ? `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--accent-text);font-size:0.88rem;margin-top:2px">${escapeHtml(shownLat)}</div></button>`
-              : `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')">${escapeHtml(shownLat)}</button>`;
-          }).join('')}
+          ${opts.map(o => isReverse
+            ? `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--accent-text);font-size:0.88rem;margin-top:2px">${escapeHtml(o.lat)}</div></button>`
+            : `<button type="button" class="mc-btn" id="mc-${o.id}" onclick="checkLatinMC('${o.id}')">${escapeHtml(o.lat)}</button>`
+          ).join('')}
         </div>
         <div id="mcDontKnowWrap" style="margin-top:10px;text-align:center">
           <button type="button" class="btn btn-sec btn-sm" onclick="revealMcAnswer(true)">🤷 Не знаю</button>
@@ -8708,13 +8671,6 @@ function dontKnowLatinInput() {
   }
 }
 
-function restoreFullMcLabel(btn, item) {
-  if (!btn || !item) return;
-  const sub = btn.querySelector('.mc-lat-sub');
-  if (sub) sub.textContent = item.lat;
-  else btn.textContent = item.lat;
-}
-
 function overrideAsCorrect() {
   if (!currentQuizItem || (!lastAnswerWrong && !currentQuestionWrong)) return;
   if (currentQuestionRecorded) {
@@ -8752,7 +8708,6 @@ function revealMcAnswer(fromDontKnow = false) {
   const rightBtn = document.getElementById('mc-' + currentQuizItem.id);
   if (rightBtn) {
     rightBtn.classList.add('correct');
-    restoreFullMcLabel(rightBtn, currentQuizItem);
   }
   recordResult(false);
   const fb = document.getElementById('latinFeedback');
@@ -8767,10 +8722,7 @@ function revealMcAnswer(fromDontKnow = false) {
           <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         </div>`;
     } else {
-      const fullNote = currentQuizItem.lat.includes('(')
-        ? `<div class="feedback ok" style="margin-bottom:8px">Полное название: <b>${escapeHtml(currentQuizItem.lat)}</b></div>`
-        : '';
-      fb.innerHTML = `${fullNote}<div class="row" style="margin-top:10px">
+      fb.innerHTML = `<div class="row" style="margin-top:10px">
         <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         <button type="button" class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
       </div>`;
@@ -8790,19 +8742,15 @@ function checkLatinMC(id) {
     latinStepAnswered = true;
     document.querySelectorAll('#latinStepContainer .mc-btn').forEach(b => { b.disabled = true; });
     btn.classList.add('correct');
-    restoreFullMcLabel(btn, currentQuizItem);
     recordResult(true);
-    const hasSyn = currentQuizItem.lat.includes('(');
     if (currentQuestionWrong) {
-      const synPart = hasSyn ? ` (<b>${escapeHtml(currentQuizItem.lat)}</b>)` : '';
-      fb.innerHTML = `<div class="feedback warn">⚠️ Верно${synPart}, но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
+      fb.innerHTML = `<div class="feedback warn">⚠️ Верно, но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
         <div class="row" style="margin-top:10px">
           <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
           <button type="button" class="btn btn-warning" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
         </div>`;
     } else {
-      const synBox = hasSyn ? `<div class="feedback ok">✅ Верно! Полная форма: <b>${escapeHtml(currentQuizItem.lat)}</b></div>` : '';
-      fb.innerHTML = `${synBox}<div class="row" style="margin-top:10px">
+      fb.innerHTML = `<div class="row" style="margin-top:10px">
         <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
       </div>`;
