@@ -406,6 +406,7 @@
           </label>
           <button id="openDecksBtn" class="btn btn-sec btn-sm" onclick="openDecksModal()">📚 Колоды</button>
           <button id="openLearnedBtn" class="btn btn-sec btn-sm" onclick="openLearnedModal()">✅ Изучено (0)</button>
+          <button id="openUnseenBtn" class="btn btn-sec btn-sm" onclick="openUnseenModal()">👁️ Непройденные (0)</button>
           <button id="toggleMistakesDrawerBtn" class="btn btn-sec btn-sm" onclick="toggleMistakesDrawer()">📋 Ошибки (0)</button>
         </div>
       </div>
@@ -673,6 +674,17 @@
       <button class="btn btn-sec btn-sm" onclick="closeLearnedModal()">✕ Закрыть</button>
     </div>
     <div id="learnedModalBody"></div>
+  </div>
+</div>
+
+<!-- Список непройденных в тренажёре карточек -->
+<div id="unseenModal" class="dialog-modal hidden" onclick="if(event.target===this)closeUnseenModal()">
+  <div class="dialog-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+      <h3 style="font-size:1.12rem">👁️ Непройденные в тренажёре</h3>
+      <button type="button" class="btn btn-sec btn-sm" onclick="closeUnseenModal()">✕ Закрыть</button>
+    </div>
+    <div id="unseenModalBody"></div>
   </div>
 </div>
 
@@ -1952,6 +1964,7 @@ function saveRoundProgress() {
 
 function saveItemSeenCounts() {
   safeSetLS('anat_seen_counts_v1', JSON.stringify(itemSeenCounts));
+  updateUnseenBadge();
   markProgressDirty();
 }
 
@@ -2228,6 +2241,8 @@ let deckBuilderDeckId = null;
 let deckBuilderCat = 'ALL';
 let deckBuilderSearch = '';
 let learnedSearch = '';
+let unseenSearch = '';
+let unseenScope = 'pool'; // pool | all
 
 let firebaseUrl = ((typeof SAVED_FIREBASE_URL !== 'undefined' && SAVED_FIREBASE_URL) || safeGetLS('anat_fb_url', '') || '').trim().replace(/\/+$/, '');
 const _initStats = loadSessionStats();
@@ -3830,6 +3845,7 @@ function renderAccountModalBody() {
     const learnedValidCount = items.filter(i => learned.has(i.id)).length;
     const learnedPct = Math.round((learnedValidCount / totalCount) * 100);
     const seenTotal = items.filter(i => (itemSeenCounts[i.id] || 0) > 0).length;
+    const unseenTotal = Math.max(0, items.length - seenTotal);
     const favDeck = getDeckById('fav');
     const favCnt = favDeck ? favDeck.ids.length : 0;
     const cats = [...new Set(items.map(i => i.cat))];
@@ -3843,11 +3859,16 @@ function renderAccountModalBody() {
         ${cats.map(cat => {
           const catItems = items.filter(i => i.cat === cat);
           const catLearned = catItems.filter(i => learned.has(i.id)).length;
+          const catSeen = catItems.filter(i => (itemSeenCounts[i.id] || 0) > 0).length;
+          const catUnseen = Math.max(0, catItems.length - catSeen);
           const pct = catItems.length ? Math.round((catLearned / catItems.length) * 100) : 0;
           return `<div class="acc-cat-row">
-            <div style="display:flex;justify-content:space-between;gap:8px">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
               <span style="font-weight:600">${escapeHtml(cat)}</span>
-              <span style="color:var(--muted);font-weight:700">${catLearned} / ${catItems.length} (${pct}%)</span>
+              <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
+                <span style="color:var(--muted);font-weight:700">✅ ${catLearned}/${catItems.length} (${pct}%) • 👁️ ${catSeen}/${catItems.length}</span>
+                ${catUnseen > 0 ? `<button type="button" class="pill-btn" style="padding:2px 8px;font-size:0.74rem" data-cat="${escapeHtml(cat)}" onclick="openUnseenInBrowse(this.dataset.cat)">Непройд. (${catUnseen}) →</button>` : ''}
+              </span>
             </div>
             <div class="acc-cat-bar"><div class="acc-cat-bar-fill" style="width:${pct}%"></div></div>
           </div>`;
@@ -3918,7 +3939,10 @@ function renderAccountModalBody() {
             </div>
             <div class="acc-stat-tile">
               <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
-              <div class="acc-stat-lbl">Пройдено в тренажёре</div>
+              <div class="acc-stat-lbl" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
+                <span>Пройдено в тренажёре</span>
+                ${unseenTotal > 0 ? `<button type="button" class="ticket-reset-link" style="margin:0;font-weight:700" onclick="openUnseenInBrowse('ALL')">Непройденные (${unseenTotal}) →</button>` : ''}
+              </div>
             </div>
             <div class="acc-stat-tile">
               <div class="acc-stat-val">📋 ${mistakes.size}</div>
@@ -4390,6 +4414,7 @@ async function initDatabase() {
   syncHideLearnedUI();
   updateDecksBadge();
   updateLearnedBadge();
+  updateUnseenBadge();
   updateStatsUI();
   updateAccountHeaderUI();
   setupInteractiveZoom();
@@ -4493,6 +4518,7 @@ function populateCategorySelects() {
   updateMistakesOption();
   updateDecksBadge();
   updateLearnedBadge();
+  updateUnseenBadge();
 }
 
 function updateMistakesOption() {
@@ -5319,6 +5345,13 @@ function updateLearnedBadge() {
   if (btn) btn.textContent = `✅ Изучено (${cnt})`;
 }
 
+function updateUnseenBadge() {
+  const btn = document.getElementById('openUnseenBtn');
+  if (!btn) return;
+  const cnt = items.filter(i => !(itemSeenCounts[i.id] > 0)).length;
+  btn.textContent = `👁️ Непройденные (${cnt})`;
+}
+
 function toggleFavorite(itemId, e) {
   if (e) e.stopPropagation();
   const fav = getDeckById('fav');
@@ -5730,6 +5763,89 @@ function resetAllLearned() {
   startNextQuestion();
 }
 
+// Модалка непройденных в тренажёре карточек
+function openUnseenModal() {
+  const cat = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
+  unseenScope = cat === 'ALL' ? 'all' : 'pool';
+  renderUnseenModalBody();
+  document.getElementById('unseenModal').classList.remove('hidden');
+}
+
+function closeUnseenModal() {
+  document.getElementById('unseenModal').classList.add('hidden');
+}
+
+function setUnseenScope(scope) {
+  unseenScope = scope === 'all' ? 'all' : 'pool';
+  renderUnseenModalBody();
+}
+
+function openUnseenInBrowse(targetCat = null) {
+  closeUnseenModal();
+  const qSel = document.getElementById('quizCategory');
+  if (qSel && targetCat && [...qSel.options].some(o => o.value === targetCat)) {
+    qSel.value = targetCat;
+  }
+  const fSel = document.getElementById('quizFilter');
+  if (fSel) fSel.value = 'browse';
+  browseSubFilter = 'unseen';
+  if (activeTab !== 'quiz') applySwitchTab('quiz');
+  startNextQuestion();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
+function renderUnseenModalBody() {
+  const body = document.getElementById('unseenModalBody');
+  if (!body) return;
+  const catVal = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
+  const pool = getSelectedPoolItems();
+  const unseenInPool = pool.filter(i => !(itemSeenCounts[i.id] > 0));
+  const unseenAll = items.filter(i => !(itemSeenCounts[i.id] > 0));
+  const showScopeToggle = catVal !== 'ALL';
+  const browseTargetCat = (!showScopeToggle || unseenScope === 'all') ? 'ALL' : catVal;
+
+  body.innerHTML = `
+    <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
+      <span style="font-size:0.86rem;color:var(--muted)">Всего непройденных: <b>${unseenAll.length} из ${items.length}</b>${showScopeToggle ? ` • В текущем разделе/колоде: <b>${unseenInPool.length} из ${pool.length}</b>` : ''}</span>
+      ${unseenAll.length ? `<button type="button" class="btn btn-sm" data-cat="${escapeHtml(browseTargetCat)}" onclick="openUnseenInBrowse(this.dataset.cat)">🖼️ Открыть в атласе</button>` : ''}
+    </div>
+    ${showScopeToggle ? `
+      <div class="filter-pills" style="margin-bottom:8px">
+        <button type="button" class="filter-pill ${unseenScope === 'pool' ? 'active' : ''}" onclick="setUnseenScope('pool')">Текущий раздел (${unseenInPool.length})</button>
+        <button type="button" class="filter-pill ${unseenScope === 'all' ? 'active' : ''}" onclick="setUnseenScope('all')">Все разделы (${unseenAll.length})</button>
+      </div>
+    ` : ''}
+    ${unseenAll.length ? `<input type="text" id="unseenSearchInput" value="${escapeHtml(unseenSearch)}" placeholder="Поиск по непройденным (рус / лат)..." oninput="unseenSearch=this.value;renderUnseenListOnly()" style="margin-bottom:8px;padding:8px 10px">` : ''}
+    <div id="unseenListScroll" class="dialog-scroll"></div>
+  `;
+  renderUnseenListOnly();
+}
+
+function renderUnseenListOnly() {
+  const box = document.getElementById('unseenListScroll');
+  if (!box) return;
+  const catVal = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
+  const source = (catVal !== 'ALL' && unseenScope === 'pool') ? getSelectedPoolItems() : items;
+  const unseenList = source.filter(i => !(itemSeenCounts[i.id] > 0));
+  if (!unseenList.length) {
+    box.innerHTML = `<div style="text-align:center;padding:18px;color:var(--muted)">🎉 Все структуры здесь уже встречались в тренажёре!</div>`;
+    return;
+  }
+  const q = unseenSearch.toLowerCase().trim();
+  const shown = unseenList.filter(i => !q || i.ru.toLowerCase().includes(q) || i.lat.toLowerCase().includes(q));
+  if (!shown.length) {
+    box.innerHTML = `<div style="text-align:center;padding:16px;color:var(--muted)">По запросу ничего не найдено</div>`;
+    return;
+  }
+  const showCat = (catVal === 'ALL' || unseenScope === 'all' || catVal.startsWith('deck:'));
+  box.innerHTML = shown.map(it => `<div class="mistake-row">
+    <div style="flex:1;min-width:0">
+      <div><b>${escapeHtml(it.ru)}</b></div>
+      <div style="font-size:0.8rem;color:var(--muted);font-style:italic">${escapeHtml(it.lat)}${showCat ? ` <span style="font-style:normal">• ${escapeHtml(it.cat)}</span>` : ''}${itemHasPhoto(it) ? ' <span style="font-style:normal">• 📷</span>' : ''}</div>
+    </div>
+  </div>`).join('');
+}
+
 // === 4. ПРОСМОТР КАРТОЧЕК (АТЛАС) И ТРЕНАЖЕР ===
 function buildBrowseImgHtml(it) {
   const imgs = getItemImgs(it);
@@ -5775,6 +5891,8 @@ function renderBrowseMode(sectionPool) {
       <input type="text" id="browseSearchInput" value="${escapeHtml(browseSearch)}" placeholder="Поиск по русскому или латинскому названию..." oninput="browseSearch=this.value;updateBrowseGrid()" style="flex:1;min-width:210px">
       <div class="filter-pills">
         <button type="button" class="filter-pill ${browseSubFilter === 'all' ? 'active' : ''}" onclick="setBrowseSubFilter('all')">Все</button>
+        <button type="button" class="filter-pill ${browseSubFilter === 'unseen' ? 'active' : ''}" onclick="setBrowseSubFilter('unseen')">Непройденные</button>
+        <button type="button" class="filter-pill ${browseSubFilter === 'seen' ? 'active' : ''}" onclick="setBrowseSubFilter('seen')">Пройденные</button>
         <button type="button" class="filter-pill ${browseSubFilter === 'unlearned' ? 'active' : ''}" onclick="setBrowseSubFilter('unlearned')">Неизученные</button>
         <button type="button" class="filter-pill ${browseSubFilter === 'learned' ? 'active' : ''}" onclick="setBrowseSubFilter('learned')">Изученные</button>
         <button type="button" class="filter-pill ${browseSubFilter === 'fav' ? 'active' : ''}" onclick="setBrowseSubFilter('fav')">⭐ Избранное</button>
@@ -5799,6 +5917,8 @@ function updateBrowseGrid(explicitPool) {
   const q = browseSearch.toLowerCase().trim();
 
   const filtered = basePool.filter(i => {
+    if (browseSubFilter === 'unseen' && (itemSeenCounts[i.id] || 0) > 0) return false;
+    if (browseSubFilter === 'seen' && !(itemSeenCounts[i.id] > 0)) return false;
     if (browseSubFilter === 'unlearned' && learned.has(i.id)) return false;
     if (browseSubFilter === 'learned' && !learned.has(i.id)) return false;
     if (browseSubFilter === 'fav' && !isInDeck('fav', i.id)) return false;
@@ -7878,7 +7998,7 @@ function renderQuizArena() {
 let quizSwipeSuppressClickUntil = 0;
 
 function isAnyModalOpen() {
-  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
+  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unseenModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
     .some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -8181,6 +8301,7 @@ function setupInteractiveZoom() {
       const dp = document.getElementById('deckPickerModal');
       const dm = document.getElementById('decksModal');
       const lm = document.getElementById('learnedModal');
+      const unm = document.getElementById('unseenModal');
       const tw = document.getElementById('ticketWarningModal');
       const re = document.getElementById('randomExamModal');
       const tdp = document.getElementById('ticketDeckPickerModal');
@@ -8195,6 +8316,7 @@ function setupInteractiveZoom() {
       else if (dp && !dp.classList.contains('hidden')) closeDeckPickerModal();
       else if (dm && !dm.classList.contains('hidden')) closeDecksModal();
       else if (lm && !lm.classList.contains('hidden')) closeLearnedModal();
+      else if (unm && !unm.classList.contains('hidden')) closeUnseenModal();
       else if (typeof pendingText !== 'undefined' && pendingText) cancelPendingText();
     } else if (!modal.classList.contains('hidden')) {
       if (e.key === 'ArrowLeft') stepZoomGallery(-1);
@@ -10343,11 +10465,11 @@ async function downloadStandaloneHtml(triggerBtn = null) {
   const clone = document.documentElement.cloneNode(true);
   clone.removeAttribute('data-theme');
   clone.querySelectorAll('head script[src]').forEach(s => s.remove());
-  ['quizCategory', 'edCategory', 'structList', 'quizContent', 'ticketsContent', 'accountPageContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'ticketDecksModalBody', 'ticketDeckPickerList', 'randomExamModalBody'].forEach(id => {
+  ['quizCategory', 'edCategory', 'structList', 'quizContent', 'ticketsContent', 'accountPageContent', 'mistakesDrawer', 'mediaStrip', 'edPhotosBar', 'decksModalBody', 'deckPickerList', 'learnedModalBody', 'unseenModalBody', 'ticketDecksModalBody', 'ticketDeckPickerList', 'randomExamModalBody'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unseenModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
