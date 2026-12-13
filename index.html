@@ -368,7 +368,7 @@
     <div class="card">
       <div class="row">
         <div class="col">
-          <label style="font-size:0.82rem;font-weight:700;color:var(--muted)">РАЗДЕЛ АНАТОМИИ</label>
+          <label style="font-size:0.82rem;font-weight:700;color:var(--muted)">РАЗДЕЛ / СПИСОК</label>
           <select id="quizCategory" onchange="startNextQuestion()"></select>
         </div>
         <div class="col">
@@ -377,6 +377,7 @@
             <option value="browse">Просмотр карточек (атлас)</option>
             <option value="with_img">Назови и покажи</option>
             <option value="reverse">Обратный: 1 фото → вспомнить рус + лат</option>
+            <option value="unseen">Только непройденные (Назови и покажи)</option>
             <option value="mistakes">Работа над ошибками</option>
           </select>
         </div>
@@ -397,7 +398,7 @@
           <span>Верно: <b id="statCorrect">0</b></span>
           <span>Ошибок: <b id="statWrong">0</b></span>
           <span>С фото: <b id="statWithPhoto">0</b></span>
-          <span id="statRoundWrap" class="hidden" style="display:inline-flex;align-items:center;gap:4px">Круг: <b id="statRound">0 / 0</b> <button type="button" class="pill-btn" style="padding:1px 6px;font-size:0.72rem" onclick="resetCurrentRound()" title="Начать круг заново">↺</button></span>
+          <span id="statRoundWrap" class="hidden" style="display:inline-flex;align-items:center;gap:4px"><span id="statRoundTitle">Круг:</span> <b id="statRound">0 / 0</b> <button type="button" id="statRoundResetBtn" class="pill-btn" style="padding:1px 6px;font-size:0.72rem" onclick="resetCurrentRound()" title="Начать круг заново">↺</button></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
           <label class="toggle-chip" id="hideLearnedChip" title="Не показывать карточки, отмеченные как изученные">
@@ -2206,10 +2207,22 @@ function rollbackQuestionLatinConfusions(targetId) {
   saveLatinConfusions();
 }
 
+function isQuizMistakesMode() {
+  const cat = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
+  const filter = document.getElementById('quizFilter') ? document.getElementById('quizFilter').value : 'browse';
+  return filter === 'mistakes' || cat === 'sys:mistakes';
+}
+
+function isQuizUnseenMode() {
+  const cat = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
+  const filter = document.getElementById('quizFilter') ? document.getElementById('quizFilter').value : 'browse';
+  return filter === 'unseen' || cat === 'sys:unseen';
+}
+
 function scheduleDeferredRepeat(itemId) {
   if (!itemId || !roundScopeKey) return;
   const filter = document.getElementById('quizFilter').value;
-  if (filter === 'mistakes' || filter === 'browse') return;
+  if (filter === 'browse' || isQuizMistakesMode() || isQuizUnseenMode()) return;
   if (!deferredRepeats[roundScopeKey]) deferredRepeats[roundScopeKey] = [];
   const queue = deferredRepeats[roundScopeKey];
   if (queue.some(entry => entry.id === itemId)) return;
@@ -3408,12 +3421,23 @@ function applyProgressState(norm, ts, opts = {}) {
         refreshCardActionButtons(currentQuizItem.id);
         const rLbl = document.getElementById('statRound');
         if (rLbl) {
+          const isM = isQuizMistakesMode();
+          const isU = isQuizUnseenMode();
           let pool = getSelectedPoolItems();
-          if (filterVal === 'with_img' || filterVal === 'reverse') pool = pool.filter(itemHasPhoto);
-          else if (filterVal === 'mistakes') pool = pool.filter(i => mistakes.has(i.id));
-          if (hideLearned && filterVal !== 'mistakes') pool = pool.filter(i => !learned.has(i.id));
-          const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
-          rLbl.textContent = `${seenCount} / ${pool.length}`;
+          if (filterVal === 'mistakes') pool = pool.filter(i => mistakes.has(i.id));
+          if (filterVal === 'unseen') pool = pool.filter(i => !(itemSeenCounts[i.id] > 0));
+          if (isM) {
+            if (filterVal === 'reverse') pool = pool.filter(itemHasPhoto);
+          } else if (filterVal === 'with_img' || filterVal === 'reverse' || filterVal === 'unseen') {
+            pool = pool.filter(itemHasPhoto);
+          }
+          if (hideLearned && !isM) pool = pool.filter(i => !learned.has(i.id));
+          if (isU) {
+            rLbl.textContent = String(pool.length);
+          } else {
+            const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
+            rLbl.textContent = `${seenCount} / ${pool.length}`;
+          }
         }
       }
     }
@@ -3867,7 +3891,7 @@ function renderAccountModalBody() {
               <span style="font-weight:600">${escapeHtml(cat)}</span>
               <span style="display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap">
                 <span style="color:var(--muted);font-weight:700">✅ ${catLearned}/${catItems.length} (${pct}%) • 👁️ ${catSeen}/${catItems.length}</span>
-                ${catUnseen > 0 ? `<button type="button" class="pill-btn" style="padding:2px 8px;font-size:0.74rem" data-cat="${escapeHtml(cat)}" onclick="openUnseenInBrowse(this.dataset.cat)">Непройд. (${catUnseen}) →</button>` : ''}
+                ${catUnseen > 0 ? `<button type="button" class="pill-btn" style="padding:2px 8px;font-size:0.74rem" data-cat="${escapeHtml(cat)}" onclick="trainUnseen(this.dataset.cat)">▶ Учить непройд. (${catUnseen})</button>` : ''}
               </span>
             </div>
             <div class="acc-cat-bar"><div class="acc-cat-bar-fill" style="width:${pct}%"></div></div>
@@ -3939,14 +3963,18 @@ function renderAccountModalBody() {
             </div>
             <div class="acc-stat-tile">
               <div class="acc-stat-val">👁️ ${seenTotal} / ${items.length}</div>
-              <div class="acc-stat-lbl" style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
-                <span>Пройдено в тренажёре</span>
-                ${unseenTotal > 0 ? `<button type="button" class="ticket-reset-link" style="margin:0;font-weight:700" onclick="openUnseenInBrowse('ALL')">Непройденные (${unseenTotal}) →</button>` : ''}
-              </div>
+              <div class="acc-stat-lbl">Пройдено в тренажёре</div>
+              ${unseenTotal > 0 ? `<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:4px;font-size:0.78rem">
+                <button type="button" class="ticket-reset-link" style="margin:0;font-weight:700" onclick="trainUnseen('ALL')">▶ Учить непройденные (${unseenTotal})</button>
+                <button type="button" class="ticket-reset-link" style="margin:0" onclick="openUnseenInBrowse('ALL')">Атлас</button>
+              </div>` : ''}
             </div>
             <div class="acc-stat-tile">
               <div class="acc-stat-val">📋 ${mistakes.size}</div>
               <div class="acc-stat-lbl">В списке ошибок</div>
+              ${mistakes.size > 0 ? `<div style="margin-top:4px;font-size:0.78rem">
+                <button type="button" class="ticket-reset-link" style="margin:0;font-weight:700" onclick="trainMistakes()">▶ Учить ошибки</button>
+              </div>` : ''}
             </div>
             <div class="acc-stat-tile">
               <div class="acc-stat-val">📚 ${customDecks.length}</div>
@@ -4482,6 +4510,8 @@ function escapeHtml(s) {
 function getSelectedPoolItems() {
   const cat = document.getElementById('quizCategory').value;
   if (cat === 'ALL') return items.slice();
+  if (cat === 'sys:mistakes') return items.filter(i => mistakes.has(i.id));
+  if (cat === 'sys:unseen') return items.filter(i => !(itemSeenCounts[i.id] > 0));
   if (cat.startsWith('deck:')) {
     const deck = getDeckById(cat.slice(5));
     if (!deck) return [];
@@ -4505,7 +4535,13 @@ function populateCategorySelects() {
     return `<option value="deck:${escapeHtml(d.id)}">${icon} ${escapeHtml(d.name)} (${cnt})</option>`;
   }).join('');
 
+  const mistakesCnt = items.filter(i => mistakes.has(i.id)).length;
+  const unseenCnt = items.filter(i => !(itemSeenCounts[i.id] > 0)).length;
   qSel.innerHTML = `<option value="ALL">Все разделы (${items.length})</option>` +
+    `<optgroup label="Списки для повторения">` +
+      `<option value="sys:mistakes">📋 Список ошибок (${mistakesCnt})</option>` +
+      `<option value="sys:unseen">👁️ Непройденные в тренажёре (${unseenCnt})</option>` +
+    `</optgroup>` +
     `<optgroup label="Мои колоды">${decksHtml}</optgroup>` +
     `<optgroup label="Разделы анатомии">` +
     cats.map(c => `<option value="${escapeHtml(c)}">${escapeHtml(c)} (${items.filter(i => i.cat === c).length})</option>`).join('') +
@@ -4522,10 +4558,12 @@ function populateCategorySelects() {
 }
 
 function updateMistakesOption() {
-  const opt = document.querySelector('#quizFilter option[value="mistakes"]');
-  if (opt) opt.textContent = 'Работа над ошибками';
-  const btn = document.getElementById('toggleMistakesDrawerBtn');
   const cnt = items.length ? items.filter(i => mistakes.has(i.id)).length : mistakes.size;
+  const opt = document.querySelector('#quizFilter option[value="mistakes"]');
+  if (opt) opt.textContent = `Работа над ошибками (${cnt})`;
+  const catOpt = document.querySelector('#quizCategory option[value="sys:mistakes"]');
+  if (catOpt) catOpt.textContent = `📋 Список ошибок (${cnt})`;
+  const btn = document.getElementById('toggleMistakesDrawerBtn');
   if (btn) btn.textContent = `📋 Ошибки (${cnt})`;
   renderMistakesDrawer();
 }
@@ -4552,6 +4590,7 @@ function renderMistakesDrawer() {
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
       <b style="color:var(--mistakes-title)">Ошибки (${errItems.length}):</b>
       <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <button type="button" class="btn btn-success btn-sm" onclick="trainMistakes()">▶ Учить ошибки</button>
         <button class="btn btn-danger btn-sm" onclick="openClearMistakesModal()">🗑️ Очистить список ошибок</button>
         <button class="btn btn-sec btn-sm" onclick="toggleMistakesDrawer()">Скрыть</button>
       </div>
@@ -4583,6 +4622,20 @@ function updateMistakesList() {
   `).join('');
 }
 
+function trainMistakes() {
+  const d = document.getElementById('mistakesDrawer');
+  if (d) d.classList.add('hidden');
+  const qSel = document.getElementById('quizCategory');
+  if (qSel) qSel.value = 'sys:mistakes';
+  const fSel = document.getElementById('quizFilter');
+  if (fSel && (fSel.value === 'browse' || fSel.value === 'unseen')) {
+    fSel.value = 'with_img';
+  }
+  if (activeTab !== 'quiz') applySwitchTab('quiz');
+  startNextQuestion();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function removeSingleMistake(id) {
   mistakes.delete(id);
   for (const k of Object.keys(deferredRepeats)) {
@@ -4590,7 +4643,7 @@ function removeSingleMistake(id) {
   }
   saveMistakes();
   updateMistakesOption();
-  if (document.getElementById('quizFilter').value === 'mistakes') startNextQuestion();
+  if (isQuizMistakesMode()) startNextQuestion();
 }
 
 function openClearMistakesModal() {
@@ -4613,7 +4666,7 @@ function clearAllMistakes() {
   saveSessionStats();
   saveMistakes();
   updateStatsUI();
-  if (document.getElementById('quizFilter').value === 'mistakes') startNextQuestion();
+  if (isQuizMistakesMode()) startNextQuestion();
 }
 
 function switchTab(tab) {
@@ -5346,10 +5399,13 @@ function updateLearnedBadge() {
 }
 
 function updateUnseenBadge() {
-  const btn = document.getElementById('openUnseenBtn');
-  if (!btn) return;
   const cnt = items.filter(i => !(itemSeenCounts[i.id] > 0)).length;
-  btn.textContent = `👁️ Непройденные (${cnt})`;
+  const btn = document.getElementById('openUnseenBtn');
+  if (btn) btn.textContent = `👁️ Непройденные (${cnt})`;
+  const catOpt = document.querySelector('#quizCategory option[value="sys:unseen"]');
+  if (catOpt) catOpt.textContent = `👁️ Непройденные в тренажёре (${cnt})`;
+  const fOpt = document.querySelector('#quizFilter option[value="unseen"]');
+  if (fOpt) fOpt.textContent = `Только непройденные (${cnt})`;
 }
 
 function toggleFavorite(itemId, e) {
@@ -5766,7 +5822,7 @@ function resetAllLearned() {
 // Модалка непройденных в тренажёре карточек
 function openUnseenModal() {
   const cat = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
-  unseenScope = cat === 'ALL' ? 'all' : 'pool';
+  unseenScope = (cat === 'ALL' || cat === 'sys:unseen' || cat === 'sys:mistakes') ? 'all' : 'pool';
   renderUnseenModalBody();
   document.getElementById('unseenModal').classList.remove('hidden');
 }
@@ -5794,20 +5850,43 @@ function openUnseenInBrowse(targetCat = null) {
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 
+function trainUnseen(targetCat = 'ALL') {
+  closeUnseenModal();
+  const qSel = document.getElementById('quizCategory');
+  const fSel = document.getElementById('quizFilter');
+  const isAll = !targetCat || targetCat === 'ALL' || targetCat === 'sys:unseen';
+  if (isAll) {
+    if (qSel) qSel.value = 'sys:unseen';
+    if (fSel && (fSel.value === 'browse' || fSel.value === 'mistakes' || fSel.value === 'unseen')) {
+      fSel.value = 'with_img';
+    }
+  } else {
+    if (qSel && [...qSel.options].some(o => o.value === targetCat)) qSel.value = targetCat;
+    if (fSel) fSel.value = 'unseen';
+  }
+  if (activeTab !== 'quiz') applySwitchTab('quiz');
+  startNextQuestion();
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+
 function renderUnseenModalBody() {
   const body = document.getElementById('unseenModalBody');
   if (!body) return;
   const catVal = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
-  const pool = getSelectedPoolItems();
+  const showScopeToggle = catVal !== 'ALL' && catVal !== 'sys:unseen' && catVal !== 'sys:mistakes';
+  const pool = showScopeToggle ? getSelectedPoolItems() : items;
   const unseenInPool = pool.filter(i => !(itemSeenCounts[i.id] > 0));
   const unseenAll = items.filter(i => !(itemSeenCounts[i.id] > 0));
-  const showScopeToggle = catVal !== 'ALL';
   const browseTargetCat = (!showScopeToggle || unseenScope === 'all') ? 'ALL' : catVal;
+  const activeCount = (!showScopeToggle || unseenScope === 'all') ? unseenAll.length : unseenInPool.length;
 
   body.innerHTML = `
     <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px">
       <span style="font-size:0.86rem;color:var(--muted)">Всего непройденных: <b>${unseenAll.length} из ${items.length}</b>${showScopeToggle ? ` • В текущем разделе/колоде: <b>${unseenInPool.length} из ${pool.length}</b>` : ''}</span>
-      ${unseenAll.length ? `<button type="button" class="btn btn-sm" data-cat="${escapeHtml(browseTargetCat)}" onclick="openUnseenInBrowse(this.dataset.cat)">🖼️ Открыть в атласе</button>` : ''}
+      ${activeCount > 0 ? `<div style="display:flex;gap:6px;flex-wrap:wrap">
+        <button type="button" class="btn btn-success btn-sm" data-cat="${escapeHtml(browseTargetCat)}" onclick="trainUnseen(this.dataset.cat)">▶ Учить непройденные</button>
+        <button type="button" class="btn btn-sec btn-sm" data-cat="${escapeHtml(browseTargetCat)}" onclick="openUnseenInBrowse(this.dataset.cat)">🖼️ В атлас</button>
+      </div>` : ''}
     </div>
     ${showScopeToggle ? `
       <div class="filter-pills" style="margin-bottom:8px">
@@ -5825,7 +5904,8 @@ function renderUnseenListOnly() {
   const box = document.getElementById('unseenListScroll');
   if (!box) return;
   const catVal = document.getElementById('quizCategory') ? document.getElementById('quizCategory').value : 'ALL';
-  const source = (catVal !== 'ALL' && unseenScope === 'pool') ? getSelectedPoolItems() : items;
+  const isRegularPool = catVal !== 'ALL' && catVal !== 'sys:unseen' && catVal !== 'sys:mistakes';
+  const source = (isRegularPool && unseenScope === 'pool') ? getSelectedPoolItems() : items;
   const unseenList = source.filter(i => !(itemSeenCounts[i.id] > 0));
   if (!unseenList.length) {
     box.innerHTML = `<div style="text-align:center;padding:18px;color:var(--muted)">🎉 Все структуры здесь уже встречались в тренажёре!</div>`;
@@ -7653,33 +7733,64 @@ async function startNextQuestion() {
     return;
   }
 
-  if (filter === 'with_img' || filter === 'reverse') {
-    pool = pool.filter(itemHasPhoto);
-  } else if (filter === 'mistakes') {
+  const isMistakesMode = (filter === 'mistakes' || cat === 'sys:mistakes');
+  const isUnseenMode = (filter === 'unseen' || cat === 'sys:unseen');
+
+  if (filter === 'mistakes') {
     pool = pool.filter(i => mistakes.has(i.id));
+  }
+  if (filter === 'unseen') {
+    pool = pool.filter(i => !(itemSeenCounts[i.id] > 0));
+  }
+
+  const totalBeforePhotoFilter = pool.length;
+  if (isMistakesMode) {
+    if (filter === 'reverse') pool = pool.filter(itemHasPhoto);
+  } else if (filter === 'with_img' || filter === 'reverse' || filter === 'unseen') {
+    pool = pool.filter(itemHasPhoto);
   }
 
   const totalBeforeLearnedFilter = pool.length;
-  if (hideLearned && filter !== 'mistakes') {
+  if (hideLearned && !isMistakesMode) {
     pool = pool.filter(i => !learned.has(i.id));
   }
 
   if (!pool.length) {
     currentQuizItem = null;
     if (rWrap) rWrap.classList.add('hidden');
-    if (filter === 'mistakes') {
-      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
-        <h3>Список ошибок пуст!</h3>
-        <p style="margin:8px 0 14px">Вы разобрали все свои ошибки.</p>
-        <button class="btn" onclick="document.getElementById('quizFilter').value='with_img';startNextQuestion()">Перейти к тренажеру</button>
-      </div>`;
+    if (isMistakesMode) {
+      if (filter === 'reverse' && totalBeforePhotoFilter > 0) {
+        box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+          <h3>В списке ошибок нет карточек с фото для обратного режима</h3>
+          <p style="margin:8px 0 14px">Осталось ошибок без фото: ${totalBeforePhotoFilter}. Их можно разобрать в обычном режиме.</p>
+          <button class="btn" onclick="document.getElementById('quizFilter').value='with_img';startNextQuestion()">Перейти в «Назови и покажи»</button>
+        </div>`;
+      } else {
+        box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+          <h3>Список ошибок пуст!</h3>
+          <p style="margin:8px 0 14px">Вы разобрали все свои ошибки.</p>
+          <button class="btn" onclick="if(document.getElementById('quizCategory').value==='sys:mistakes')document.getElementById('quizCategory').value='ALL';document.getElementById('quizFilter').value='with_img';startNextQuestion()">Перейти к тренажеру</button>
+        </div>`;
+      }
     } else if (hideLearned && totalBeforeLearnedFilter > 0) {
       box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
         <h3>🎉 Все карточки здесь уже изучены!</h3>
-        <p style="margin:8px 0 14px">Вы отметили изученными все ${totalBeforeLearnedFilter} карточек в этом разделе/колоде.</p>
+        <p style="margin:8px 0 14px">Вы отметили изученными все ${totalBeforeLearnedFilter} карточек в этом списке.</p>
         <div class="row" style="justify-content:center">
           <button class="btn" onclick="resetLearnedInCurrentPool()">🔄 Сбросить «Изучено» здесь</button>
           <button class="btn btn-sec" onclick="toggleHideLearned(false)">👁️ Показать изученные</button>
+        </div>
+      </div>`;
+    } else if (isUnseenMode) {
+      const noPhotoMsg = totalBeforePhotoFilter > 0
+        ? `Остались только структуры без фото (${totalBeforePhotoFilter}) — их можно посмотреть в атласе.`
+        : `Вы уже встречали в тренажёре все структуры из этого списка.`;
+      box.innerHTML = `<div style="text-align:center;padding:24px;color:var(--muted)">
+        <h3>🎉 Все карточки с фото здесь уже пройдены!</h3>
+        <p style="margin:8px 0 14px">${noPhotoMsg}</p>
+        <div class="row" style="justify-content:center">
+          <button class="btn" onclick="if(document.getElementById('quizCategory').value==='sys:unseen')document.getElementById('quizCategory').value='ALL';document.getElementById('quizFilter').value='with_img';startNextQuestion()">▶ Учить все карточки</button>
+          ${totalBeforePhotoFilter > 0 ? `<button class="btn btn-sec" onclick="document.getElementById('quizFilter').value='browse';browseSubFilter='unseen';startNextQuestion()">🖼️ Открыть в атласе</button>` : ''}
         </div>
       </div>`;
     } else if (cat.startsWith('deck:')) {
@@ -7716,7 +7827,7 @@ async function startNextQuestion() {
   let chosenFromDeferredId = null;
   let needRoundReset = false;
   // 1. Проверяем, не пора ли вернуть ошибочную карточку на отложенный повтор внутри круга (через 4-7 ходов)
-  if (filter !== 'mistakes' && pool.length >= 4 && Array.isArray(deferredRepeats[scopeKey]) && deferredRepeats[scopeKey].length) {
+  if (!isMistakesMode && !isUnseenMode && pool.length >= 4 && Array.isArray(deferredRepeats[scopeKey]) && deferredRepeats[scopeKey].length) {
     const poolById = new Map(pool.map(i => [i.id, i]));
     const dueEntry = deferredRepeats[scopeKey].find(entry => entry.dueAt <= quizStepCounter && poolById.has(entry.id) && entry.id !== prevId);
     if (dueEntry) {
@@ -7838,10 +7949,20 @@ async function startNextQuestion() {
   questionAddedLatinConfusions = [];
 
   if (rWrap) {
-    const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
     rWrap.classList.remove('hidden');
+    const rTitle = document.getElementById('statRoundTitle');
     const rLbl = document.getElementById('statRound');
-    if (rLbl) rLbl.textContent = `${seenCount} / ${pool.length}`;
+    const rReset = document.getElementById('statRoundResetBtn');
+    if (isUnseenMode) {
+      if (rTitle) rTitle.textContent = 'Осталось непройденных:';
+      if (rLbl) rLbl.textContent = String(pool.length);
+      if (rReset) rReset.classList.add('hidden');
+    } else {
+      const seenCount = pool.filter(i => seenInRound.has(i.id)).length;
+      if (rTitle) rTitle.textContent = 'Круг:';
+      if (rLbl) rLbl.textContent = `${seenCount} / ${pool.length}`;
+      if (rReset) rReset.classList.remove('hidden');
+    }
   }
 
   stageShowPassed = !currentQuizItem.img;
@@ -8803,7 +8924,7 @@ function overrideAsCorrect() {
   lastAnswerWrong = false;
   currentQuestionRecorded = true;
   cancelDeferredRepeat(currentQuizItem.id);
-  const isMistakesMode = document.getElementById('quizFilter').value === 'mistakes';
+  const isMistakesMode = isQuizMistakesMode();
   if (isMistakesMode) {
     mistakes.delete(currentQuizItem.id);
     clearPersonalConfusion(currentQuizItem.id);
@@ -8941,7 +9062,7 @@ function recordResult(isOk) {
       statCorrect++;
       currentQuestionRecorded = true;
     }
-    if (document.getElementById('quizFilter').value === 'mistakes') {
+    if (isQuizMistakesMode()) {
       mistakes.delete(currentQuizItem.id);
       clearPersonalConfusion(currentQuizItem.id);
     }
