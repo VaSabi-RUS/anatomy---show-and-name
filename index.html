@@ -2025,6 +2025,22 @@ function saveTicketExamDefaults() {
 
 const OVERRIDE_BTN_TITLE = 'Кнопка предназначена для случаев, когда вы знали правильный ответ, но случайно нажали не туда, опечатались или ввели синоним';
 const OVERRIDE_HINT_HTML = '<div class="override-hint">💡 Кнопка «Засчитать» — для случаев, когда вы знали ответ, но опечатались, ввели синоним или случайно нажали не туда.</div>';
+let lastAnswerSubmitAt = 0;
+let lastQuizWrongInputSnap = null;
+
+function focusNextBtnSafely(btnId) {
+  lastAnswerSubmitAt = Date.now();
+  setTimeout(() => {
+    const btn = document.getElementById(btnId);
+    if (btn && !btn.disabled) btn.focus();
+  }, 60);
+}
+
+function guardNextBtnKeydown(e) {
+  if ((e.key === 'Enter' || e.key === ' ') && (e.repeat || Date.now() - lastAnswerSubmitAt < 350)) {
+    e.preventDefault();
+  }
+}
 
 function sanitizeTicketAnswerRecord(a) {
   if (!a || typeof a !== 'object' || Array.isArray(a) || a.empty) return null;
@@ -4012,10 +4028,13 @@ function renderAccountModalBody() {
           const scorePill = e.tier
             ? `<span class="ticket-score-pill ${e.tier}">${e.best}/${e.total} (${e.pct}%)</span>`
             : `<span class="ticket-score-pill">не решался</span>`;
-          return `<button type="button" class="acc-ticket-row" onclick="openTicketFromAccount(${e.num})">
+          return `<div class="acc-ticket-row" role="button" tabindex="0" onclick="openTicketFromAccount(${e.num})" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openTicketFromAccount(${e.num});}">
             <span style="font-weight:700">Билет №${e.num}${e.learned ? ' ✅' : ''}</span>
-            ${scorePill}
-          </button>`;
+            <span style="display:inline-flex;align-items:center;gap:6px">
+              ${scorePill}
+              ${e.tier ? `<button type="button" class="pill-btn" style="padding:2px 7px;font-size:0.72rem" onclick="resetSingleTicketResult(${e.num}, event)" title="Сбросить статистику по билету №${e.num}">↺</button>` : ''}
+            </span>
+          </div>`;
         }).join('') : `<div style="text-align:center;padding:12px;color:var(--muted);font-size:0.86rem">Пока нет решённых или изученных билетов</div>`}
       </div>
     ` : '';
@@ -6354,6 +6373,7 @@ function buildTicketActionsHtml(num) {
   const isFav = isTicketInDeck('fav', num);
   const isLr = ticketLearned.has(String(num));
   const folderCnt = getTicketCustomDecksCount(num);
+  const hasStats = Boolean(ticketResults[String(num)] && ticketResults[String(num)].total > 0);
   const favTxt = isFav ? '⭐ В избранном' : '☆ В избранное';
   const foldTxt = folderCnt > 0 ? `📁 Папки (${folderCnt})` : '📁 В папку';
   const lrTxt = isLr ? '✅ Билет изучен' : '○ Отметить изученным';
@@ -6361,6 +6381,7 @@ function buildTicketActionsHtml(num) {
     <button type="button" class="pill-btn ${isFav ? 'fav-on' : ''}" data-tact-fav="${num}" onclick="toggleTicketFavorite(${num}, event)">${favTxt}</button>
     <button type="button" class="pill-btn ${folderCnt > 0 ? 'deck-on' : ''}" data-tact-deck="${num}" onclick="openTicketDeckPicker(${num}, event)">${foldTxt}</button>
     <button type="button" class="pill-btn ${isLr ? 'learned-on' : ''}" data-tact-lr="${num}" onclick="toggleTicketLearned(${num}, event)">${lrTxt}</button>
+    ${hasStats ? `<button type="button" class="pill-btn" data-tact-reset="${num}" onclick="resetSingleTicketResult(${num}, event)" title="Сбросить результат по билету №${num}">↺ Сбросить статистику</button>` : ''}
   `;
 }
 
@@ -6965,6 +6986,22 @@ function setTicketViewMode(mode) {
   safeSetLS('anat_ticket_view_v1', ticketViewMode);
   markProgressDirty();
   if (selectedTicketNum !== null && !activeTicketExam) renderSingleTicketView(selectedTicketNum);
+}
+
+function resetSingleTicketResult(num, e) {
+  if (e) e.stopPropagation();
+  const n = Number(num);
+  const key = String(n);
+  if (!ticketResults[key]) return;
+  if (!confirm(`Сбросить статистику по билету №${n}?`)) return;
+  delete ticketResults[key];
+  if (activeTicketExam && activeTicketExam.num === n) {
+    activeTicketExam.prevTicketBest = 0;
+    activeTicketExam.statsReset = true;
+  }
+  saveTicketResults();
+  if (activeTab === 'tickets') renderTicketsTab();
+  if (activeTab === 'account') renderAccountModalBody();
 }
 
 function resetAllTicketResults() {
@@ -7600,9 +7637,9 @@ function renderTicketExamLatinStep() {
         <div class="latin-box">
           <div style="font-weight:700;margin-bottom:8px">Введите название на русском и латинском</div>
           <div style="display:flex;flex-direction:column;gap:8px">
-            <input type="text" id="txRuInput" placeholder="Русское название..." onkeydown="if(event.key==='Enter'){const l=document.getElementById('txLatinInput');if(l&&!l.value.trim())l.focus();else submitTicketExamInput(false);}">
+            <input type="text" id="txRuInput" placeholder="Русское название..." onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();const l=document.getElementById('txLatinInput');if(l&&!l.value.trim())l.focus();else submitTicketExamInput(false);}">
             <div class="row">
-              <input type="text" id="txLatinInput" placeholder="Латинское название..." onkeydown="if(event.key==='Enter')submitTicketExamInput(false)" style="flex:1;min-width:180px">
+              <input type="text" id="txLatinInput" placeholder="Латинское название..." onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();submitTicketExamInput(false);}" style="flex:1;min-width:180px">
               <button type="button" class="btn" id="txSubmitBtn" onclick="submitTicketExamInput(false)">Ответить</button>
               <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">Пропустить</button>
             </div>
@@ -7616,7 +7653,7 @@ function renderTicketExamLatinStep() {
         <div class="latin-box">
           <div style="font-weight:700;margin-bottom:8px">Этап 2 («Назови»): введите латинское название</div>
           <div class="row">
-            <input type="text" id="txLatinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter')submitTicketExamInput(false)" style="flex:1;min-width:180px">
+            <input type="text" id="txLatinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();submitTicketExamInput(false);}" style="flex:1;min-width:180px">
             <button type="button" class="btn" id="txSubmitBtn" onclick="submitTicketExamInput(false)">Ответить</button>
             <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">Пропустить</button>
           </div>
@@ -7746,14 +7783,13 @@ function submitTicketExamInput(isSkip) {
 
   const canOverride = !(stepOk && !ex.qWrong);
   html += `<div class="row" style="margin-top:10px">
-    <button type="button" class="btn" id="txNextBtn" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
+    <button type="button" class="btn" id="txNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
     ${canOverride ? `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideTicketExamAnswer()">✔️ Мой ответ был верным (засчитать)</button>` : ''}
   </div>${canOverride ? OVERRIDE_HINT_HTML : ''}`;
 
   ex.latinFeedbackHtml = html;
   if (fb) fb.innerHTML = html;
-  const nextBtn = document.getElementById('txNextBtn');
-  if (nextBtn) nextBtn.focus();
+  focusNextBtnSafely('txNextBtn');
 }
 
 function submitTicketExamMC(id) {
@@ -7828,12 +7864,13 @@ function submitTicketExamMC(id) {
 
   const canOverride = !(stepOk && !ex.qWrong);
   html += `<div class="row" style="margin-top:10px">
-    <button type="button" class="btn" id="txNextBtn" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
+    <button type="button" class="btn" id="txNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
     ${canOverride ? `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideTicketExamAnswer()">✔️ Мой ответ был верным (засчитать)</button>` : ''}
   </div>${canOverride ? OVERRIDE_HINT_HTML : ''}`;
 
   ex.latinFeedbackHtml = html;
   if (fb) fb.innerHTML = html;
+  focusNextBtnSafely('txNextBtn');
 }
 
 function buildSummaryPhotoThumbHtml(item, imgIdx, boxCls, labelText, subCaption) {
@@ -7878,7 +7915,7 @@ function overrideTicketSummaryItem(qIdx) {
     updateStatsUI();
   }
 
-  if (!ex.onlyMistakes) {
+  if (!ex.onlyMistakes && !ex.statsReset) {
     const key = String(ex.num);
     const total = ex.ids.length;
     const okCnt = ex.results.filter(r => r === true).length;
@@ -7962,6 +7999,7 @@ function renderTicketExamSummary() {
         <div class="feedback ${tInfo.tier}" style="margin-top:0;margin-bottom:12px;text-align:center">
           <div style="font-size:1.15rem;font-weight:800">🎫 ${titleStr}</div>
           <div style="font-size:1.45rem;font-weight:800;margin-top:4px">${okCnt} / ${total} (${tInfo.pct}%)</div>
+          ${ex.statsReset ? `<div style="font-size:0.8rem;font-weight:600;margin-top:4px;opacity:0.9">↺ Статистика по этому билету сброшена</div>` : ''}
         </div>
 
         <div class="ticket-actions-bar" style="justify-content:center;margin-bottom:14px">
@@ -9092,6 +9130,7 @@ function isRussianInputMatch(userInput, targetRu) {
 function renderLatinStep() {
   const container = document.getElementById('latinStepContainer');
   if (!container || !currentQuizItem || !stageShowPassed || latinStepAnswered) return;
+  lastQuizWrongInputSnap = null;
   const mode = document.getElementById('latinMode').value;
   const isReverse = document.getElementById('quizFilter').value === 'reverse';
 
@@ -9101,10 +9140,10 @@ function renderLatinStep() {
         <div class="latin-box">
           <div style="font-weight:700;margin-bottom:8px">Введите название на русском и латинском</div>
           <div style="display:flex;flex-direction:column;gap:8px">
-            <input type="text" id="ruInput" placeholder="Русское название (например: Тело позвонка)" onkeydown="if(event.key==='Enter'){const l=document.getElementById('latinInput');if(l&&!l.value.trim())l.focus();else checkLatinInput();}">
+            <input type="text" id="ruInput" placeholder="Русское название (например: Тело позвонка)" onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();const l=document.getElementById('latinInput');if(l&&!l.value.trim())l.focus();else checkLatinInput(true);}">
             <div class="row">
-              <input type="text" id="latinInput" placeholder="Латинское название (например: Corpus vertebrae)" onkeydown="if(event.key==='Enter')checkLatinInput()" style="flex:1;min-width:180px">
-              <button type="button" class="btn" id="checkLatinBtn" onclick="checkLatinInput()">Проверить</button>
+              <input type="text" id="latinInput" placeholder="Латинское название (например: Corpus vertebrae)" onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();checkLatinInput(true);}" style="flex:1;min-width:180px">
+              <button type="button" class="btn" id="checkLatinBtn" onclick="checkLatinInput(false)">Проверить</button>
               <button type="button" class="btn btn-sec" id="dontKnowLatinBtn" onclick="dontKnowLatinInput()">🤷 Не знаю</button>
             </div>
           </div>
@@ -9117,8 +9156,8 @@ function renderLatinStep() {
         <div class="latin-box">
           <div style="font-weight:700;margin-bottom:8px">Этап 2 («Назови»): введите название на латинском</div>
           <div class="row">
-            <input type="text" id="latinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter')checkLatinInput()" style="flex:1;min-width:180px">
-            <button type="button" class="btn" id="checkLatinBtn" onclick="checkLatinInput()">Проверить</button>
+            <input type="text" id="latinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();checkLatinInput(true);}" style="flex:1;min-width:180px">
+            <button type="button" class="btn" id="checkLatinBtn" onclick="checkLatinInput(false)">Проверить</button>
             <button type="button" class="btn btn-sec" id="dontKnowLatinBtn" onclick="dontKnowLatinInput()">🤷 Не знаю</button>
           </div>
           <div id="latinFeedback"></div>
@@ -9157,13 +9196,30 @@ function renderLatinStep() {
   }
 }
 
-function checkLatinInput() {
+function checkLatinInput(fromEnter = false) {
   if (latinStepAnswered) return;
   const inp = document.getElementById('latinInput');
   if (!inp) return;
   const isReverse = document.getElementById('quizFilter').value === 'reverse';
   const ruInp = document.getElementById('ruInput');
   const chkBtn = document.getElementById('checkLatinBtn');
+  const curLat = inp.value.trim();
+  const curRu = (isReverse && ruInp) ? ruInp.value.trim() : '';
+
+  if (!curLat && (!isReverse || !curRu)) {
+    if (isReverse && ruInp) ruInp.focus();
+    else inp.focus();
+    return;
+  }
+
+  const curSnap = `${curRu}|${curLat}`;
+  if (fromEnter && lastQuizWrongInputSnap !== null && lastQuizWrongInputSnap === curSnap) {
+    if (Date.now() - lastAnswerSubmitAt >= 350) {
+      lastQuizWrongInputSnap = null;
+      startNextQuestion();
+    }
+    return;
+  }
 
   const latOk = isLatinInputMatch(inp.value, currentQuizItem.lat);
   const fb = document.getElementById('latinFeedback');
@@ -9173,6 +9229,7 @@ function checkLatinInput() {
 
     if (ruOk && latOk) {
       latinStepAnswered = true;
+      lastQuizWrongInputSnap = null;
       inp.disabled = true;
       if (ruInp) ruInp.disabled = true;
       if (chkBtn) chkBtn.disabled = true;
@@ -9182,25 +9239,28 @@ function checkLatinInput() {
       if (currentQuestionWrong) {
         fb.innerHTML = `<div class="feedback warn">⚠️ Верно (<b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i>), но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
           <div class="row" style="margin-top:10px">
-            <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
-            <button class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
+            <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+            <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
           </div>${OVERRIDE_HINT_HTML}`;
       } else {
         fb.innerHTML = `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i></div>
           <div class="row" style="margin-top:10px">
-            <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
-            ${!learned.has(currentQuizItem.id) ? `<button class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
+            <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+            ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
           </div>`;
       }
+      focusNextBtnSafely('quizNextBtn');
     } else {
+      lastQuizWrongInputSnap = curSnap;
+      lastAnswerSubmitAt = Date.now();
       recordResult(false);
       fb.innerHTML = `<div class="feedback err">
           <div>${ruOk ? '✅' : '❌'} Русский: <b>${escapeHtml(currentQuizItem.ru)}</b></div>
           <div>${latOk ? '✅' : '❌'} Латынь: <b>${escapeHtml(currentQuizItem.lat)}</b></div>
         </div>
         <div class="row" style="margin-top:10px">
-          <button class="btn" onclick="startNextQuestion()">Дальше ➔</button>
-          <button class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
+          <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Дальше ➔</button>
+          <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
         </div>${OVERRIDE_HINT_HTML}`;
     }
     return;
@@ -9208,6 +9268,7 @@ function checkLatinInput() {
 
   if (latOk) {
     latinStepAnswered = true;
+    lastQuizWrongInputSnap = null;
     inp.disabled = true;
     if (chkBtn) chkBtn.disabled = true;
     const dkBtn = document.getElementById('dontKnowLatinBtn');
@@ -9216,22 +9277,25 @@ function checkLatinInput() {
     if (currentQuestionWrong) {
       fb.innerHTML = `<div class="feedback warn">⚠️ Верно (<b>${escapeHtml(currentQuizItem.lat)}</b>), но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
         <div class="row" style="margin-top:10px">
-          <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
-          <button class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
+          <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+          <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
         </div>${OVERRIDE_HINT_HTML}`;
     } else {
       fb.innerHTML = `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.lat)}</b> (${escapeHtml(currentQuizItem.ru)})</div>
         <div class="row" style="margin-top:10px">
-          <button class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
-          ${!learned.has(currentQuizItem.id) ? `<button class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
+          <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+          ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
         </div>`;
     }
+    focusNextBtnSafely('quizNextBtn');
   } else {
+    lastQuizWrongInputSnap = curSnap;
+    lastAnswerSubmitAt = Date.now();
     recordResult(false);
     fb.innerHTML = `<div class="feedback err">❌ Не совпало. Эталон в базе: <b>${escapeHtml(currentQuizItem.lat)}</b></div>
       <div class="row" style="margin-top:10px">
-        <button class="btn" onclick="startNextQuestion()">Дальше ➔</button>
-        <button class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
+        <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Дальше ➔</button>
+        <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
       </div>${OVERRIDE_HINT_HTML}`;
   }
 }
@@ -9239,6 +9303,7 @@ function checkLatinInput() {
 function dontKnowLatinInput() {
   if (latinStepAnswered || !currentQuizItem) return;
   latinStepAnswered = true;
+  lastQuizWrongInputSnap = null;
   const inp = document.getElementById('latinInput');
   const ruInp = document.getElementById('ruInput');
   const chkBtn = document.getElementById('checkLatinBtn');
@@ -9258,14 +9323,15 @@ function dontKnowLatinInput() {
         <div>Латынь: <i><b>${escapeHtml(currentQuizItem.lat)}</b></i></div>
       </div>
       <div class="row" style="margin-top:10px">
-        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
       </div>`;
   } else {
     fb.innerHTML = `<div class="feedback warn">📖 Ответ: <b>${escapeHtml(currentQuizItem.lat)}</b> (карточка добавлена в ошибки)</div>
       <div class="row" style="margin-top:10px">
-        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
       </div>`;
   }
+  focusNextBtnSafely('quizNextBtn');
 }
 
 function overrideAsCorrect() {
@@ -9316,14 +9382,15 @@ function revealMcAnswer(fromDontKnow = false) {
         : `<b>${escapeHtml(currentQuizItem.lat)}</b>`;
       fb.innerHTML = `<div class="feedback warn">📖 Ответ: ${ansHtml} (карточка добавлена в ошибки)</div>
         <div class="row" style="margin-top:10px">
-          <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+          <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         </div>`;
     } else {
       fb.innerHTML = `<div class="row" style="margin-top:10px">
-        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
       </div>${OVERRIDE_HINT_HTML}`;
     }
+    focusNextBtnSafely('quizNextBtn');
   }
 }
 
@@ -9343,15 +9410,16 @@ function checkLatinMC(id) {
     if (currentQuestionWrong) {
       fb.innerHTML = `<div class="feedback warn">⚠️ Верно, но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>
         <div class="row" style="margin-top:10px">
-          <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+          <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
           <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideAsCorrect()">✔️ Мой ответ был верным (засчитать)</button>
         </div>${OVERRIDE_HINT_HTML}`;
     } else {
       fb.innerHTML = `<div class="row" style="margin-top:10px">
-        <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+        <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
         ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
       </div>`;
     }
+    focusNextBtnSafely('quizNextBtn');
   } else {
     btn.classList.add('wrong');
     btn.disabled = true;
