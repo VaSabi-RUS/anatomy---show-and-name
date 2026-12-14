@@ -2050,6 +2050,7 @@ function sanitizeTicketAnswerRecord(a) {
     hadImgChoice: Boolean(a.hadImgChoice),
     correctImgIdx: Math.max(0, parseInt(a.correctImgIdx, 10) || 0),
     imgOk: a.imgOk === true ? true : (a.imgOk === false ? false : null),
+    imgSkipped: Boolean(a.imgSkipped),
     imgOverridden: Boolean(a.imgOverridden),
     pickedImgId: a.pickedImgId ? String(a.pickedImgId) : '',
     pickedImgIdx: Math.max(0, parseInt(a.pickedImgIdx, 10) || 0),
@@ -2087,6 +2088,7 @@ function serializeActiveTicketExam(ex = activeTicketExam) {
         hadImgChoice: clean.hadImgChoice,
         correctImgIdx: clean.correctImgIdx,
         imgOk: clean.imgOk === true ? 1 : (clean.imgOk === false ? 0 : -1),
+        imgSkipped: clean.imgSkipped,
         imgOverridden: clean.imgOverridden,
         pickedImgId: clean.pickedImgId,
         pickedImgIdx: clean.pickedImgIdx,
@@ -2196,6 +2198,7 @@ function hydrateActiveTicketExam(raw) {
     correctImgIdx: 0,
     pickedImgId: null,
     pickedImgIdx: 0,
+    imgSkipped: false,
     imgOverridden: false,
     stageShowPassed: false,
     qWrong: false,
@@ -7162,6 +7165,7 @@ function startTicketExam(num, customIds = null, isOnlyMistakes = false) {
     correctImgIdx: 0,
     pickedImgId: null,
     pickedImgIdx: 0,
+    imgSkipped: false,
     imgOverridden: false,
     stageShowPassed: false,
     qWrong: false,
@@ -7310,6 +7314,7 @@ async function loadTicketExamQuestion(qIdx) {
   ex.correctImgIdx = getPreferredPhotoIdx(chosenItem);
   ex.pickedImgId = null;
   ex.pickedImgIdx = 0;
+  ex.imgSkipped = false;
   ex.imgOverridden = false;
   ex.wasInMistakesBefore = mistakes.has(chosenItem.id);
   ex.addedImgConfId = null;
@@ -7486,7 +7491,21 @@ function renderTicketExamArena() {
 
 function buildTicketExamImgFeedbackHtml() {
   const ex = activeTicketExam;
-  if (!ex || !ex.stageShowPassed || !ex.qWrong) return '';
+  if (!ex || !ex.item) return '';
+  if (!ex.stageShowPassed) {
+    if (ex.item.img && ex.choices.length > 1) {
+      return `<div class="row" style="justify-content:center;margin-bottom:14px">
+        <button type="button" class="btn btn-sec" onclick="dontKnowTicketExamImage()">🤷 Не знаю</button>
+      </div>`;
+    }
+    return '';
+  }
+  if (!ex.qWrong) return '';
+  if (ex.imgSkipped) {
+    return `<div class="feedback warn" style="margin-top:0;margin-bottom:14px;text-align:center">
+      <div>📖 Нажато «Не знаю» — правильный препарат выделен зелёным (засчитано в ошибки). Теперь назовите латинский термин.</div>
+    </div>`;
+  }
   const pickedIt = ex.wrongImgId ? items.find(i => i.id === ex.wrongImgId) : null;
   const pickedNote = pickedIt ? ` (вы выбрали: «${escapeHtml(pickedIt.ru)}»)` : '';
   const overrideBlock = !ex.latinAnswered
@@ -7496,6 +7515,35 @@ function buildTicketExamImgFeedbackHtml() {
     <div>❌ Неверный препарат${pickedNote} — правильный выделен зелёным. Теперь назовите латинский термин.</div>
     ${overrideBlock}
   </div>`;
+}
+
+function dontKnowTicketExamImage() {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item || ex.stageShowPassed) return;
+  ex.stageShowPassed = true;
+  const rightChoice = ex.choicePhotoSrc.get(ex.item.id) || { idx: getPreferredPhotoIdx(ex.item) };
+  ex.hadImgChoice = true;
+  ex.correctImgIdx = rightChoice.idx || 0;
+  ex.pickedImgId = '';
+  ex.pickedImgIdx = 0;
+  ex.imgSkipped = true;
+  ex.imgOverridden = false;
+  ex.qWrong = true;
+  ex.wrongImgId = null;
+  ex.results[ex.idx] = false;
+
+  const rightEl = document.getElementById('tx-choice-' + ex.item.id);
+  if (rightEl) rightEl.classList.add('correct');
+
+  mistakes.add(ex.item.id);
+  saveMistakes();
+  updateStatsUI();
+
+  const fb = document.getElementById('txImgFeedback');
+  if (fb) fb.innerHTML = buildTicketExamImgFeedbackHtml();
+  const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+  if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+  renderTicketExamLatinStep();
 }
 
 function rollbackTicketConfusionsForItem(tid, imgConfId, latConfId, latConfIsImg) {
@@ -7533,6 +7581,7 @@ function overrideTicketExamImageMistake() {
   if (!ex || !ex.item || !ex.qWrong || ex.latinAnswered) return;
   ex.qWrong = false;
   ex.wrongImgId = null;
+  ex.imgSkipped = false;
   ex.imgOverridden = true;
   ex.results[ex.idx] = undefined;
   rollbackTicketExamConfusions(ex);
@@ -7553,6 +7602,7 @@ function overrideTicketExamAnswer() {
   if (!ex || !ex.item || !ex.latinAnswered) return;
   ex.qWrong = false;
   ex.wrongImgId = null;
+  ex.imgSkipped = false;
   ex.results[ex.idx] = true;
   if (Array.isArray(ex.answers) && ex.answers[ex.idx]) {
     ex.answers[ex.idx].overridden = true;
@@ -7595,6 +7645,7 @@ function selectTicketExamImageChoice(id, e) {
   ex.correctImgIdx = rightChoice.idx || 0;
   ex.pickedImgId = id;
   ex.pickedImgIdx = pickedChoice.idx || 0;
+  ex.imgSkipped = false;
   ex.imgOverridden = false;
 
   const rightEl = document.getElementById('tx-choice-' + ex.item.id);
@@ -7615,6 +7666,9 @@ function selectTicketExamImageChoice(id, e) {
     if (fb) fb.innerHTML = buildTicketExamImgFeedbackHtml();
     const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
     if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+  } else {
+    const fb = document.getElementById('txImgFeedback');
+    if (fb) fb.innerHTML = '';
   }
   renderTicketExamLatinStep();
 }
@@ -7641,7 +7695,7 @@ function renderTicketExamLatinStep() {
             <div class="row">
               <input type="text" id="txLatinInput" placeholder="Латинское название..." onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();submitTicketExamInput(false);}" style="flex:1;min-width:180px">
               <button type="button" class="btn" id="txSubmitBtn" onclick="submitTicketExamInput(false)">Ответить</button>
-              <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">Пропустить</button>
+              <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">🤷 Не знаю</button>
             </div>
           </div>
           <div id="txLatinFeedback"></div>
@@ -7655,7 +7709,7 @@ function renderTicketExamLatinStep() {
           <div class="row">
             <input type="text" id="txLatinInput" placeholder="Например: m. biceps brachii или Corpus vertebrae..." onkeydown="if(event.key==='Enter'){if(event.repeat)return;event.preventDefault();submitTicketExamInput(false);}" style="flex:1;min-width:180px">
             <button type="button" class="btn" id="txSubmitBtn" onclick="submitTicketExamInput(false)">Ответить</button>
-            <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">Пропустить</button>
+            <button type="button" class="btn btn-sec" id="txSkipBtn" onclick="submitTicketExamInput(true)">🤷 Не знаю</button>
           </div>
           <div id="txLatinFeedback"></div>
         </div>
@@ -7676,6 +7730,9 @@ function renderTicketExamLatinStep() {
             ? `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')" style="font-style:normal"><div>${escapeHtml(o.ru)}</div><div class="mc-lat-sub" style="font-style:italic;color:var(--accent-text);font-size:0.88rem;margin-top:2px">${escapeHtml(o.lat)}</div></button>`
             : `<button type="button" class="mc-btn" id="tx-mc-${o.id}" onclick="submitTicketExamMC('${o.id}')">${escapeHtml(o.lat)}</button>`
           ).join('')}
+        </div>
+        <div id="txMcDontKnowWrap" style="margin-top:10px;text-align:center">
+          <button type="button" class="btn btn-sec btn-sm" onclick="dontKnowTicketExamMC()">🤷 Не знаю</button>
         </div>
         <div id="txLatinFeedback"></div>
       </div>
@@ -7738,6 +7795,7 @@ function submitTicketExamInput(isSkip) {
     hadImgChoice: Boolean(ex.hadImgChoice),
     correctImgIdx: ex.hadImgChoice ? (ex.correctImgIdx || 0) : (ex.photoIdx || 0),
     imgOk: ex.hadImgChoice ? !ex.qWrong : null,
+    imgSkipped: Boolean(ex.imgSkipped),
     imgOverridden: Boolean(ex.imgOverridden),
     pickedImgId: ex.hadImgChoice ? (ex.pickedImgId || '') : '',
     pickedImgIdx: ex.hadImgChoice ? (ex.pickedImgIdx || 0) : 0,
@@ -7765,10 +7823,10 @@ function submitTicketExamInput(isSkip) {
   if (stepOk && !ex.qWrong) {
     html = `<div class="feedback ok">✅ Верно! <i><b>${escapeHtml(it.lat)}</b></i>${isReverse ? ` (${escapeHtml(it.ru)})` : ''}</div>`;
   } else if (stepOk && ex.qWrong) {
-    html = `<div class="feedback warn">⚠️ Латынь верна (<i><b>${escapeHtml(it.lat)}</b></i>), но была ошибка на выборе препарата.</div>`;
+    html = `<div class="feedback warn">⚠️ Латынь верна (<i><b>${escapeHtml(it.lat)}</b></i>), но ${ex.imgSkipped ? 'на этапе выбора препарата было нажато «Не знаю»' : 'была ошибка на выборе препарата'}.</div>`;
   } else if (isReverse) {
     if (isSkip) {
-      html = `<div class="feedback err">📖 Пропущено. Правильный ответ: <b>${escapeHtml(it.ru)}</b> — <i><b>${escapeHtml(it.lat)}</b></i></div>`;
+      html = `<div class="feedback warn">📖 Нажато «Не знаю» (засчитано в ошибки). Правильный ответ: <b>${escapeHtml(it.ru)}</b> — <i><b>${escapeHtml(it.lat)}</b></i></div>`;
     } else {
       html = `<div class="feedback err">
         <div>${ruOk ? '✅' : '❌'} Русский: <b>${escapeHtml(it.ru)}</b>${!ruOk ? ` <span style="font-weight:400">(ваш ответ: «${escapeHtml(typedRu || '—')}»)</span>` : ''}</div>
@@ -7776,12 +7834,12 @@ function submitTicketExamInput(isSkip) {
       </div>`;
     }
   } else if (isSkip) {
-    html = `<div class="feedback err">📖 Пропущено. Правильный ответ: <i><b>${escapeHtml(it.lat)}</b></i></div>`;
+    html = `<div class="feedback warn">📖 Нажато «Не знаю» (засчитано в ошибки). Правильный ответ: <i><b>${escapeHtml(it.lat)}</b></i></div>`;
   } else {
     html = `<div class="feedback err">❌ Неверно (ваш ответ: «${escapeHtml(typedLat)}»). Правильный ответ: <i><b>${escapeHtml(it.lat)}</b></i></div>`;
   }
 
-  const canOverride = !(stepOk && !ex.qWrong);
+  const canOverride = !isSkip && !(stepOk && !ex.qWrong);
   html += `<div class="row" style="margin-top:10px">
     <button type="button" class="btn" id="txNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
     ${canOverride ? `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideTicketExamAnswer()">✔️ Мой ответ был верным (засчитать)</button>` : ''}
@@ -7801,6 +7859,8 @@ function submitTicketExamMC(id) {
   const rightBtn = document.getElementById('tx-mc-' + it.id);
   const pickedMcItem = items.find(x => x.id === id);
 
+  const dkWrap = document.getElementById('txMcDontKnowWrap');
+  if (dkWrap) dkWrap.classList.add('hidden');
   document.querySelectorAll('#txLatinContainer .mc-btn').forEach(b => { b.disabled = true; });
   if (rightBtn) {
     rightBtn.classList.add('correct');
@@ -7826,6 +7886,7 @@ function submitTicketExamMC(id) {
     hadImgChoice: Boolean(ex.hadImgChoice),
     correctImgIdx: ex.hadImgChoice ? (ex.correctImgIdx || 0) : (ex.photoIdx || 0),
     imgOk: ex.hadImgChoice ? !ex.qWrong : null,
+    imgSkipped: Boolean(ex.imgSkipped),
     imgOverridden: Boolean(ex.imgOverridden),
     pickedImgId: ex.hadImgChoice ? (ex.pickedImgId || '') : '',
     pickedImgIdx: ex.hadImgChoice ? (ex.pickedImgIdx || 0) : 0,
@@ -7853,7 +7914,7 @@ function submitTicketExamMC(id) {
   if (stepOk && !ex.qWrong) {
     html = `<div class="feedback ok">✅ Верно! <i><b>${escapeHtml(it.lat)}</b></i>${isReverse ? ` (${escapeHtml(it.ru)})` : ''}</div>`;
   } else if (stepOk && ex.qWrong) {
-    html = `<div class="feedback warn">⚠️ Термин выбран верно (<i><b>${escapeHtml(it.lat)}</b></i>), но была ошибка на препарате.</div>`;
+    html = `<div class="feedback warn">⚠️ Термин выбран верно (<i><b>${escapeHtml(it.lat)}</b></i>), но ${ex.imgSkipped ? 'на этапе выбора препарата было нажато «Не знаю»' : 'была ошибка на препарате'}.</div>`;
   } else if (isReverse) {
     const pickedStr = pickedMcItem ? ` (выбрано: «${escapeHtml(pickedMcItem.ru)}» — <i>${escapeHtml(pickedMcItem.lat)}</i>)` : '';
     html = `<div class="feedback err">❌ Неверно${pickedStr}. Правильный ответ: <b>${escapeHtml(it.ru)}</b> — <i><b>${escapeHtml(it.lat)}</b></i></div>`;
@@ -7867,6 +7928,59 @@ function submitTicketExamMC(id) {
     <button type="button" class="btn" id="txNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
     ${canOverride ? `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideTicketExamAnswer()">✔️ Мой ответ был верным (засчитать)</button>` : ''}
   </div>${canOverride ? OVERRIDE_HINT_HTML : ''}`;
+
+  ex.latinFeedbackHtml = html;
+  if (fb) fb.innerHTML = html;
+  focusNextBtnSafely('txNextBtn');
+}
+
+function dontKnowTicketExamMC() {
+  const ex = activeTicketExam;
+  if (!ex || !ex.item || ex.latinAnswered) return;
+  const it = ex.item;
+  const isReverse = ticketExamMode === 'reverse' && Boolean(it.img);
+  const dkWrap = document.getElementById('txMcDontKnowWrap');
+  if (dkWrap) dkWrap.classList.add('hidden');
+  document.querySelectorAll('#txLatinContainer .mc-btn').forEach(b => { b.disabled = true; });
+  const rightBtn = document.getElementById('tx-mc-' + it.id);
+  if (rightBtn) rightBtn.classList.add('correct');
+
+  const ansRecord = {
+    mode: isReverse ? 'reverse' : 'with_img',
+    latMode: 'mc',
+    hadImgChoice: Boolean(ex.hadImgChoice),
+    correctImgIdx: ex.hadImgChoice ? (ex.correctImgIdx || 0) : (ex.photoIdx || 0),
+    imgOk: ex.hadImgChoice ? !ex.qWrong : null,
+    imgSkipped: Boolean(ex.imgSkipped),
+    imgOverridden: Boolean(ex.imgOverridden),
+    pickedImgId: ex.hadImgChoice ? (ex.pickedImgId || '') : '',
+    pickedImgIdx: ex.hadImgChoice ? (ex.pickedImgIdx || 0) : 0,
+    latOk: false,
+    ruOk: false,
+    stepOk: false,
+    skipped: true,
+    ruTyped: '',
+    latTyped: '',
+    pickedMcId: '',
+    overridden: false,
+    wasInMistakesBefore: Boolean(ex.wasInMistakesBefore),
+    addedImgConfId: ex.addedImgConfId || '',
+    addedLatConfId: '',
+    addedLatConfIsImg: false
+  };
+
+  finalizeTicketExamQuestion(false, ansRecord);
+
+  const isLast = ex.idx + 1 >= ex.ids.length;
+  const nextLabel = isLast ? 'Итоги билета ➔' : 'Следующий вопрос ➔';
+  const fb = document.getElementById('txLatinFeedback');
+  const rightAnsHtml = isReverse
+    ? `<b>${escapeHtml(it.ru)}</b> — <i><b>${escapeHtml(it.lat)}</b></i>`
+    : `<i><b>${escapeHtml(it.lat)}</b></i>`;
+  const html = `<div class="feedback warn">📖 Нажато «Не знаю» (засчитано в ошибки). Правильный ответ: ${rightAnsHtml}</div>
+    <div class="row" style="margin-top:10px">
+      <button type="button" class="btn" id="txNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
+    </div>`;
 
   ex.latinFeedbackHtml = html;
   if (fb) fb.innerHTML = html;
@@ -8027,32 +8141,39 @@ function renderTicketExamSummary() {
 
             let userAnswerLines = '';
             if (ans) {
-              if (ans.latMode === 'mc') {
+              if (ans.hadImgChoice && ans.imgSkipped) {
+                userAnswerLines += `<div><span style="color:var(--muted)">Выбор препарата:</span> <span class="tx-ans-wrong">нажато «Не знаю»</span></div>`;
+              }
+              if (ans.skipped) {
+                userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ:</span> <span class="tx-ans-wrong">нажато «Не знаю»</span></div>`;
+              } else if (ans.latMode === 'mc') {
                 const pickedMc = ans.pickedMcId ? byId.get(ans.pickedMcId) : null;
                 const cls = ans.stepOk ? 'tx-ans-ok' : 'tx-ans-wrong';
                 const txt = pickedMc
                   ? (isRev ? `${escapeHtml(pickedMc.ru)} — <i>${escapeHtml(pickedMc.lat)}</i>` : `<i>${escapeHtml(pickedMc.lat)}</i>`)
                   : '—';
-                userAnswerLines = `<div><span style="color:var(--muted)">Ваш ответ:</span> <span class="${cls}">${txt}</span></div>`;
-              } else if (ans.skipped) {
-                userAnswerLines = `<div><span style="color:var(--muted)">Ваш ответ:</span> <span class="tx-ans-wrong">пропущено</span></div>`;
+                userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ:</span> <span class="${cls}">${txt}</span></div>`;
               } else if (isRev) {
                 const ruCls = ans.ruOk ? 'tx-ans-ok' : 'tx-ans-wrong';
                 const latCls = ans.latOk ? 'tx-ans-ok' : 'tx-ans-wrong';
-                userAnswerLines = `
+                userAnswerLines += `
                   <div><span style="color:var(--muted)">Ваш ответ (рус.):</span> <span class="${ruCls}">${escapeHtml(ans.ruTyped || '—')}</span></div>
                   <div><span style="color:var(--muted)">Ваш ответ (лат.):</span> <span class="${latCls}" style="font-style:italic">${escapeHtml(ans.latTyped || '—')}</span></div>
                 `;
               } else {
                 const latCls = ans.latOk ? 'tx-ans-ok' : 'tx-ans-wrong';
-                userAnswerLines = `<div><span style="color:var(--muted)">Ваш ответ (лат.):</span> <span class="${latCls}" style="font-style:italic">${escapeHtml(ans.latTyped || '—')}</span></div>`;
+                userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ (лат.):</span> <span class="${latCls}" style="font-style:italic">${escapeHtml(ans.latTyped || '—')}</span></div>`;
               }
             }
 
             let photosHtml = '';
             if (ans && ans.hadImgChoice) {
               const pickedImgIt = ans.pickedImgId ? byId.get(ans.pickedImgId) : null;
-              if (ans.imgOk === false && pickedImgIt && pickedImgIt.id !== it.id) {
+              if (ans.imgSkipped) {
+                photosHtml = `<div class="tx-sum-photos">
+                  ${buildSummaryPhotoThumbHtml(it, ans.correctImgIdx, 'ok', '✅ Правильный препарат:', it.ru)}
+                </div>`;
+              } else if (ans.imgOk === false && pickedImgIt && pickedImgIt.id !== it.id) {
                 photosHtml = `<div class="tx-sum-photos">
                   ${buildSummaryPhotoThumbHtml(pickedImgIt, ans.pickedImgIdx, 'wrong', '❌ Вы выбрали:', pickedImgIt.ru)}
                   ${buildSummaryPhotoThumbHtml(it, ans.correctImgIdx, 'ok', '✅ Правильный препарат:', it.ru)}
