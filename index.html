@@ -764,6 +764,21 @@
   </div>
 </div>
 
+<!-- Универсальное окно подтверждения / ввода / уведомления -->
+<div id="appDialogModal" class="dialog-modal hidden" style="background:rgba(15,23,42,0.68);z-index:210" onclick="if(event.target===this)resolveAppDialog(false)">
+  <div class="card" style="max-width:460px;width:100%;margin:auto 0;box-shadow:var(--modal-shadow)">
+    <h3 id="appDialogTitle" style="margin-bottom:8px;font-size:1.1rem">Подтверждение</h3>
+    <p id="appDialogMsg" style="font-size:0.92rem;color:var(--muted);margin-bottom:14px;white-space:pre-line"></p>
+    <div id="appDialogInputWrap" class="hidden" style="margin-bottom:14px">
+      <input type="text" id="appDialogInput" onkeydown="if(event.key==='Enter'){event.preventDefault();resolveAppDialog(true);}">
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <button type="button" id="appDialogOkBtn" class="btn btn-danger" onclick="resolveAppDialog(true)">Подтвердить</button>
+      <button type="button" id="appDialogCancelBtn" class="btn btn-sec" onclick="resolveAppDialog(false)">Отмена</button>
+    </div>
+  </div>
+</div>
+
 <!-- Кнопка «Наверх» -->
 <button id="scrollTopBtn" class="scroll-top-btn hidden" onclick="scrollToTop()">⬆️ Наверх</button>
 
@@ -1850,6 +1865,96 @@ function safeRemoveLS(key) {
   try { localStorage.removeItem(key); } catch (e) {}
 }
 
+let _appDialogResolver = null;
+let _appDialogKind = 'confirm';
+
+function resolveAppDialog(accepted) {
+  const m = document.getElementById('appDialogModal');
+  if (m) m.classList.add('hidden');
+  const fn = _appDialogResolver;
+  const kind = _appDialogKind;
+  _appDialogResolver = null;
+  if (!fn) return;
+  if (kind === 'prompt') {
+    const inp = document.getElementById('appDialogInput');
+    fn(accepted ? (inp ? inp.value : '') : null);
+  } else if (kind === 'alert') {
+    fn();
+  } else {
+    fn(Boolean(accepted));
+  }
+}
+
+function openAppDialog(opts) {
+  if (_appDialogResolver) resolveAppDialog(false);
+  const m = document.getElementById('appDialogModal');
+  const titleEl = document.getElementById('appDialogTitle');
+  const msgEl = document.getElementById('appDialogMsg');
+  const inpWrap = document.getElementById('appDialogInputWrap');
+  const inp = document.getElementById('appDialogInput');
+  const okBtn = document.getElementById('appDialogOkBtn');
+  const cancelBtn = document.getElementById('appDialogCancelBtn');
+  if (!m || !titleEl || !msgEl || !inpWrap || !inp || !okBtn || !cancelBtn) {
+    return Promise.resolve(opts.kind === 'prompt' ? null : false);
+  }
+  _appDialogKind = opts.kind || 'confirm';
+  titleEl.textContent = opts.title || 'Подтверждение';
+  if (opts.message) {
+    msgEl.textContent = opts.message;
+    msgEl.classList.remove('hidden');
+  } else {
+    msgEl.textContent = '';
+    msgEl.classList.add('hidden');
+  }
+
+  if (_appDialogKind === 'prompt') {
+    inpWrap.classList.remove('hidden');
+    inp.value = opts.value != null ? String(opts.value) : '';
+    inp.placeholder = opts.placeholder || '';
+    inp.readOnly = Boolean(opts.readOnly);
+  } else {
+    inpWrap.classList.add('hidden');
+    inp.value = '';
+    inp.readOnly = false;
+  }
+
+  const okCls = opts.okClass || (opts.danger ? 'btn btn-danger' : 'btn');
+  okBtn.className = okCls;
+  okBtn.textContent = opts.confirmText || (_appDialogKind === 'alert' ? 'Понятно' : 'Подтвердить');
+
+  const showCancel = _appDialogKind !== 'alert' && opts.cancelText !== '';
+  cancelBtn.classList.toggle('hidden', !showCancel);
+  if (showCancel) cancelBtn.textContent = opts.cancelText || 'Отмена';
+
+  m.classList.remove('hidden');
+  setTimeout(() => {
+    if (_appDialogKind === 'prompt') {
+      inp.focus();
+      if (opts.selectAll !== false) inp.select();
+    } else if (_appDialogKind === 'alert') {
+      okBtn.focus();
+    } else {
+      cancelBtn.focus();
+    }
+  }, 20);
+
+  return new Promise(resolve => {
+    _appDialogResolver = resolve;
+  });
+}
+
+function showAppConfirm(opts) {
+  return openAppDialog(Object.assign({ kind: 'confirm', danger: true, cancelText: 'Отмена' }, opts));
+}
+
+function showAppPrompt(opts) {
+  return openAppDialog(Object.assign({ kind: 'prompt', danger: false, cancelText: 'Отмена', selectAll: true }, opts));
+}
+
+function showAppAlert(opts) {
+  return openAppDialog(Object.assign({ kind: 'alert', danger: false, confirmText: 'Понятно' }, opts));
+}
+
 function getCurrentTheme() {
   return document.documentElement.getAttribute('data-theme') === 'dark' ? 'dark' : 'light';
 }
@@ -2377,7 +2482,16 @@ function cancelDeferredRepeat(itemId) {
   deferredRepeats[roundScopeKey] = deferredRepeats[roundScopeKey].filter(entry => entry.id !== itemId);
 }
 
-function resetCurrentRound() {
+async function resetCurrentRound() {
+  if (roundScopeKey && seenInRound.size > 0) {
+    const ok = await showAppConfirm({
+      title: 'Начать круг заново?',
+      message: 'Прогресс текущего круга в этом разделе будет сброшен, и карточки снова пойдут с самого начала.',
+      confirmText: '↺ Начать круг заново',
+      danger: true
+    });
+    if (!ok) return;
+  }
   if (roundScopeKey) {
     seenInRound.clear();
     delete roundProgressByScope[roundScopeKey];
@@ -5981,10 +6095,16 @@ function createNewDeck() {
   renderDecksModalBody();
 }
 
-function renameCustomDeck(deckId) {
+async function renameCustomDeck(deckId) {
   const d = getDeckById(deckId);
   if (!d || d.id === 'fav') return;
-  const next = prompt('Новое название колоды:', d.name);
+  const next = await showAppPrompt({
+    title: 'Переименовать колоду',
+    message: 'Введите новое название колоды:',
+    value: d.name,
+    placeholder: 'Название колоды...',
+    confirmText: '💾 Сохранить'
+  });
   if (next && next.trim()) {
     d.name = next.trim();
     saveCustomDecks();
@@ -5992,10 +6112,17 @@ function renameCustomDeck(deckId) {
   }
 }
 
-function deleteCustomDeck(deckId) {
+async function deleteCustomDeck(deckId) {
   if (deckId === 'fav') return;
   const d = getDeckById(deckId);
-  if (!d || !confirm(`Удалить колоду «${d.name}»?`)) return;
+  if (!d) return;
+  const ok = await showAppConfirm({
+    title: `Удалить колоду «${d.name}»?`,
+    message: `Колода будет удалена (карточек внутри: ${d.ids.length}). Сами структуры из базы не пропадут.`,
+    confirmText: '🗑️ Удалить колоду',
+    danger: true
+  });
+  if (!ok) return;
   customDecks = customDecks.filter(x => x.id !== deckId);
   const qSel = document.getElementById('quizCategory');
   if (qSel && qSel.value === 'deck:' + deckId) qSel.value = 'ALL';
@@ -6004,9 +6131,16 @@ function deleteCustomDeck(deckId) {
   startNextQuestion();
 }
 
-function clearCustomDeck(deckId) {
+async function clearCustomDeck(deckId) {
   const d = getDeckById(deckId);
-  if (!d || !confirm(`Очистить все карточки из «${d.name}»?`)) return;
+  if (!d) return;
+  const ok = await showAppConfirm({
+    title: `Очистить «${d.name}»?`,
+    message: `Все карточки (${d.ids.length}) будут убраны из «${d.name}».`,
+    confirmText: '🧹 Очистить',
+    danger: true
+  });
+  if (!ok) return;
   d.ids = [];
   saveCustomDecks();
   renderDecksModalBody();
@@ -6088,16 +6222,32 @@ function unmarkLearnedFromModal(id) {
   }
 }
 
-function resetLearnedInCurrentPool() {
+async function resetLearnedInCurrentPool() {
   const pool = getSelectedPoolItems();
+  const cnt = pool.filter(it => learned.has(it.id)).length;
+  if (!cnt) return;
+  const ok = await showAppConfirm({
+    title: 'Сбросить «Изучено» в разделе?',
+    message: `Отметка «Изучено» будет снята с ${cnt} карточек в текущем разделе/колоде.`,
+    confirmText: '🔄 Сбросить в этом разделе',
+    danger: true
+  });
+  if (!ok) return;
   for (const it of pool) learned.delete(it.id);
   saveLearned();
   renderLearnedModalBody();
   startNextQuestion();
 }
 
-function resetAllLearned() {
-  if (!confirm('Сбросить отметку «Изучено» у всех карточек?')) return;
+async function resetAllLearned() {
+  if (!learned.size) return;
+  const ok = await showAppConfirm({
+    title: 'Сбросить все изученные?',
+    message: `Отметка «Изучено» будет снята со всех карточек (${learned.size}).`,
+    confirmText: '🗑️ Сбросить все',
+    danger: true
+  });
+  if (!ok) return;
   learned.clear();
   saveLearned();
   renderLearnedModalBody();
@@ -6792,10 +6942,16 @@ function createNewTicketDeck() {
   renderTicketDecksModalBody();
 }
 
-function renameTicketDeck(deckId) {
+async function renameTicketDeck(deckId) {
   const d = getTicketDeckById(deckId);
   if (!d || d.id === 'fav') return;
-  const next = prompt('Новое название папки:', d.name);
+  const next = await showAppPrompt({
+    title: 'Переименовать папку',
+    message: 'Введите новое название папки билетов:',
+    value: d.name,
+    placeholder: 'Название папки...',
+    confirmText: '💾 Сохранить'
+  });
   if (next && next.trim()) {
     d.name = next.trim();
     saveTicketDecks();
@@ -6803,10 +6959,17 @@ function renameTicketDeck(deckId) {
   }
 }
 
-function deleteTicketDeck(deckId) {
+async function deleteTicketDeck(deckId) {
   if (deckId === 'fav') return;
   const d = getTicketDeckById(deckId);
-  if (!d || !confirm(`Удалить папку «${d.name}»?`)) return;
+  if (!d) return;
+  const ok = await showAppConfirm({
+    title: `Удалить папку «${d.name}»?`,
+    message: `Папка будет удалена (билетов внутри: ${d.nums.length}). Результаты по билетам сохранятся.`,
+    confirmText: '🗑️ Удалить папку',
+    danger: true
+  });
+  if (!ok) return;
   ticketDecks = ticketDecks.filter(x => x.id !== deckId);
   if (ticketsFolderFilter === deckId) ticketsFolderFilter = 'ALL';
   saveTicketDecks();
@@ -6814,9 +6977,16 @@ function deleteTicketDeck(deckId) {
   if (activeTab === 'tickets' && !activeTicketExam && selectedTicketNum === null) renderTicketsCatalog();
 }
 
-function clearTicketDeck(deckId) {
+async function clearTicketDeck(deckId) {
   const d = getTicketDeckById(deckId);
-  if (!d || !confirm(`Очистить все билеты из «${d.name}»?`)) return;
+  if (!d) return;
+  const ok = await showAppConfirm({
+    title: `Очистить «${d.name}»?`,
+    message: `Все билеты (${d.nums.length}) будут убраны из «${d.name}».`,
+    confirmText: '🧹 Очистить',
+    danger: true
+  });
+  if (!ok) return;
   d.nums = [];
   saveTicketDecks();
   renderTicketDecksModalBody();
@@ -7148,12 +7318,18 @@ function setTicketViewMode(mode) {
   if (selectedTicketNum !== null && !activeTicketExam) renderSingleTicketView(selectedTicketNum);
 }
 
-function resetSingleTicketResult(num, e) {
+async function resetSingleTicketResult(num, e) {
   if (e) e.stopPropagation();
   const n = Number(num);
   const key = String(n);
   if (!ticketResults[key]) return;
-  if (!confirm(`Сбросить статистику по билету №${n}?`)) return;
+  const ok = await showAppConfirm({
+    title: `Сбросить статистику билета №${n}?`,
+    message: `Лучший результат и список ошибок по билету №${n} будут удалены.`,
+    confirmText: '↺ Сбросить статистику',
+    danger: true
+  });
+  if (!ok) return;
   delete ticketResults[key];
   if (Object.keys(ticketResults).length === 0) {
     ticketResultsResetAt = Date.now();
@@ -7167,12 +7343,19 @@ function resetSingleTicketResult(num, e) {
   if (activeTab === 'account') renderAccountModalBody();
 }
 
-function resetAllTicketResults() {
-  if (!confirm('Сбросить статистику по всем 100 билетам?')) return;
+async function resetAllTicketResults() {
+  const ok = await showAppConfirm({
+    title: 'Сбросить статистику по всем билетам?',
+    message: `Результаты по всем ${EXAM_TICKETS.length} билетам будут удалены. Папки, избранное и отметки «Билет изучен» сохранятся.`,
+    confirmText: '🗑️ Сбросить все билеты',
+    danger: true
+  });
+  if (!ok) return;
   ticketResults = {};
   ticketResultsResetAt = Date.now();
   saveTicketResults();
   renderTicketsTab();
+  if (activeTab === 'account') renderAccountModalBody();
 }
 
 function getTicketUnansweredIds(num) {
@@ -8956,7 +9139,7 @@ function renderQuizArena() {
 let quizSwipeSuppressClickUntil = 0;
 
 function isAnyModalOpen() {
-  return ['zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unseenModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
+  return ['appDialogModal', 'zoomModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unseenModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'unsavedModal', 'clearMistakesModal']
     .some(id => {
       const el = document.getElementById(id);
       return el && !el.classList.contains('hidden');
@@ -9281,6 +9464,7 @@ function setupInteractiveZoom() {
   }
   window.addEventListener('keydown', e => {
     if (e.key === 'Escape') {
+      const ad = document.getElementById('appDialogModal');
       const um = document.getElementById('unsavedModal');
       const cm = document.getElementById('clearMistakesModal');
       const dp = document.getElementById('deckPickerModal');
@@ -9291,7 +9475,8 @@ function setupInteractiveZoom() {
       const re = document.getElementById('randomExamModal');
       const tdp = document.getElementById('ticketDeckPickerModal');
       const tdm = document.getElementById('ticketDecksModal');
-      if (!modal.classList.contains('hidden')) closeZoomModal();
+      if (ad && !ad.classList.contains('hidden')) resolveAppDialog(false);
+      else if (!modal.classList.contains('hidden')) closeZoomModal();
       else if (tw && !tw.classList.contains('hidden')) closeTicketWarningModal();
       else if (re && !re.classList.contains('hidden')) closeRandomExamModal();
       else if (tdp && !tdp.classList.contains('hidden')) closeTicketDeckPickerModal();
@@ -11306,7 +11491,7 @@ async function flushPendingCardPushes(targetUrl = firebaseUrl) {
 async function connectFirebase() {
   const val = document.getElementById('firebaseUrlInput').value.trim().replace(/\/+$/, '');
   if (!val.startsWith('https://')) {
-    alert('Введите корректную ссылку Firebase (начинается с https://)');
+    await showAppAlert({ title: 'Некорректная ссылка', message: 'Введите корректную ссылку Firebase (начинается с https://).' });
     return;
   }
   const urlChanged = val !== firebaseUrl || (editorCacheFbUrl && editorCacheFbUrl !== val);
@@ -11323,7 +11508,7 @@ async function forceFullFirebaseSync() {
     safeSetLS('anat_fb_url', firebaseUrl);
   }
   if (!firebaseUrl) {
-    alert('Сначала вставьте URL облака Firebase');
+    await showAppAlert({ title: 'Облако не указано', message: 'Сначала вставьте URL облака Firebase.' });
     return;
   }
   await syncFromFirebase(true);
@@ -11625,21 +11810,29 @@ async function pushItemToFirebase(it, targetUrl = firebaseUrl) {
   }
 }
 
-function copyVolunteerLink() {
+async function copyVolunteerLink() {
   if (!firebaseUrl) {
-    alert('Сначала вставьте URL облака Firebase и нажмите «Подключить»');
+    await showAppAlert({ title: 'Облако не подключено', message: 'Сначала вставьте URL облака Firebase и нажмите «Подключить».' });
     return;
   }
   const url = new URL(window.location.href);
   url.searchParams.set('db', firebaseUrl);
   const linkStr = url.toString();
+  const showManualCopy = () => showAppPrompt({
+    title: 'Ссылка для добровольцев',
+    message: 'Скопируйте ссылку ниже:',
+    value: linkStr,
+    readOnly: true,
+    confirmText: 'Готово',
+    cancelText: ''
+  });
   if (navigator.clipboard && navigator.clipboard.writeText) {
     navigator.clipboard.writeText(linkStr).then(
-      () => alert('Ссылка для добровольцев скопирована в буфер обмена!'),
-      () => prompt('Скопируйте ссылку для добровольцев:', linkStr)
+      () => showAppAlert({ title: 'Ссылка скопирована', message: 'Ссылка для добровольцев скопирована в буфер обмена!' }),
+      () => showManualCopy()
     );
   } else {
-    prompt('Скопируйте ссылку для добровольцев:', linkStr);
+    await showManualCopy();
   }
 }
 
@@ -11665,7 +11858,13 @@ async function exportStaticSectionsZip() {
     if (staticManifest) {
       const st = await loadAllStaticSections();
       if (st && st.failed > 0) {
-        if (!confirm(`Не удалось загрузить ${st.failed} из ${st.total} пакетов фото. Продолжить экспорт без них?`)) {
+        const ok = await showAppConfirm({
+          title: 'Не все фото загрузились',
+          message: `Не удалось загрузить ${st.failed} из ${st.total} пакетов фото. Продолжить экспорт без них?`,
+          confirmText: 'Продолжить экспорт',
+          danger: false
+        });
+        if (!ok) {
           if (btn) { btn.textContent = origText; btn.disabled = false; }
           return;
         }
@@ -11675,7 +11874,7 @@ async function exportStaticSectionsZip() {
     const totalAvailable = items.filter(i => i.img).length;
     if (!totalAvailable) {
       if (btn) { btn.textContent = origText; btn.disabled = false; }
-      alert('В базе сейчас 0 загруженных фото. Дождитесь статуса «☁️ Облако подключено» и попробуйте снова.');
+      await showAppAlert({ title: 'Нет загруженных фото', message: 'В базе сейчас 0 загруженных фото. Дождитесь статуса «☁️ Облако подключено» и попробуйте снова.' });
       return;
     }
 
@@ -11746,7 +11945,7 @@ async function exportStaticSectionsZip() {
     }
   } catch (e) {
     if (btn) { btn.textContent = origText; btn.disabled = false; }
-    alert('Ошибка создания архива разделов: ' + (e && e.message ? e.message : 'проверьте интернет'));
+    await showAppAlert({ title: 'Ошибка экспорта', message: 'Не удалось создать архив разделов: ' + (e && e.message ? e.message : 'проверьте интернет') });
   }
 }
 
@@ -11760,7 +11959,13 @@ async function downloadStandaloneHtml(triggerBtn = null) {
       if (dlBtn) { dlBtn.disabled = true; dlBtn.textContent = '⏳ Загрузка всех разделов...'; }
       const st = await loadAllStaticSections();
       if (st && st.failed > 0) {
-        if (!confirm(`Не удалось загрузить ${st.failed} из ${st.total} пакетов фото из-за сбоя сети. Скачать файл всё равно (часть фото будет отсутствовать)?`)) {
+        const ok = await showAppConfirm({
+          title: 'Не все фото загрузились',
+          message: `Не удалось загрузить ${st.failed} из ${st.total} пакетов фото из-за сбоя сети. Скачать файл всё равно (часть фото будет отсутствовать)?`,
+          confirmText: 'Скачать всё равно',
+          danger: false
+        });
+        if (!ok) {
           return;
         }
       }
@@ -11780,7 +11985,7 @@ async function downloadStandaloneHtml(triggerBtn = null) {
     const el = clone.querySelector('#' + id);
     if (el) el.innerHTML = '';
   });
-  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unseenModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
+  ['mistakesDrawer', 'extractedBox', 'zoomModal', 'unsavedModal', 'clearMistakesModal', 'decksModal', 'deckPickerModal', 'learnedModal', 'unseenModal', 'ticketDecksModal', 'ticketDeckPickerModal', 'randomExamModal', 'ticketWarningModal', 'appDialogModal', 'appDialogInputWrap', 'scrollTopBtn', 'edZoomResetBtn', 'statRoundWrap', 'edTextBar', 'textBgControlWrap'].forEach(id => {
     const el = clone.querySelector('#' + id);
     if (el) el.classList.add('hidden');
   });
@@ -11894,8 +12099,8 @@ function importJsonBackup(e) {
       saveLocal(touched);
       populateCategorySelects();
       renderEditorList();
-      alert('Импорт завершен! Обновлено карточек: ' + added);
-    } catch (err) { alert('Ошибка чтения файла JSON'); }
+      showAppAlert({ title: 'Импорт завершён', message: 'Обновлено карточек: ' + added });
+    } catch (err) { showAppAlert({ title: 'Ошибка импорта', message: 'Не удалось прочитать файл JSON.' }); }
   };
   reader.readAsText(file);
   e.target.value = '';
