@@ -420,6 +420,10 @@
           <span id="statRoundWrap" class="hidden" style="display:inline-flex;align-items:center;gap:4px"><span id="statRoundTitle">Круг:</span> <b id="statRound">0 / 0</b> <button type="button" id="statRoundResetBtn" class="pill-btn" style="padding:1px 6px;font-size:0.72rem" onclick="resetCurrentRound()" title="Начать круг заново">↺</button></span>
         </div>
         <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center">
+          <label class="toggle-chip" id="quizShuffleChip" title="Перемешать порядок карточек в тренажёре (по умолчанию идут по списку)">
+            <input type="checkbox" id="quizShuffleChk" onchange="toggleQuizShuffle(this.checked)">
+            <span>🔀 Вперемешку</span>
+          </label>
           <label class="toggle-chip" id="hideLearnedChip" title="Не показывать карточки, отмеченные как изученные">
             <input type="checkbox" id="hideLearnedChk" onchange="toggleHideLearned(this.checked)">
             <span>Скрыть изученные</span>
@@ -1897,6 +1901,8 @@ let items = [];
 let mistakes = new Set(loadJsonArray('anat_mistakes'));
 let learned = new Set(loadJsonArray('anat_learned_v1'));
 let hideLearned = safeGetLS('anat_hide_learned_v1', '0') === '1';
+let quizShuffle = safeGetLS('anat_quiz_shuffle_v1', '0') === '1';
+let currentQuizAddedToRound = false;
 let customDecks = loadCustomDecks();
 let roundProgressByScope = loadJsonMap('anat_rounds_v1');
 let itemSeenCounts = loadJsonMap('anat_seen_counts_v1');
@@ -3159,6 +3165,7 @@ function buildProgressPayload(ts = Date.now(), loginName = null) {
     mistakes: [...mistakes],
     learned: [...learned],
     hideLearned: Boolean(hideLearned),
+    quizShuffle: Boolean(quizShuffle),
     customDecks: customDecks.map(d => ({
       id: String(d.id),
       name: String(d.name),
@@ -3315,6 +3322,7 @@ function normalizeProgressPayload(raw) {
     mistakes: Array.isArray(src.mistakes) ? [...new Set(src.mistakes.map(String))] : [],
     learned: Array.isArray(src.learned) ? [...new Set(src.learned.map(String))] : [],
     hideLearned: Boolean(src.hideLearned),
+    quizShuffle: Boolean(src.quizShuffle),
     customDecks: decks,
     roundProgressByScope: rounds,
     itemSeenCounts: seenMap,
@@ -3482,6 +3490,7 @@ function mergeProgressNormalized(a, b) {
     mistakes: mistakesU,
     learned: learnedU,
     hideLearned: aNewer ? a.hideLearned : b.hideLearned,
+    quizShuffle: aNewer ? a.quizShuffle : b.quizShuffle,
     customDecks: decks,
     roundProgressByScope: rounds,
     itemSeenCounts: seenMap,
@@ -3508,6 +3517,7 @@ function persistAllProgressLocal(ts, isDirty = false) {
   safeSetLS('anat_mistakes', JSON.stringify([...mistakes]));
   safeSetLS('anat_learned_v1', JSON.stringify([...learned]));
   safeSetLS('anat_hide_learned_v1', hideLearned ? '1' : '0');
+  safeSetLS('anat_quiz_shuffle_v1', quizShuffle ? '1' : '0');
   safeSetLS('anat_decks_v1', JSON.stringify(customDecks));
   safeSetLS('anat_rounds_v1', JSON.stringify(roundProgressByScope));
   safeSetLS('anat_seen_counts_v1', JSON.stringify(itemSeenCounts));
@@ -3534,6 +3544,7 @@ function applyProgressState(norm, ts, opts = {}) {
   mistakes = new Set(norm.mistakes);
   learned = new Set(norm.learned);
   hideLearned = Boolean(norm.hideLearned);
+  quizShuffle = Boolean(norm.quizShuffle);
   customDecks = norm.customDecks;
   roundProgressByScope = norm.roundProgressByScope;
   itemSeenCounts = norm.itemSeenCounts;
@@ -3602,6 +3613,7 @@ function applyProgressState(norm, ts, opts = {}) {
   }
   persistAllProgressLocal(ts || norm.updatedAt || Date.now(), Boolean(opts.markDirty));
   syncHideLearnedUI();
+  syncQuizShuffleUI();
   updateTicketsTabBtnUI();
   populateCategorySelects();
   updateStatsUI();
@@ -4465,6 +4477,7 @@ async function resolveLoginMerge(choice) {
         mistakes: finalNorm.mistakes,
         learned: finalNorm.learned,
         hideLearned: finalNorm.hideLearned,
+        quizShuffle: finalNorm.quizShuffle,
         customDecks: finalNorm.customDecks,
         roundProgress: roundArr,
         itemSeenCounts: sanitizeFirebaseMap(finalNorm.itemSeenCounts),
@@ -4642,6 +4655,7 @@ async function initDatabase() {
   loadSavedActiveTicketSession();
   updateThemeToggleUI();
   syncHideLearnedUI();
+  syncQuizShuffleUI();
   updateDecksBadge();
   updateLearnedBadge();
   updateUnseenBadge();
@@ -5582,6 +5596,41 @@ function toggleHideLearned(val) {
   syncHideLearnedUI();
   if (document.getElementById('quizFilter').value !== 'browse') {
     startNextQuestion();
+  }
+}
+
+function syncQuizShuffleUI() {
+  const chk = document.getElementById('quizShuffleChk');
+  const chip = document.getElementById('quizShuffleChip');
+  if (chk) chk.checked = quizShuffle;
+  if (chip) chip.classList.toggle('active', quizShuffle);
+}
+
+function toggleQuizShuffle(val) {
+  quizShuffle = Boolean(val);
+  safeSetLS('anat_quiz_shuffle_v1', quizShuffle ? '1' : '0');
+  markProgressDirty();
+  syncQuizShuffleUI();
+  const filterEl = document.getElementById('quizFilter');
+  const filter = filterEl ? filterEl.value : 'browse';
+  if (filter !== 'browse' && currentQuizItem) {
+    const midImgDone = Boolean(currentQuizItem.img && filter !== 'reverse' && currentChoices.length > 1 && stageShowPassed);
+    const isUntouched = !currentQuestionRecorded && !latinStepAnswered && !midImgDone;
+    if (isUntouched) {
+      if (currentQuizAddedToRound) {
+        seenInRound.delete(currentQuizItem.id);
+        saveRoundProgress();
+      }
+      if (itemSeenCounts[currentQuizItem.id] > 0) {
+        itemSeenCounts[currentQuizItem.id]--;
+        if (itemSeenCounts[currentQuizItem.id] <= 0) delete itemSeenCounts[currentQuizItem.id];
+        saveItemSeenCounts();
+      }
+      if (recentQuizHistory.length && recentQuizHistory[0].id === currentQuizItem.id) {
+        recentQuizHistory.shift();
+      }
+      startNextQuestion();
+    }
   }
 }
 
@@ -8563,8 +8612,8 @@ async function startNextQuestion() {
   let chosenItem = null;
   let chosenFromDeferredId = null;
   let needRoundReset = false;
-  // 1. Проверяем, не пора ли вернуть ошибочную карточку на отложенный повтор внутри круга (через 4-7 ходов)
-  if (!isMistakesMode && !isUnseenMode && pool.length >= 4 && Array.isArray(deferredRepeats[scopeKey]) && deferredRepeats[scopeKey].length) {
+  // 1. В режиме «Вперемешку» проверяем, не пора ли вернуть ошибочную карточку на отложенный повтор (через 4-7 ходов)
+  if (quizShuffle && !isMistakesMode && !isUnseenMode && pool.length >= 4 && Array.isArray(deferredRepeats[scopeKey]) && deferredRepeats[scopeKey].length) {
     const poolById = new Map(pool.map(i => [i.id, i]));
     const dueEntry = deferredRepeats[scopeKey].find(entry => entry.dueAt <= quizStepCounter && poolById.has(entry.id) && entry.id !== prevId);
     if (dueEntry) {
@@ -8573,61 +8622,66 @@ async function startNextQuestion() {
     }
   }
 
-  // 2. Иначе выбираем из непросмотренных в этом круге с анти-слипанием соседей/пар и приоритетом реже виденных
+  // 2. Иначе выбираем из непросмотренных в этом круге: по списку (по умолчанию) или вперемешку с анти-слипанием
   if (!chosenItem) {
     let unseen = pool.filter(i => !seenInRound.has(i.id));
     if (!unseen.length) {
       needRoundReset = true;
       unseen = pool.length > 1 ? pool.filter(i => i.id !== prevId) : pool.slice();
     }
-    if (unseen.length === 1) {
+    if (!quizShuffle) {
       chosenItem = unseen[0];
     } else {
-      let minSeen = Infinity;
-      const prioritizeRare = (cat === 'ALL' || pool.length > 25);
-      if (prioritizeRare) {
-        for (const it of unseen) {
-          const cnt = itemSeenCounts[it.id] || 0;
-          if (cnt < minSeen) minSeen = cnt;
-        }
-      }
-      const weights = unseen.map(cand => {
-        let w = 100;
-        const candIdx = items.indexOf(cand);
-        // Приоритет реже виденных и ранее ошибочных в режиме «Все разделы» / больших разделах
+      const cands = (unseen.length > 1 && prevId) ? unseen.filter(i => i.id !== prevId) : unseen;
+      if (cands.length === 1) {
+        chosenItem = cands[0];
+      } else {
+        let minSeen = Infinity;
+        const prioritizeRare = (cat === 'ALL' || pool.length > 25);
         if (prioritizeRare) {
-          const cnt = itemSeenCounts[cand.id] || 0;
-          if (cnt === minSeen) w *= (cat === 'ALL' ? 2.5 : 1.7);
-          else if (cnt === minSeen + 1) w *= (cat === 'ALL' ? 1.4 : 1.2);
-          else w *= 0.7;
-          if (mistakes.has(cand.id)) w *= 1.45;
-        }
-        // Анти-слипание пар и соседних строк методички (последние 3 вопроса)
-        if (recentQuizHistory.length) {
-          const candRoots = getItemCoreRoots(cand);
-          for (let h = 0; h < recentQuizHistory.length; h++) {
-            const rec = recentQuizHistory[h];
-            if (cand.cat === rec.cat) {
-              const dist = Math.abs(candIdx - rec.idx);
-              if (dist <= 2) w *= (h === 0 ? 0.08 : (h === 1 ? 0.28 : 0.55));
-              else if (dist <= 4) w *= (h === 0 ? 0.28 : (h === 1 ? 0.6 : 0.8));
-            }
-            let sharesCore = false;
-            for (const r of candRoots) {
-              if (rec.roots.has(r)) { sharesCore = true; break; }
-            }
-            if (sharesCore) w *= (h === 0 ? 0.1 : (h === 1 ? 0.32 : 0.6));
+          for (const it of cands) {
+            const cnt = itemSeenCounts[it.id] || 0;
+            if (cnt < minSeen) minSeen = cnt;
           }
         }
-        return Math.max(1, w);
-      });
-      let totalW = 0;
-      for (const w of weights) totalW += w;
-      let roll = Math.random() * totalW;
-      chosenItem = unseen[unseen.length - 1];
-      for (let i = 0; i < unseen.length; i++) {
-        roll -= weights[i];
-        if (roll <= 0) { chosenItem = unseen[i]; break; }
+        const weights = cands.map(cand => {
+          let w = 100;
+          const candIdx = items.indexOf(cand);
+          // Приоритет реже виденных и ранее ошибочных в режиме «Все разделы» / больших разделах
+          if (prioritizeRare) {
+            const cnt = itemSeenCounts[cand.id] || 0;
+            if (cnt === minSeen) w *= (cat === 'ALL' ? 2.5 : 1.7);
+            else if (cnt === minSeen + 1) w *= (cat === 'ALL' ? 1.4 : 1.2);
+            else w *= 0.7;
+            if (mistakes.has(cand.id)) w *= 1.45;
+          }
+          // Анти-слипание пар и соседних строк методички (последние 3 вопроса)
+          if (recentQuizHistory.length) {
+            const candRoots = getItemCoreRoots(cand);
+            for (let h = 0; h < recentQuizHistory.length; h++) {
+              const rec = recentQuizHistory[h];
+              if (cand.cat === rec.cat) {
+                const dist = Math.abs(candIdx - rec.idx);
+                if (dist <= 2) w *= (h === 0 ? 0.08 : (h === 1 ? 0.28 : 0.55));
+                else if (dist <= 4) w *= (h === 0 ? 0.28 : (h === 1 ? 0.6 : 0.8));
+              }
+              let sharesCore = false;
+              for (const r of candRoots) {
+                if (rec.roots.has(r)) { sharesCore = true; break; }
+              }
+              if (sharesCore) w *= (h === 0 ? 0.1 : (h === 1 ? 0.32 : 0.6));
+            }
+          }
+          return Math.max(1, w);
+        });
+        let totalW = 0;
+        for (const w of weights) totalW += w;
+        let roll = Math.random() * totalW;
+        chosenItem = cands[cands.length - 1];
+        for (let i = 0; i < cands.length; i++) {
+          roll -= weights[i];
+          if (roll <= 0) { chosenItem = cands[i]; break; }
+        }
       }
     }
   }
@@ -8671,6 +8725,7 @@ async function startNextQuestion() {
     for (const it of pool) seenInRound.delete(it.id);
   }
   currentQuizItem = chosenItem;
+  currentQuizAddedToRound = !seenInRound.has(currentQuizItem.id);
   seenInRound.add(currentQuizItem.id);
   saveRoundProgress();
   itemSeenCounts[currentQuizItem.id] = (itemSeenCounts[currentQuizItem.id] || 0) + 1;
@@ -11697,6 +11752,10 @@ async function downloadStandaloneHtml(triggerBtn = null) {
   if (expThemeBtn) { expThemeBtn.textContent = '🌙'; expThemeBtn.title = 'Включить тёмную тему'; }
   const expHideChip = clone.querySelector('#hideLearnedChip');
   if (expHideChip) expHideChip.classList.remove('active');
+  const expShuffleChip = clone.querySelector('#quizShuffleChip');
+  if (expShuffleChip) expShuffleChip.classList.remove('active');
+  const expShuffleChk = clone.querySelector('#quizShuffleChk');
+  if (expShuffleChk) expShuffleChk.removeAttribute('checked');
   const expCanvas = clone.querySelector('#edCanvas');
   if (expCanvas) expCanvas.style.transform = '';
   const expRedoBtn = clone.querySelector('#redoBtn');
