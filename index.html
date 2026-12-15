@@ -9624,11 +9624,12 @@ const LATIN_ABBR_NOM = {
   'tr.': 'truncus',
   'rr.': 'rami', 'r.': 'ramus',
   'd.': 'ductus',
-  'os.': 'ossis',
-  'cartt.': 'cartilagines', 'cart.': 'cartilago',
+  'os.': 'ossis', 'oss.': 'ossis',
+  'cartt.': 'cartilagines', 'cart.': 'cartilago', 'cartil.': 'cartilago',
   'membr.': 'membrana', 'memb.': 'membrana',
   'can.': 'canalis', 'inc.': 'incisura', 'sulc.': 'sulcus',
-  'fiss.': 'fissura', 'foss.': 'fossa', 'plex.': 'plexus'
+  'fiss.': 'fissura', 'foss.': 'fossa', 'plex.': 'plexus',
+  'vert.': 'vertebra', 'ventr.': 'ventriculus'
 };
 
 const LATIN_ABBR_GEN = {
@@ -9647,26 +9648,29 @@ const LATIN_ABBR_GEN = {
   'tr.': 'trunci',
   'rr.': 'ramorum', 'r.': 'rami',
   'd.': 'ductus',
-  'os.': 'ossis',
-  'cartt.': 'cartilaginum', 'cart.': 'cartilaginis',
+  'os.': 'ossis', 'oss.': 'ossis',
+  'cartt.': 'cartilaginum', 'cart.': 'cartilaginis', 'cartil.': 'cartilaginis',
   'membr.': 'membranae', 'memb.': 'membranae',
   'can.': 'canalis', 'inc.': 'incisurae', 'sulc.': 'sulci',
-  'fiss.': 'fissurae', 'foss.': 'fossae', 'plex.': 'plexus'
+  'fiss.': 'fissurae', 'foss.': 'fossae', 'plex.': 'plexus',
+  'vert.': 'vertebrae', 'ventr.': 'ventriculi'
 };
 
-// Словоуровневые синонимы и орфографические варианты (после ae->e, oe->e и thyreo->thyro)
+const LATIN_DIGIT_MAP = { '1': 'i', '2': 'ii', '3': 'iii', '4': 'iv', '5': 'v', '6': 'vi' };
+
+// Словоуровневые синонимы и орфографические варианты (после ae->e, oe->e, j->i и thyreo->thyro)
 const LATIN_WORD_CANON = {
   cervix: 'collum', cervicis: 'colli',
   annulus: 'anulus', annulare: 'anulare', annularia: 'anularia', annularis: 'anularis',
   calyx: 'calix', calyces: 'calices',
-  mammillare: 'mamillare', mammillaris: 'mamillaris',
+  mammillare: 'mamillare', mammillaris: 'mamillaris', mammillaria: 'mamillaria',
   parotis: 'parotidea',
   lymphatici: 'lymphoidei', lymphaticus: 'lymphoideus', lymphaticum: 'lymphoideum', lymphatica: 'lymphoidea',
   hilus: 'hilum',
   lien: 'splen', lienalis: 'splenica', lienale: 'splenicum', lienis: 'splenis',
   peroneus: 'fibularis', peronei: 'fibularis', peroneorum: 'fibularium', peronealium: 'fibularium', peroneum: 'fibulare', peronea: 'fibularis',
   epiploica: 'omentalis', epiploicus: 'omentalis', epiploicum: 'omentale', epiploice: 'omentales', epiploici: 'omentales',
-  gastroepiploica: 'gastroomentalis', gastroepiploici: 'gastroomentales', gastroepiploice: 'gastroomentales',
+  gastrepiploica: 'gastroomentalis', gastrepiploici: 'gastroomentales', gastrepiploice: 'gastroomentales',
   fellea: 'biliaris', fellee: 'biliaris',
   pelvina: 'pelvica', pelvinus: 'pelvicus', pelvinum: 'pelvicum',
   ischiatica: 'ischiadica', ischiaticum: 'ischiadicum', ischiaticus: 'ischiadicus',
@@ -9684,32 +9688,46 @@ const LATIN_WORD_CANON = {
   condyloideus: 'condylaris',
   lenticularis: 'lentiformis',
   cristallina: 'crystallina',
-  bulbocavernosus: 'bulbospongiosus'
+  bulbocavernosus: 'bulbospongiosus',
+  gasteris: 'gastris',
+  esophagealis: 'esophageus',
+  mesenterialis: 'mesentericus'
 };
 
-// Фразовые и номенклатурные синонимы (TA / PNA / BNA / эпонимы / допустимый порядок слов)
+// Фразовые и номенклатурные синонимы (TA / PNA / BNA / эпонимы / допустимые формы)
 const LATIN_TERM_SYNONYMS_RAW = {
+  'Basis ossis sacri': ['Basis sacri'],
+  'Apex ossis sacri': ['Apex sacri'],
+  'Dens axis': ['Dens epistrophei'],
   'Fovea dentis': ['Fovea dentis atlantis'],
+  'Tuberculum musculi scaleni anterioris': ['Tuberculum scaleni', 'Tuberculum Lisfranci'],
   'Foramen magnum': ['Foramen occipitale magnum'],
   'Foramen obturatum': ['Foramen obturatorium'],
   'Pars petrosa': ['Pars petrosa ossis temporalis', 'Pyramis ossis temporalis'],
   'Impressio trigeminalis': ['Impressio trigemini'],
+  'Impressiones digitatae': ['Impressiones gyrorum'],
   'Canalis nervi hypoglossi': ['Canalis hypoglossalis'],
+  'Tuber maxillae': ['Tuber maxillare'],
+  'Foramen mandibulae': ['Foramen mandibulare'],
   'Hiatus maxillaris': ['Hiatus sinus maxillaris'],
   'Os trapezium': ['Os multangulum majus'],
   'Os trapezoideum': ['Os multangulum minus'],
   'Os scaphoideum': ['Os naviculare manus'],
   'Os naviculare': ['Os naviculare pedis'],
-  'Porus acusticus internus et meatus acusticus internus': ['Porus et meatus acusticus internus'],
-  'Basis, corpus et caput ossis metacarpi': ['Basis corpus et caput ossis metacarpalis'],
-  'Basis, corpus et caput ossis metatarsi': ['Basis corpus et caput ossis metatarsalis'],
+  'Porus acusticus internus et meatus acusticus internus': ['Porus et meatus acusticus internus', 'Porus et meatus acustici interni'],
+  'Basis, corpus et caput ossis metacarpi': ['Basis corpus et caput ossis metacarpalis', 'Basis corpus caput ossis metacarpi', 'Basis corpus caput ossis metacarpalis'],
+  'Basis, corpus et caput ossis metatarsi': ['Basis corpus et caput ossis metatarsalis', 'Basis corpus caput ossis metatarsi', 'Basis corpus caput ossis metatarsalis'],
+  'Phalanx proximalis, media et distalis manus': ['Phalanx proximalis media distalis manus', 'Phalanges proximalis media et distalis manus', 'Phalanges proximalis media distalis manus'],
+  'Phalanx proximalis, media et distalis pedis': ['Phalanx proximalis media distalis pedis', 'Phalanges proximalis media et distalis pedis', 'Phalanges proximalis media distalis pedis'],
   'Foramina sacralia anteriora': ['Foramina sacralia ventralia'],
+  'Ligamentum interspinale': ['Ligamenta interspinalia'],
+  'Ligamentum flavum': ['Ligamenta flava'],
   'Ligamentum capitis femoris': ['Ligamentum teres femoris'],
   'Ligamentum mediale': ['Ligamentum collaterale mediale'],
   'Ligamentum laterale': ['Ligamentum collaterale laterale'],
   'Articulatio tarsi transversa': ['Articulatio transversa tarsi', 'Articulatio Choparti'],
   'Articulationes tarsometatarsales': ['Articulatio tarsometatarsalis', 'Articulatio Lisfranci'],
-  'Ligamentum tibiofibulare anterius et posterius': ['Ligamenta tibiofibularia anterius et posterius', 'Ligamentum tibiofibulare anterius', 'Ligamentum tibiofibulare posterius'],
+  'Ligamentum tibiofibulare anterius et posterius': ['Ligamenta tibiofibularia anterius et posterius', 'Ligamenta tibiofibularia anteriora et posteriora', 'Ligamentum tibiofibulare anterius', 'Ligamentum tibiofibulare posterius'],
   'Capsula articularis humeri': ['Capsula articularis', 'Capsula articularis articulationis humeri'],
   'Labrum acetabulare': ['Labrum acetabuli'],
   'Labrum glenoidale': ['Labrum glenoidale scapulae'],
@@ -9718,6 +9736,11 @@ const LATIN_TERM_SYNONYMS_RAW = {
   'Galea aponeurotica': ['Aponeurosis epicranialis'],
   'Musculus erector spinae': ['Musculus erector trunci'],
   'Musculi intercostales externi et interni': ['Musculi intercostales externi', 'Musculi intercostales interni'],
+  'Musculus extensor digitorum': ['Musculus extensor digitorum communis'],
+  'Retinaculum musculorum extensorum superius': ['Retinaculum extensorum superius'],
+  'Retinaculum musculorum extensorum inferius': ['Retinaculum extensorum inferius'],
+  'Retinaculum musculorum fibularium superius': ['Retinaculum fibularium superius'],
+  'Retinaculum musculorum fibularium inferius': ['Retinaculum fibularium inferius'],
   'Foramen venae cavae': ['Foramen venae cavae inferioris'],
   'Canalis humeromuscularis': ['Canalis nervi radialis', 'Canalis spiralis'],
   'Canalis adductorius': ['Canalis vastoadductorius', 'Canalis Hunteri'],
@@ -9729,6 +9752,7 @@ const LATIN_TERM_SYNONYMS_RAW = {
   'Cavitas glenoidalis': ['Cavum glenoidale'],
   'Ductus parotideus': ['Ductus Stenoni', 'Ductus Stenonianus'],
   'Dens serotinus': ['Dens sapientiae'],
+  'Papillae vallatae': ['Papillae circumvallatae'],
   'Paries anterior gastris': ['Paries anterior ventriculi'],
   'Paries posterior gastris': ['Paries posterior ventriculi'],
   'Curvatura major': ['Curvatura major gastris', 'Curvatura gastris major', 'Curvatura major ventriculi', 'Curvatura ventriculi major'],
@@ -9737,21 +9761,30 @@ const LATIN_TERM_SYNONYMS_RAW = {
   'Fundus gastricus': ['Fundus gastris', 'Fundus ventriculi'],
   'Corpus gastricum': ['Corpus gastris', 'Corpus ventriculi'],
   'Pars pylorica gastris': ['Pars pylorica', 'Pars pylorica ventriculi'],
-  'Musculus sphincter pylori': ['Musculus sphincter pyloricus', 'Sphincter pylori'],
+  'Musculus sphincter pylori': ['Musculus sphincter pyloricus', 'Sphincter pylori', 'Sphincter pyloricus'],
   'Papilla duodeni major': ['Papilla Vateri'],
+  'Jejunum': ['Intestinum jejunum'],
+  'Ileum': ['Intestinum ileum'],
+  'Caecum': ['Intestinum caecum'],
+  'Rectum': ['Intestinum rectum'],
   'Appendix vermiformis': ['Processus vermiformis'],
+  'Haustra coli': ['Haustra'],
   'Sulcus venae cavae': ['Sulcus venae cavae inferioris'],
   'Lobus hepatis dexter': ['Lobus dexter hepatis'],
   'Lobus hepatis sinister': ['Lobus sinister hepatis'],
   'Ductus choledochus': ['Ductus biliaris communis'],
   'Foramen omentale': ['Foramen Winslowi'],
   'Mesoappendix': ['Mesenteriolum', 'Mesenteriolum appendicis vermiformis'],
-  'Excavatio rectouterina': ['Spatium Douglasi', 'Cavum Douglasi'],
+  'Canalis lateralis dexter': ['Canalis paracolicus dexter'],
+  'Canalis lateralis sinister': ['Canalis paracolicus sinister'],
+  'Excavatio rectouterina': ['Spatium Douglasi', 'Cavum Douglasi', 'Excavatio rectouterina Douglasi'],
   'Prominentia laryngea': ['Pomum Adami'],
+  'Epiglottis': ['Cartilago epiglottica'],
   'Ligamentum cricothyroideum': ['Ligamentum cricothyroideum medianum', 'Ligamentum conicum'],
   'Plica vestibularis': ['Plica ventricularis'],
-  'Ventriculus laryngis': ['Ventriculus Morgagnii'],
+  'Ventriculus laryngis': ['Ventriculus Morgagnii', 'Ventriculus laryngis Morgagnii'],
   'Cavitas infraglottica': ['Cavum infraglotticum'],
+  'Cartilagines tracheales': ['Cartilagines tracheae', 'Anuli tracheales'],
   'Ligamenta anularia tracheae': ['Ligamenta anularia'],
   'Cavitas pleuralis': ['Cavum pleurae', 'Cavum pleurale'],
   'Recessus costodiaphragmaticus': ['Sinus costodiaphragmaticus'],
@@ -9785,12 +9818,18 @@ const LATIN_TERM_SYNONYMS_RAW = {
   'Ostium urethrae externum': ['Ostium urethrae externum femininum'],
   'Ostium atrioventriculare dextrum': ['Ostium venosum dextrum'],
   'Ostium atrioventriculare sinistrum': ['Ostium venosum sinistrum'],
+  'Valva aortae': ['Valva aortica'],
+  'Valva trunci pulmonalis': ['Valva pulmonalis'],
   'Pars ascendens aortae': ['Aorta ascendens'],
+  'Truncus brachiocephalicus': ['Arteria anonyma'],
+  'Arteria thoracica interna': ['Arteria mammaria interna'],
   'Circulus arteriosus cerebri': ['Circulus arteriosus Willisii', 'Circulus Willisii'],
   'Arteria profunda brachii': ['Arteria brachii profunda'],
   'Arteria profunda femoris': ['Arteria femoris profunda'],
   'Arteria descendens genus': ['Arteria genus descendens'],
   'Arteria media genus': ['Arteria genus media'],
+  'Arcus dorsalis pedis': ['Arcus arteriosus dorsalis pedis'],
+  'Arteriae jejunales et ileales': ['Arteriae jejunales', 'Arteriae ileales'],
   'Vena portae hepatis': ['Vena portae'],
   'Hilum splenicum': ['Hilus lienalis', 'Hilus splenicus', 'Hilum splenis', 'Hilus lienis'],
   'Lobus dexter glandulae thyroideae': ['Lobus glandulae thyroideae dexter'],
@@ -9806,38 +9845,226 @@ const LATIN_TERM_SYNONYMS_RAW = {
   'Striae medullares ventriculi quarti': ['Striae medullares'],
   'Basis pedunculi': ['Basis pedunculi cerebri', 'Pes pedunculi'],
   'Tectum mesencephali': ['Lamina tecti', 'Lamina quadrigemina'],
+  'Colliculi superiores': ['Colliculus superior'],
+  'Colliculi inferiores': ['Colliculus inferior'],
   'Aqueductus mesencephali': ['Aqueductus Sylvii'],
   'Corpus pineale': ['Glandula pinealis', 'Epiphysis', 'Epiphysis cerebri'],
+  'Corpus mamillare': ['Corpora mamillaria'],
   'Thalamus': ['Thalamus opticus'],
   'Ventriculus tertius': ['Ventriculus III', 'III ventriculus'],
   'Foramen interventriculare': ['Foramen Monroi'],
   'Sulcus centralis': ['Sulcus Rolandi'],
   'Sulcus lateralis': ['Sulcus Sylvii', 'Fissura Sylvii'],
+  'Sulcus intraparietalis': ['Sulcus interparietalis'],
   'Sulcus calcarinus': ['Fissura calcarina'],
   'Sulcus parietooccipitalis': ['Fissura parietooccipitalis'],
   'Gyrus parahippocampalis': ['Gyrus hippocampi'],
   'Fornix': ['Fornix cerebri'],
   'Pars centralis ventriculi lateralis': ['Cella media'],
   'Ganglion trigeminale': ['Ganglion Gasseri', 'Ganglion semilunare'],
+  'Ganglia coeliaca': ['Ganglion coeliacum', 'Plexus solaris'],
   'Lens': ['Lens crystallina'],
   'Corpus vitreum': ['Humor vitreus'],
   'Fornix conjunctivae superior': ['Saccus conjunctivalis superior'],
   'Fornix conjunctivae inferior': ['Saccus conjunctivalis inferior']
 };
 
+// Анатомически точные уточнения (кость / орган / структура), которые студенты часто дописывают к краткому термину
+// (например: Dorsum sellae -> Dorsum sellae turcicae / Dorsum sellae ossis sphenoidalis)
+const LATIN_TERM_QUALIFIERS_RAW = [
+  // Остеология — позвоночник, крестец, рёбра, грудина
+  [['Processus spinosus', 'Processus transversus', 'Processus articularis superior', 'Processus articularis inferior'],
+    ['vertebrae']],
+  [['Fovea dentis'], ['atlantis']],
+  [['Tuberculum caroticum'], ['vertebrae cervicalis vi', 'vertebrae cervicalis sextae', 'processus transversi']],
+  [['Facies auricularis', 'Foramina sacralia anteriora', 'Foramina sacralia posteriora', 'Canalis sacralis'],
+    ['ossis sacri', 'sacri']],
+  [['Tuberculum musculi scaleni anterioris', 'Sulcus arteriae subclaviae', 'Sulcus venae subclaviae'],
+    ['costae', 'costae i', 'costae primae']],
+  [['Incisura jugularis'], ['sterni', 'manubrii sterni']],
+  [['Processus xiphoideus'], ['sterni']],
+  // Остеология — череп
+  [['Tuber frontale', 'Glabella', 'Foramen supraorbitale', 'Fossa glandulae lacrimalis'],
+    ['ossis frontalis']],
+  [['Dorsum sellae'],
+    ['turcicae', 'ossis sphenoidalis', 'turcicae ossis sphenoidalis']],
+  [['Fossa hypophysialis'],
+    ['sellae', 'sellae turcicae', 'ossis sphenoidalis', 'sellae turcicae ossis sphenoidalis']],
+  [['Sella turcica', 'Processus pterygoideus'],
+    ['ossis sphenoidalis']],
+  [['Canalis opticus'],
+    ['ossis sphenoidalis', 'alae minoris', 'alae minoris ossis sphenoidalis']],
+  [['Foramen rotundum', 'Foramen ovale', 'Foramen spinosum'],
+    ['ossis sphenoidalis', 'alae majoris', 'alae majoris ossis sphenoidalis']],
+  [['Canalis pterygoideus'],
+    ['ossis sphenoidalis', 'processus pterygoidei', 'processus pterygoidei ossis sphenoidalis']],
+  [['Fossa pterygoidea'],
+    ['processus pterygoidei', 'ossis sphenoidalis', 'processus pterygoidei ossis sphenoidalis']],
+  [['Tuberculum pharyngeum'],
+    ['ossis occipitalis', 'partis basilaris', 'partis basilaris ossis occipitalis']],
+  [['Condylus occipitalis', 'Canalis nervi hypoglossi', 'Protuberantia occipitalis externa', 'Protuberantia occipitalis interna', 'Foramen magnum'],
+    ['ossis occipitalis']],
+  [['Pars petrosa', 'Processus mastoideus', 'Fossa mandibularis', 'Canalis musculotubarius', 'Apertura externa canalis carotici', 'Apertura interna canalis carotici'],
+    ['ossis temporalis']],
+  [['Tegmen tympani', 'Impressio trigeminalis', 'Canalis caroticus', 'Porus acusticus internus et meatus acusticus internus'],
+    ['ossis temporalis', 'partis petrosae', 'partis petrosae ossis temporalis', 'pyramidis', 'pyramidis ossis temporalis']],
+  [['Fissura orbitalis superior', 'Fissura orbitalis inferior'],
+    ['orbitae', 'cranii']],
+  [['Sulcus infraorbitalis', 'Foramen infraorbitale', 'Sulcus lacrimalis', 'Hiatus maxillaris'],
+    ['maxillae']],
+  [['Canalis incisivus'],
+    ['maxillae', 'palati duri']],
+  [['Protuberantia mentalis', 'Fossa digastrica', 'Linea mylohyoidea', 'Tuberositas masseterica', 'Tuberositas pterygoidea'],
+    ['mandibulae']],
+  [['Fovea pterygoidea'],
+    ['mandibulae', 'processus condylaris', 'processus condylaris mandibulae']],
+  [['Foramen lacerum', 'Foramen jugulare', 'Impressiones digitatae', 'Clivus', 'Sulcus sinus sagittalis superioris', 'Sulcus sinus transversi', 'Sulcus sinus sigmoidei', 'Fossa pterygopalatina', 'Fossa infratemporalis', 'Fossa temporalis'],
+    ['cranii']],
+  [['Clivus'], ['ossis occipitalis', 'blumenbachii']],
+  [['Sulcus sinus sagittalis superioris'], ['ossis frontalis', 'ossis parietalis', 'ossis occipitalis']],
+  [['Sulcus sinus transversi'], ['ossis occipitalis']],
+  [['Sulcus sinus sigmoidei'], ['ossis temporalis']],
+  // Остеология — конечности
+  [['Acromion', 'Cavitas glenoidalis', 'Tuberculum supraglenoidale', 'Tuberculum infraglenoidale', 'Processus coracoideus'],
+    ['scapulae']],
+  [['Sulcus intertubercularis', 'Tuberositas deltoidea', 'Sulcus nervi radialis', 'Sulcus nervi ulnaris', 'Fossa olecrani', 'Fossa coronoidea'],
+    ['humeri']],
+  [['Olecranon'], ['ulnae']],
+  [['Os scaphoideum', 'Os lunatum', 'Os triquetrum', 'Os trapezium', 'Os pisiforme', 'Os trapezoideum', 'Os capitatum', 'Os hamatum'],
+    ['carpi', 'manus']],
+  [['Foramen obturatum', 'Acetabulum', 'Incisura acetabuli', 'Eminentia iliopubica'],
+    ['ossis coxae']],
+  [['Facies lunata'], ['acetabuli', 'ossis coxae', 'acetabuli ossis coxae']],
+  [['Crista iliaca', 'Spina iliaca anterior superior', 'Spina iliaca anterior inferior', 'Spina iliaca posterior superior', 'Spina iliaca posterior inferior'],
+    ['ossis ilii', 'ossis coxae']],
+  [['Incisura ischiadica major'], ['ossis ilii', 'ossis ischii', 'ossis coxae']],
+  [['Incisura ischiadica minor', 'Tuber ischiadicum', 'Spina ischiadica'],
+    ['ossis ischii', 'ossis coxae']],
+  [['Tuberculum pubicum', 'Sulcus obturatorius'],
+    ['ossis pubis', 'ossis coxae']],
+  [['Trochanter minor', 'Trochanter major', 'Crista intertrochanterica', 'Linea intertrochanterica', 'Linea aspera'],
+    ['femoris']],
+  [['Malleolus medialis'], ['tibiae']],
+  [['Malleolus lateralis'], ['fibulae']],
+  [['Os naviculare', 'Os cuboideum', 'Os cuneiforme mediale', 'Os cuneiforme intermedium', 'Os cuneiforme laterale'],
+    ['pedis', 'tarsi']],
+  // Артрология
+  [['Sutura coronalis', 'Sutura sagittalis', 'Sutura lambdoidea'], ['cranii']],
+  [['Anulus fibrosus', 'Nucleus pulposus'], ['disci intervertebralis']],
+  [['Ligamentum longitudinale anterius', 'Ligamentum longitudinale posterius', 'Ligamentum interspinale', 'Ligamentum flavum', 'Ligamentum supraspinale'],
+    ['columnae vertebralis']],
+  [['Labrum glenoidale'], ['scapulae', 'articulationis humeri', 'humeri']],
+  [['Ligamentum collaterale ulnare', 'Ligamentum collaterale radiale'],
+    ['cubiti', 'articulationis cubiti']],
+  [['Labrum acetabulare'], ['coxae', 'articulationis coxae']],
+  [['Ligamentum collaterale fibulare', 'Ligamentum collaterale tibiale', 'Meniscus lateralis', 'Meniscus medialis', 'Ligamentum cruciatum anterius', 'Ligamentum cruciatum posterius'],
+    ['genus', 'articulationis genus']],
+  [['Ligamentum mediale', 'Ligamentum laterale'],
+    ['articulationis talocruralis', 'talocruralis']],
+  [['Ligamentum bifurcatum', 'Ligamentum plantare longum'], ['pedis', 'tarsi']],
+  // Миология
+  [['Hiatus aorticus', 'Hiatus esophageus'], ['diaphragmatis']],
+  [['Foramen venae cavae'], ['inferioris', 'diaphragmatis', 'inferioris diaphragmatis']],
+  [['Anulus inguinalis superficialis'], ['canalis inguinalis']],
+  [['Trigonum submandibulare', 'Trigonum caroticum', 'Trigonum omotracheale'], ['colli']],
+  [['Musculus flexor digitorum superficialis', 'Musculus flexor digitorum profundus', 'Musculus flexor pollicis longus', 'Musculus extensor digitorum', 'Musculus abductor pollicis longus', 'Musculus extensor pollicis brevis', 'Musculus extensor pollicis longus', 'Musculus abductor pollicis brevis', 'Musculus flexor pollicis brevis', 'Musculus adductor pollicis', 'Musculus flexor digiti minimi brevis', 'Musculus opponens digiti minimi'],
+    ['manus']],
+  [['Musculi lumbricales', 'Musculi interossei'], ['manus', 'pedis']],
+  [['Retinaculum flexorum', 'Retinaculum extensorum'], ['manus', 'carpi']],
+  [['Lacuna musculorum', 'Lacuna vasorum', 'Musculus adductor longus', 'Musculus adductor magnus', 'Fascia lata', 'Musculus tensor fasciae latae'],
+    ['femoris']],
+  [['Hiatus saphenus'], ['fasciae latae', 'canalis femoralis']],
+  [['Musculus rectus femoris'], ['musculi quadricipitis femoris']],
+  [['Musculus extensor digitorum longus', 'Musculus extensor hallucis longus', 'Musculus flexor digitorum longus', 'Musculus flexor hallucis longus', 'Musculus extensor digitorum brevis', 'Musculus extensor hallucis brevis', 'Musculus flexor digitorum brevis', 'Retinaculum musculorum extensorum superius', 'Retinaculum musculorum extensorum inferius', 'Aponeurosis plantaris'],
+    ['pedis']],
+  // Пищеварительная система
+  [['Ductus parotideus'], ['glandulae parotideae']],
+  [['Papillae fungiformes', 'Papillae vallatae', 'Papillae foliatae'], ['linguae']],
+  [['Musculus sphincter pylori'], ['gastris', 'ventriculi']],
+  [['Plicae circulares'], ['intestini tenuis', 'kerckringi']],
+  [['Ostium ileocaecale'], ['caeci']],
+  [['Appendices epiploicae', 'Taenia mesocolica', 'Taenia omentalis', 'Taenia libera'], ['coli']],
+  [['Impressio gastrica', 'Impressio renalis', 'Lobus quadratus', 'Lobus caudatus', 'Fissura ligamenti teretis', 'Fossa vesicae biliaris'],
+    ['hepatis']],
+  [['Sulcus venae cavae'], ['hepatis', 'inferioris', 'inferioris hepatis']],
+  [['Mesenterium'], ['intestini tenuis']],
+  [['Sinus mesentericus dexter', 'Sinus mesentericus sinister'], ['peritonei']],
+  // Дыхательная система
+  [['Cartilago thyroidea', 'Cartilago arytenoidea', 'Epiglottis', 'Incisura interarytenoidea', 'Plica vocalis', 'Plica vestibularis', 'Cavitas infraglottica', 'Rima glottidis', 'Membrana thyrohyoidea', 'Ligamentum cricothyroideum', 'Ligamentum cricotracheale'],
+    ['laryngis']],
+  [['Fissura obliqua'], ['pulmonis', 'pulmonis dextri', 'pulmonis sinistri']],
+  [['Recessus costodiaphragmaticus', 'Recessus costomediastinalis'], ['pleurae']],
+  // Мочеполовой аппарат
+  [['Capsula fibrosa'], ['renis', 'renalis']],
+  [['Fundus vesicae', 'Cervix vesicae', 'Trigonum vesicae'], ['urinariae']],
+  [['Ostium ureteris', 'Ostium urethrae internum'], ['vesicae', 'vesicae urinariae']],
+  [['Tunica albuginea'], ['testis']],
+  [['Colliculus seminalis'], ['urethrae', 'partis prostaticae urethrae']],
+  [['Pars prostatica urethrae', 'Pars membranacea urethrae', 'Pars spongiosa urethrae'], ['masculinae']],
+  [['Ostium urethrae externum'], ['femininae', 'femininum']],
+  // Ангиология
+  [['Atrium dextrum', 'Atrium sinistrum', 'Auricula dextra', 'Auricula sinistra', 'Sulcus coronarius', 'Sulcus interventricularis anterior', 'Ventriculus dexter', 'Ventriculus sinister', 'Ostium atrioventriculare dextrum', 'Ostium atrioventriculare sinistrum', 'Ostium aortae', 'Ostium trunci pulmonalis', 'Musculi pectinati', 'Fossa ovalis', 'Ostium venae cavae superioris', 'Ostium venae cavae inferioris', 'Trabeculae carneae', 'Musculi papillares', 'Chordae tendineae', 'Arteria coronaria dextra', 'Arteria coronaria sinistra', 'Sinus coronarius'],
+    ['cordis']],
+  [['Auricula dextra', 'Fossa ovalis', 'Ostium venae cavae superioris', 'Ostium venae cavae inferioris', 'Musculi pectinati'],
+    ['atrii dextri']],
+  [['Auricula sinistra'], ['atrii sinistri']],
+  [['Fossa ovalis'], ['septi interatrialis']],
+  [['Musculi pectinati'], ['atriorum']],
+  [['Trabeculae carneae', 'Musculi papillares', 'Chordae tendineae'], ['ventriculorum']],
+  [['Ramus interventricularis anterior'], ['arteriae coronariae sinistrae', 'cordis']],
+  [['Arteria princeps pollicis'], ['manus']],
+  [['Vena cephalica', 'Vena basilica'], ['brachii']],
+  // ЦНС
+  [['Fissura mediana anterior', 'Sulcus medianus posterior', 'Funiculus anterior', 'Funiculus lateralis', 'Funiculus posterior', 'Cornu anterius', 'Cornu posterius'],
+    ['medullae spinalis']],
+  [['Sinus sagittalis superior', 'Sinus sagittalis inferior', 'Sinus transversus', 'Sinus sigmoideus', 'Sinus petrosus superior', 'Sinus cavernosus'],
+    ['durae matris']],
+  [['Decussatio pyramidum', 'Oliva'], ['medullae oblongatae']],
+  [['Sulcus basilaris', 'Corpus trapezoideum'], ['pontis']],
+  [['Fossa rhomboidea'], ['ventriculi quarti']],
+  [['Sulcus medianus', 'Eminentia medialis', 'Colliculus facialis', 'Sulcus limitans', 'Area vestibularis', 'Trigonum nervi hypoglossi', 'Trigonum nervi vagi'],
+    ['fossae rhomboideae', 'ventriculi quarti']],
+  [['Velum medullare superius', 'Velum medullare inferius'], ['ventriculi quarti', 'cerebelli']],
+  [['Arbor vitae', 'Nucleus dentatus'], ['cerebelli']],
+  [['Fossa interpeduncularis', 'Substantia perforata posterior', 'Colliculi superiores', 'Colliculi inferiores', 'Nucleus ruber', 'Substantia nigra'],
+    ['mesencephali']],
+  [['Fossa interpeduncularis', 'Substantia perforata posterior'], ['cerebri']],
+  [['Colliculi superiores', 'Colliculi inferiores'], ['tecti mesencephali', 'laminae tecti']],
+  [['Commissura epithalamica'], ['cerebri', 'diencephali']],
+  [['Corpus pineale'], ['diencephali', 'epithalami']],
+  [['Corpus geniculatum mediale', 'Corpus geniculatum laterale'], ['metathalami', 'thalami']],
+  [['Corpus mamillare', 'Tuber cinereum'], ['hypothalami']],
+  [['Infundibulum'], ['hypothalami', 'hypophysis']],
+  [['Sulcus hypothalamicus'], ['ventriculi tertii']],
+  [['Foramen interventriculare'], ['cerebri']],
+  [['Sulcus centralis', 'Sulcus lateralis', 'Sulcus precentralis', 'Sulcus frontalis superior', 'Sulcus frontalis inferior', 'Sulcus postcentralis', 'Sulcus intraparietalis', 'Sulcus temporalis superior', 'Sulcus temporalis inferior', 'Sulcus cinguli', 'Sulcus parietooccipitalis', 'Sulcus calcarinus', 'Sulcus collateralis', 'Sulcus occipitotemporalis', 'Sulcus olfactorius', 'Sulci orbitales', 'Gyrus precentralis', 'Gyrus frontalis superior', 'Gyrus frontalis medius', 'Gyrus frontalis inferior', 'Gyrus postcentralis', 'Lobulus parietalis superior', 'Lobulus parietalis inferior', 'Gyrus temporalis superior', 'Gyrus temporalis medius', 'Gyrus temporalis inferior', 'Insula', 'Gyrus cinguli', 'Lobulus paracentralis', 'Precuneus', 'Cuneus', 'Gyrus parahippocampalis', 'Uncus', 'Gyrus lingualis', 'Gyrus occipitotemporalis medialis', 'Gyrus occipitotemporalis lateralis', 'Gyrus rectus', 'Substantia perforata anterior', 'Corpus callosum', 'Commissura anterior', 'Fornix', 'Septum pellucidum', 'Nucleus lentiformis', 'Claustrum', 'Capsula extrema', 'Capsula externa', 'Capsula interna'],
+    ['cerebri', 'hemispherii cerebri']],
+  [['Uncus'], ['gyri parahippocampalis', 'hippocampi']],
+  [['Nucleus lentiformis', 'Claustrum', 'Capsula extrema', 'Capsula externa', 'Capsula interna'],
+    ['telencephali']],
+  [['Eminentia collateralis'], ['ventriculi lateralis']],
+  // Органы чувств
+  [['Sclera', 'Cornea', 'Corpus ciliare', 'Iris', 'Pupilla', 'Retina', 'Lens', 'Corpus vitreum', 'Musculus rectus lateralis', 'Musculus rectus superior'],
+    ['bulbi', 'bulbi oculi', 'oculi']],
+  [['Helix', 'Antihelix', 'Tragus', 'Antitragus'], ['auriculae']]
+];
+
 function normalizeLatin(str, stripParens = false) {
   let s = (str || '').toLowerCase();
   if (stripParens) s = s.replace(/\(.*?\)/g, ' ');
-  const tokens = s.match(/[a-z]+\.?/g);
+  s = s.replace(/([a-z])[-–—]([a-z])/g, '$1$2');
+  const tokens = s.match(/[a-z0-9]+\.?/g);
   if (!tokens) return '';
   const out = tokens.map((tok, idx) => {
+    const dict = idx === 0 ? LATIN_ABBR_NOM : LATIN_ABBR_GEN;
     if (tok.endsWith('.')) {
-      const dict = idx === 0 ? LATIN_ABBR_NOM : LATIN_ABBR_GEN;
       return dict[tok] || tok.slice(0, -1);
     }
+    if (LATIN_DIGIT_MAP[tok]) return LATIN_DIGIT_MAP[tok];
+    if (tok !== 'os' && dict[tok + '.']) return dict[tok + '.'];
     return tok;
   });
-  return out.join(' ').replace(/ae/g, 'e').replace(/oe/g, 'e').replace(/\s+/g, ' ').trim();
+  return out.join(' ').replace(/ae/g, 'e').replace(/oe/g, 'e').replace(/j/g, 'i').replace(/\s+/g, ' ').trim();
 }
 
 function canonicalizeLatinForMatch(normStr) {
@@ -9846,6 +10073,12 @@ function canonicalizeLatinForMatch(normStr) {
     const w2 = w.replace(/thyreo/g, 'thyro');
     return LATIN_WORD_CANON[w2] || w2;
   }).join(' ');
+}
+
+function getLatinReorderKey(canonStr) {
+  const ws = canonStr.split(' ');
+  if (ws.length < 3) return canonStr;
+  return ws[0] + '|' + ws.slice(1).sort().join(' ');
 }
 
 const LATIN_TERM_SYNONYMS_CANON = (() => {
@@ -9859,6 +10092,21 @@ const LATIN_TERM_SYNONYMS_CANON = (() => {
       if (cs) set.add(cs);
     }
     map.set(ck, set);
+  }
+  return map;
+})();
+
+const LATIN_TERM_QUALIFIERS_CANON = (() => {
+  const map = new Map();
+  for (const [terms, quals] of LATIN_TERM_QUALIFIERS_RAW) {
+    const cQuals = quals.map(q => canonicalizeLatinForMatch(normalizeLatin(q))).filter(Boolean);
+    for (const t of terms) {
+      const ct = canonicalizeLatinForMatch(normalizeLatin(t));
+      if (!ct) continue;
+      const set = map.get(ct) || new Set();
+      for (const cq of cQuals) set.add(cq);
+      map.set(ct, set);
+    }
   }
   return map;
 })();
@@ -9880,6 +10128,7 @@ function getValidLatinVariants(lat) {
 
   const raw = String(lat || '').trim();
   const base = raw.replace(/\s*\([^)]*\)/g, '').trim();
+  const baseCanon = canonicalizeLatinForMatch(normalizeLatin(base));
   add(base);
   add(raw.replace(/[()]/g, ' '));
 
@@ -9914,6 +10163,18 @@ function getValidLatinVariants(lat) {
       }
     }
   }
+
+  const quals = LATIN_TERM_QUALIFIERS_CANON.get(baseCanon);
+  if (quals) {
+    const snapshot = [...out];
+    for (const v of snapshot) {
+      for (const q of quals) {
+        if (v !== q && !v.endsWith(' ' + q)) {
+          out.add(v + ' ' + q);
+        }
+      }
+    }
+  }
   return out;
 }
 
@@ -9924,6 +10185,20 @@ function isLatinInputMatch(userInput, targetLat) {
   if (variants.has(userNorm)) return true;
   // Допускаем, если студент написал "gangl." для множественного "ganglia"
   if (userNorm.startsWith('ganglion ') && variants.has('ganglia ' + userNorm.slice(9))) return true;
+  // Допускаем эквивалентный порядок определений/родительных падежей при том же главном слове
+  // (например: Spina iliaca superior anterior <-> Spina iliaca anterior superior, Lobus dexter hepatis <-> Lobus hepatis dexter)
+  if (userNorm.includes(' ')) {
+    const uKey = getLatinReorderKey(userNorm);
+    for (const v of variants) {
+      if (getLatinReorderKey(v) === uKey) return true;
+    }
+    if (userNorm.startsWith('ganglion ')) {
+      const gKey = getLatinReorderKey('ganglia ' + userNorm.slice(9));
+      for (const v of variants) {
+        if (getLatinReorderKey(v) === gKey) return true;
+      }
+    }
+  }
   return false;
 }
 
@@ -9966,6 +10241,64 @@ function canonicalizeRussianForMatch(normStr) {
 }
 
 const RUSSIAN_TERM_SYNONYMS_RAW = {
+  'Яремная вырезка грудины': ['Яремная вырезка'],
+  'Мечевидный отросток': ['Мечевидный отросток грудины'],
+  'Лобный бугор лобной кости': ['Лобный бугор'],
+  'Глабелла лобной кости': ['Глабелла'],
+  'Надглазничное отверстие (вырезка) лобной кости': ['Надглазничное отверстие', 'Надглазничная вырезка', 'Надглазничная вырезка лобной кости'],
+  'Ямка слезной железы лобной кости': ['Ямка слезной железы'],
+  'Гипофизарная ямка': ['Гипофизарная ямка клиновидной кости', 'Гипофизарная ямка турецкого седла'],
+  'Спинка седла клиновидной кости': ['Спинка седла', 'Спинка турецкого седла', 'Спинка турецкого седла клиновидной кости'],
+  'Крыловидный отросток клиновидной кости': ['Крыловидный отросток'],
+  'Крыловидный канал клиновидной кости': ['Крыловидный канал'],
+  'Крыловидная ямка крыловидного отростка клиновидной кости': ['Крыловидная ямка', 'Крыловидная ямка клиновидной кости', 'Крыловидная ямка крыловидного отростка'],
+  'Глоточный бугорок затылочной кости': ['Глоточный бугорок'],
+  'Сосцевидный отросток височной кости': ['Сосцевидный отросток'],
+  'Крыша барабанной полости височной кости': ['Крыша барабанной полости'],
+  'Тройничное вдавление пирамиды височной кости': ['Тройничное вдавление', 'Тройничное вдавление пирамиды', 'Тройничное вдавление височной кости'],
+  'Нижнечелюстная ямка височной кости': ['Нижнечелюстная ямка'],
+  'Сонный канал височной кости': ['Сонный канал'],
+  'Мышечно-трубный канал височной кости': ['Мышечно-трубный канал'],
+  'Подглазничная борозда верхней челюсти': ['Подглазничная борозда'],
+  'Подглазничное отверстие верхней челюсти': ['Подглазничное отверстие'],
+  'Слезная борозда верхней челюсти': ['Слезная борозда'],
+  'Подбородочный выступ нижней челюсти': ['Подбородочный выступ'],
+  'Двубрюшная ямка нижней челюсти': ['Двубрюшная ямка'],
+  'Челюстно-подъязычная линия нижней челюсти': ['Челюстно-подъязычная линия'],
+  'Жевательная бугристость нижней челюсти': ['Жевательная бугристость'],
+  'Крыловидная бугристость нижней челюсти': ['Крыловидная бугристость'],
+  'Крыловидная ямочка нижней челюсти': ['Крыловидная ямочка'],
+  'Рваное отверстие на черепе': ['Рваное отверстие'],
+  'Яремное отверстие на черепе': ['Яремное отверстие'],
+  'Пальцевые вдавления на черепе': ['Пальцевые вдавления'],
+  'Скат на черепе': ['Скат'],
+  'Межбугорковая борозда плечевой кости': ['Межбугорковая борозда'],
+  'Дельтовидная бугристость плечевой кости': ['Дельтовидная бугристость'],
+  'Борозда лучевого нерва плечевой кости': ['Борозда лучевого нерва'],
+  'Борозда локтевого нерва плечевой кости': ['Борозда локтевого нерва'],
+  'Ямка локтевого отростка плечевой кости': ['Ямка локтевого отростка'],
+  'Венечная ямка плечевой кости': ['Венечная ямка'],
+  'Локтевой отросток локтевой кости': ['Локтевой отросток'],
+  'Запирательное отверстие тазовой кости': ['Запирательное отверстие'],
+  'Вертлужная впадина тазовой кости': ['Вертлужная впадина'],
+  'Полулунная поверхность тазовой кости': ['Полулунная поверхность', 'Полулунная поверхность вертлужной впадины'],
+  'Вырезка вертлужной впадины тазовой кости': ['Вырезка вертлужной впадины'],
+  'Большой вертел бедренной кости': ['Большой вертел'],
+  'Малый вертел бедренной кости': ['Малый вертел'],
+  'Шероховатая линия бедренной кости': ['Шероховатая линия'],
+  'Медиальная лодыжка большеберцовой кости': ['Медиальная лодыжка'],
+  'Латеральная лодыжка малоберцовой кости': ['Латеральная лодыжка'],
+  'Прямая мышца (четырехглавая мышца)': ['Прямая мышца бедра'],
+  'Щитовидный хрящ гортани': ['Щитовидный хрящ'],
+  'Венечная борозда сердца': ['Венечная борозда'],
+  'Венечный синус сердца': ['Венечный синус'],
+  'Олива продолговатого мозга': ['Олива'],
+  'Передняя (базилярная) часть моста на поперечном разрезе': ['Передняя часть моста', 'Базилярная часть моста'],
+  'Верхние холмики крыши среднего мозга': ['Верхние холмики', 'Верхние холмики четверохолмия'],
+  'Нижние холмики крыши среднего мозга': ['Нижние холмики', 'Нижние холмики четверохолмия'],
+  'Склера глазного яблока': ['Склера'],
+  'Завиток ушной раковины': ['Завиток'],
+  'Мочка ушной раковины': ['Мочка'],
   'Тимус': ['Вилочковая железа'],
   'Аппендикс': ['Червеобразный отросток'],
   'Червеобразный отросток': ['Аппендикс'],
