@@ -2159,14 +2159,22 @@ function guardNextBtnKeydown(e) {
 
 function sanitizeTicketAnswerRecord(a) {
   if (!a || typeof a !== 'object' || Array.isArray(a) || a.empty) return null;
+  const hadImgChoice = Boolean(a.hadImgChoice);
+  const imgOverridden = hadImgChoice && Boolean(a.imgOverridden);
+  const rawImgOk = a.imgOk === true ? true : (a.imgOk === false ? false : null);
+  const origImgOk = hadImgChoice
+    ? (typeof a.origImgOk === 'boolean' ? a.origImgOk : (imgOverridden ? false : rawImgOk))
+    : null;
+  const imgOk = hadImgChoice ? (origImgOk === true || imgOverridden) : null;
   return {
     mode: a.mode === 'reverse' ? 'reverse' : 'with_img',
     latMode: a.latMode === 'mc' ? 'mc' : 'input',
-    hadImgChoice: Boolean(a.hadImgChoice),
+    hadImgChoice,
     correctImgIdx: Math.max(0, parseInt(a.correctImgIdx, 10) || 0),
-    imgOk: a.imgOk === true ? true : (a.imgOk === false ? false : null),
+    origImgOk,
+    imgOk,
     imgSkipped: Boolean(a.imgSkipped),
-    imgOverridden: Boolean(a.imgOverridden),
+    imgOverridden,
     pickedImgId: a.pickedImgId ? String(a.pickedImgId) : '',
     pickedImgIdx: Math.max(0, parseInt(a.pickedImgIdx, 10) || 0),
     latOk: Boolean(a.latOk),
@@ -2184,6 +2192,24 @@ function sanitizeTicketAnswerRecord(a) {
     addedLatConfId: a.addedLatConfId ? String(a.addedLatConfId) : '',
     addedLatConfIsImg: Boolean(a.addedLatConfIsImg)
   };
+}
+
+function getTicketAnswerEval(ans, fallbackOk = false) {
+  if (!ans) {
+    const ok = Boolean(fallbackOk);
+    return { hadImgChoice: false, origImgOk: null, imgOk: true, imgOverridden: false, origLatinOk: ok, latinOk: ok, mo: '', fullOk: ok };
+  }
+  const hadImgChoice = Boolean(ans.hadImgChoice);
+  const origImgOk = hadImgChoice
+    ? (typeof ans.origImgOk === 'boolean' ? ans.origImgOk : (ans.imgOverridden ? false : ans.imgOk !== false))
+    : null;
+  const imgOverridden = hadImgChoice && origImgOk === false && Boolean(ans.imgOverridden);
+  const imgOk = !hadImgChoice || origImgOk === true || imgOverridden;
+  const origLatinOk = typeof ans.stepOk === 'boolean' ? ans.stepOk : Boolean(fallbackOk);
+  const mo = (ans.manualOverride === 'ok' || ans.manualOverride === 'err') ? ans.manualOverride : '';
+  const latinOk = mo === 'ok' ? true : (mo === 'err' ? false : origLatinOk);
+  const fullOk = Boolean(imgOk && latinOk);
+  return { hadImgChoice, origImgOk, imgOk, imgOverridden, origLatinOk, latinOk, mo, fullOk };
 }
 
 function serializeActiveTicketExam(ex = activeTicketExam) {
@@ -2204,6 +2230,7 @@ function serializeActiveTicketExam(ex = activeTicketExam) {
         latMode: clean.latMode,
         hadImgChoice: clean.hadImgChoice,
         correctImgIdx: clean.correctImgIdx,
+        origImgOk: clean.origImgOk === true ? 1 : (clean.origImgOk === false ? 0 : -1),
         imgOk: clean.imgOk === true ? 1 : (clean.imgOk === false ? 0 : -1),
         imgSkipped: clean.imgSkipped,
         imgOverridden: clean.imgOverridden,
@@ -2269,6 +2296,9 @@ function normalizeActiveTicketSession(raw) {
       if (copy.imgOk === 1) copy.imgOk = true;
       else if (copy.imgOk === 0) copy.imgOk = false;
       else if (copy.imgOk === -1) copy.imgOk = null;
+      if (copy.origImgOk === 1) copy.origImgOk = true;
+      else if (copy.origImgOk === 0) copy.origImgOk = false;
+      else if (copy.origImgOk === -1) copy.origImgOk = null;
       answers.push(sanitizeTicketAnswerRecord(copy) || { empty: 1 });
     } else {
       answers.push({ empty: 1 });
@@ -2321,6 +2351,7 @@ function hydrateActiveTicketExam(raw) {
     imgOverridden: false,
     stageShowPassed: false,
     qWrong: false,
+    origImgWrong: false,
     wrongImgId: null,
     origWrongImgId: null,
     origImgSkipped: false,
@@ -2520,6 +2551,8 @@ let currentQuizItem = null, currentChoices = [], stageShowPassed = false, lastAn
 let currentQuestionWrong = false, currentQuestionRecorded = false, latinStepAnswered = false, wasInMistakesBefore = false;
 let currentQuestionOutcome = null, currentQuestionOrigOutcome = null, currentQuestionManualOverride = '';
 let currentQuizBaseFeedbackHtml = '', currentQuizBaseMode = '';
+let quizHasImgStage = false, quizImgOrigWrong = false, quizImgSkipped = false;
+let quizLatinOrigWrong = false, quizLatinOutcomeKnown = false;
 let quizWrongImgIds = [], quizImgMistakeOverridden = false;
 let activeTab = 'quiz';
 let lastNonAccountTab = 'quiz';
@@ -7540,6 +7573,7 @@ function startTicketExam(num, customIds = null, isOnlyMistakes = false) {
     imgOverridden: false,
     stageShowPassed: false,
     qWrong: false,
+    origImgWrong: false,
     wrongImgId: null,
     origWrongImgId: null,
     origImgSkipped: false,
@@ -7683,6 +7717,7 @@ async function loadTicketExamQuestion(qIdx) {
   ex.item = chosenItem;
   ex.stageShowPassed = !chosenItem.img || ticketExamMode === 'reverse';
   ex.qWrong = false;
+  ex.origImgWrong = false;
   ex.wrongImgId = null;
   ex.origWrongImgId = null;
   ex.origImgSkipped = false;
@@ -7877,26 +7912,25 @@ function buildTicketExamImgFeedbackHtml() {
     }
     return '';
   }
-  if (ex.imgOverridden && !ex.latinAnswered) {
+  const nextStepNote = !ex.latinAnswered ? ' Теперь назовите латинский термин.' : '';
+  if (ex.imgOverridden) {
     return `<div class="feedback ok" style="margin-top:0;margin-bottom:14px;text-align:center">
-      <div>✔️ Ошибка на препарате снята вручную. Теперь назовите латинский термин.</div>
-      <div style="margin-top:8px"><button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleTicketExamImageOverride()">↩️ Вернуть исходный ответ</button></div>
+      <div>✔️ Ошибка на препарате снята вручную.${nextStepNote}</div>
+      <div style="margin-top:8px"><button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleTicketExamImageOverride()">↩️ Вернуть ошибку препарата</button></div>
     </div>`;
   }
   if (!ex.qWrong) return '';
-  const overrideBlock = !ex.latinAnswered
-    ? `<div style="margin-top:8px"><button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketExamImageOverride()">✔️ Засчитать как верный</button>${OVERRIDE_HINT_HTML}</div>`
-    : '';
+  const overrideBlock = `<div style="margin-top:8px"><button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketExamImageOverride()">✔️ Засчитать препарат как верный</button>${!ex.latinAnswered ? OVERRIDE_HINT_HTML : ''}</div>`;
   if (ex.imgSkipped) {
     return `<div class="feedback warn" style="margin-top:0;margin-bottom:14px;text-align:center">
-      <div>📖 Нажато «Не знаю» — правильный препарат выделен зелёным (засчитано в ошибки). Теперь назовите латинский термин.</div>
+      <div>📖 Нажато «Не знаю» — правильный препарат выделен зелёным (засчитано в ошибки).${nextStepNote}</div>
       ${overrideBlock}
     </div>`;
   }
   const pickedIt = ex.wrongImgId ? items.find(i => i.id === ex.wrongImgId) : null;
   const pickedNote = pickedIt ? ` (вы выбрали: «${escapeHtml(pickedIt.ru)}»)` : '';
   return `<div class="feedback err" style="margin-top:0;margin-bottom:14px;text-align:center">
-    <div>❌ Неверный препарат${pickedNote} — правильный выделен зелёным. Теперь назовите латинский термин.</div>
+    <div>❌ Неверный препарат${pickedNote} — правильный выделен зелёным.${nextStepNote}</div>
     ${overrideBlock}
   </div>`;
 }
@@ -7914,6 +7948,7 @@ function dontKnowTicketExamImage() {
   ex.origImgSkipped = true;
   ex.imgOverridden = false;
   ex.qWrong = true;
+  ex.origImgWrong = true;
   ex.wrongImgId = null;
   ex.origWrongImgId = null;
   ex.results[ex.idx] = false;
@@ -7964,37 +7999,59 @@ function rollbackTicketExamConfusions(ex) {
 
 function toggleTicketExamImageOverride() {
   const ex = activeTicketExam;
-  if (!ex || !ex.item || !ex.stageShowPassed || ex.latinAnswered) return;
+  if (!ex || !ex.item || !ex.stageShowPassed || !ex.origImgWrong) return;
+  const ans = (ex.latinAnswered && Array.isArray(ex.answers)) ? ex.answers[ex.idx] : null;
   if (!ex.imgOverridden) {
-    if (!ex.qWrong) return;
-    ex.origWrongImgId = ex.wrongImgId;
-    ex.origImgSkipped = ex.imgSkipped;
     ex.qWrong = false;
     ex.wrongImgId = null;
     ex.imgSkipped = false;
     ex.imgOverridden = true;
-    ex.results[ex.idx] = undefined;
-    rollbackTicketExamConfusions(ex);
-    if (!ex.wasInMistakesBefore) {
-      mistakes.delete(ex.item.id);
-      saveMistakes();
-      updateStatsUI();
-    }
+    const imgConfToRollback = ex.addedImgConfId || (ans ? ans.addedImgConfId : '');
+    rollbackTicketConfusionsForItem(ex.item.id, imgConfToRollback, null, false);
+    ex.addedImgConfId = null;
+    if (ans) ans.addedImgConfId = '';
     document.querySelectorAll('#ticketsContent .img-choice.wrong').forEach(el => el.classList.remove('wrong'));
   } else {
     ex.qWrong = true;
     ex.wrongImgId = ex.origWrongImgId;
     ex.imgSkipped = ex.origImgSkipped;
     ex.imgOverridden = false;
-    ex.results[ex.idx] = false;
-    mistakes.add(ex.item.id);
-    saveMistakes();
-    updateStatsUI();
     if (ex.wrongImgId) {
       const wEl = document.getElementById('tx-choice-' + ex.wrongImgId);
       if (wEl) wEl.classList.add('wrong');
     }
   }
+
+  if (ex.latinAnswered && ans) {
+    ans.imgOverridden = ex.imgOverridden;
+    ans.imgOk = !ex.qWrong;
+    const ev = getTicketAnswerEval(ans, ex.results[ex.idx] === true);
+    ex.results[ex.idx] = ev.fullOk;
+    ex.ts = Date.now();
+    if (ev.fullOk) {
+      if (ex.onlyMistakes || !ans.wasInMistakesBefore) mistakes.delete(ex.item.id);
+    } else {
+      mistakes.add(ex.item.id);
+    }
+    saveMistakes();
+    updateStatsUI();
+    saveActiveTicketSession(true);
+    const fb = document.getElementById('txImgFeedback');
+    if (fb) fb.innerHTML = buildTicketExamImgFeedbackHtml();
+    const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
+    if (hdr) hdr.outerHTML = buildTicketExamHeaderHtml();
+    renderTicketExamAnsweredFeedback(false);
+    return;
+  }
+
+  ex.results[ex.idx] = ex.imgOverridden ? undefined : false;
+  if (ex.imgOverridden) {
+    if (!ex.wasInMistakesBefore) mistakes.delete(ex.item.id);
+  } else {
+    mistakes.add(ex.item.id);
+  }
+  saveMistakes();
+  updateStatsUI();
   const fb = document.getElementById('txImgFeedback');
   if (fb) fb.innerHTML = buildTicketExamImgFeedbackHtml();
   const hdr = document.querySelector('#ticketsContent .ticket-exam-header');
@@ -8004,31 +8061,52 @@ function toggleTicketExamImageOverride() {
 function renderTicketExamAnsweredFeedback(focusNext = false) {
   const ex = activeTicketExam;
   if (!ex || !ex.item || !ex.latinAnswered) return;
+  const it = ex.item;
   const fb = document.getElementById('txLatinFeedback');
   const ans = Array.isArray(ex.answers) ? ex.answers[ex.idx] : null;
-  const curOk = ex.results[ex.idx] === true;
-  const mo = ans ? (ans.manualOverride || '') : '';
+  const ev = getTicketAnswerEval(ans, ex.results[ex.idx] === true);
   const isLast = ex.idx + 1 >= ex.ids.length;
   const nextLabel = isLast ? 'Итоги билета ➔' : 'Следующий вопрос ➔';
 
+  let baseHtml = ex.latinBaseFeedbackHtml || '';
+  if (ans && ev.origLatinOk && ev.hadImgChoice) {
+    if (ev.imgOk) {
+      baseHtml = `<div class="feedback ok">✅ Верно! <i><b>${escapeHtml(it.lat)}</b></i></div>`;
+    } else {
+      const whatOk = ans.latMode === 'mc' ? 'Термин выбран верно' : 'Латынь верна';
+      const whyImg = ex.origImgSkipped ? 'на этапе выбора препарата было нажато «Не знаю»' : 'была ошибка на выборе препарата';
+      baseHtml = `<div class="feedback warn">⚠️ ${whatOk} (<i><b>${escapeHtml(it.lat)}</b></i>), но ${whyImg}.</div>`;
+    }
+  }
+
   let overrideBanner = '';
-  if (mo === 'ok') {
-    overrideBanner = `<div class="feedback ok" style="margin-top:8px">✔️ Засчитано вручную как верный ответ</div>`;
-  } else if (mo === 'err') {
+  if (ev.mo === 'ok') {
+    if (ev.imgOk) {
+      const txt = ev.imgOverridden
+        ? '✔️ Обе части засчитаны вручную — вопрос верный'
+        : '✔️ Засчитано вручную как верный ответ';
+      overrideBanner = `<div class="feedback ok" style="margin-top:8px">${txt}</div>`;
+    } else {
+      overrideBanner = `<div class="feedback warn" style="margin-top:8px">⚠️ Латынь засчитана вручную, но из-за ошибки на препарате карточка остаётся ошибочной (чтобы засчитать всю карточку, обе части должны быть верными).</div>`;
+    }
+  } else if (ev.mo === 'err') {
     overrideBanner = `<div class="feedback err" style="margin-top:8px">❌ Отмечено вручную как ошибка (добавлено в список ошибок)</div>`;
   }
 
   let toggleBtn = '';
-  if (mo) {
-    toggleBtn = `<button type="button" class="btn btn-sec" title="${REVERT_BTN_TITLE}" onclick="toggleTicketExamAnswerOverride()">↩️ Вернуть исходный ответ</button>`;
-  } else if (!curOk) {
-    toggleBtn = `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketExamAnswerOverride()">✔️ Засчитать как верный</button>`;
+  if (ev.mo) {
+    const revLbl = ev.hadImgChoice ? '↩️ Вернуть исходный ответ по латыни' : '↩️ Вернуть исходный ответ';
+    toggleBtn = `<button type="button" class="btn btn-sec" title="${REVERT_BTN_TITLE}" onclick="toggleTicketExamAnswerOverride()">${revLbl}</button>`;
+  } else if (!ev.origLatinOk) {
+    const okLbl = ev.hadImgChoice ? '✔️ Засчитать латынь как верную' : '✔️ Засчитать как верный';
+    toggleBtn = `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketExamAnswerOverride()">${okLbl}</button>`;
   } else {
-    toggleBtn = `<button type="button" class="btn btn-sec" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleTicketExamAnswerOverride()">❌ Отметить как ошибку</button>`;
+    const errLbl = ev.hadImgChoice ? '❌ Отметить латынь как ошибку' : '❌ Отметить как ошибку';
+    toggleBtn = `<button type="button" class="btn btn-sec" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleTicketExamAnswerOverride()">${errLbl}</button>`;
   }
 
-  const showHint = !curOk || Boolean(mo);
-  const html = `${ex.latinBaseFeedbackHtml || ''}${overrideBanner}
+  const showHint = !ev.fullOk || Boolean(ev.mo);
+  const html = `${baseHtml}${overrideBanner}
     <div class="row" style="margin-top:10px">
       <button type="button" class="btn" id="txNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="loadTicketExamQuestion(${ex.idx + 1})">${nextLabel}</button>
       ${toggleBtn}
@@ -8048,28 +8126,31 @@ function toggleTicketExamAnswerOverride() {
     ans = sanitizeTicketAnswerRecord({
       mode: ticketExamMode,
       latMode: ticketExamLatinMode,
+      stepOk: ex.results[ex.idx] === true,
       origOk: ex.results[ex.idx] === true,
       manualOverride: '',
       wasInMistakesBefore: Boolean(ex.wasInMistakesBefore)
     });
     ex.answers[ex.idx] = ans;
   }
-  const origOk = typeof ans.origOk === 'boolean' ? ans.origOk : (ex.results[ex.idx] === true);
-  ans.origOk = origOk;
 
-  const curMo = ans.manualOverride || '';
-  const nextMo = curMo ? '' : (origOk ? 'err' : 'ok');
-  const nextOk = nextMo === 'ok' ? true : (nextMo === 'err' ? false : origOk);
-
+  const prevEv = getTicketAnswerEval(ans, ex.results[ex.idx] === true);
+  const nextMo = prevEv.mo ? '' : (prevEv.origLatinOk ? 'err' : 'ok');
   ans.manualOverride = nextMo;
   ans.overridden = (nextMo === 'ok');
-  ex.results[ex.idx] = nextOk;
+
+  const nextEv = getTicketAnswerEval(ans, ex.results[ex.idx] === true);
+  ex.results[ex.idx] = nextEv.fullOk;
   ex.ts = Date.now();
 
-  if (nextOk) {
-    rollbackTicketExamConfusions(ex);
-    ans.addedImgConfId = '';
+  if (nextMo === 'ok') {
+    const latConf = ex.addedLatConfId || ans.addedLatConfId;
+    rollbackTicketConfusionsForItem(ex.item.id, null, latConf, Boolean(ans.addedLatConfIsImg));
+    ex.addedLatConfId = null;
     ans.addedLatConfId = '';
+  }
+
+  if (nextEv.fullOk) {
     if (ex.onlyMistakes || !ans.wasInMistakesBefore) {
       mistakes.delete(ex.item.id);
     }
@@ -8122,6 +8203,7 @@ function selectTicketExamImageChoice(id, e) {
   if (id !== ex.item.id) {
     el.classList.add('wrong');
     ex.qWrong = true;
+    ex.origImgWrong = true;
     ex.wrongImgId = id;
     ex.origWrongImgId = id;
     ex.results[ex.idx] = false;
@@ -8271,8 +8353,9 @@ function submitTicketExamInput(isSkip) {
     latMode: 'input',
     hadImgChoice: Boolean(ex.hadImgChoice),
     correctImgIdx: ex.hadImgChoice ? (ex.correctImgIdx || 0) : (ex.photoIdx || 0),
+    origImgOk: ex.hadImgChoice ? !ex.origImgWrong : null,
     imgOk: ex.hadImgChoice ? !ex.qWrong : null,
-    imgSkipped: Boolean(ex.imgSkipped),
+    imgSkipped: Boolean(ex.origImgSkipped),
     imgOverridden: Boolean(ex.imgOverridden),
     pickedImgId: ex.hadImgChoice ? (ex.pickedImgId || '') : '',
     pickedImgIdx: ex.hadImgChoice ? (ex.pickedImgIdx || 0) : 0,
@@ -8351,8 +8434,9 @@ function submitTicketExamMC(id) {
     latMode: 'mc',
     hadImgChoice: Boolean(ex.hadImgChoice),
     correctImgIdx: ex.hadImgChoice ? (ex.correctImgIdx || 0) : (ex.photoIdx || 0),
+    origImgOk: ex.hadImgChoice ? !ex.origImgWrong : null,
     imgOk: ex.hadImgChoice ? !ex.qWrong : null,
-    imgSkipped: Boolean(ex.imgSkipped),
+    imgSkipped: Boolean(ex.origImgSkipped),
     imgOverridden: Boolean(ex.imgOverridden),
     pickedImgId: ex.hadImgChoice ? (ex.pickedImgId || '') : '',
     pickedImgIdx: ex.hadImgChoice ? (ex.pickedImgIdx || 0) : 0,
@@ -8405,8 +8489,9 @@ function dontKnowTicketExamMC() {
     latMode: 'mc',
     hadImgChoice: Boolean(ex.hadImgChoice),
     correctImgIdx: ex.hadImgChoice ? (ex.correctImgIdx || 0) : (ex.photoIdx || 0),
+    origImgOk: ex.hadImgChoice ? !ex.origImgWrong : null,
     imgOk: ex.hadImgChoice ? !ex.qWrong : null,
-    imgSkipped: Boolean(ex.imgSkipped),
+    imgSkipped: Boolean(ex.origImgSkipped),
     imgOverridden: Boolean(ex.imgOverridden),
     pickedImgId: ex.hadImgChoice ? (ex.pickedImgId || '') : '',
     pickedImgIdx: ex.hadImgChoice ? (ex.pickedImgIdx || 0) : 0,
@@ -8501,7 +8586,7 @@ function syncTicketResultFromSummary(ex) {
   }
 }
 
-function toggleTicketSummaryItem(qIdx) {
+function toggleTicketSummaryItem(qIdx, part = 'latin') {
   const ex = activeTicketExam;
   if (!ex || !ex.finished || qIdx < 0 || qIdx >= ex.ids.length) return;
   const itemId = ex.ids[qIdx];
@@ -8511,6 +8596,7 @@ function toggleTicketSummaryItem(qIdx) {
     ans = sanitizeTicketAnswerRecord({
       mode: ticketExamMode,
       latMode: ticketExamLatinMode,
+      stepOk: ex.results[qIdx] === true,
       origOk: ex.results[qIdx] === true,
       manualOverride: '',
       wasInMistakesBefore: false
@@ -8518,20 +8604,28 @@ function toggleTicketSummaryItem(qIdx) {
     ex.answers[qIdx] = ans;
   }
 
-  const origOk = typeof ans.origOk === 'boolean' ? ans.origOk : (ex.results[qIdx] === true);
-  ans.origOk = origOk;
-  const curMo = ans.manualOverride || (ans.overridden ? 'ok' : '');
-  const nextMo = curMo ? '' : (origOk ? 'err' : 'ok');
-  const nextOk = nextMo === 'ok' ? true : (nextMo === 'err' ? false : origOk);
+  const prevEv = getTicketAnswerEval(ans, ex.results[qIdx] === true);
+  if (part === 'img' && prevEv.hadImgChoice && prevEv.origImgOk === false) {
+    ans.imgOverridden = !prevEv.imgOverridden;
+    ans.imgOk = ans.imgOverridden;
+    if (ans.imgOverridden && ans.addedImgConfId) {
+      rollbackTicketConfusionsForItem(itemId, ans.addedImgConfId, null, false);
+      ans.addedImgConfId = '';
+    }
+  } else {
+    const nextMo = prevEv.mo ? '' : (prevEv.origLatinOk ? 'err' : 'ok');
+    ans.manualOverride = nextMo;
+    ans.overridden = (nextMo === 'ok');
+    if (nextMo === 'ok' && ans.addedLatConfId) {
+      rollbackTicketConfusionsForItem(itemId, null, ans.addedLatConfId, Boolean(ans.addedLatConfIsImg));
+      ans.addedLatConfId = '';
+    }
+  }
 
-  ans.manualOverride = nextMo;
-  ans.overridden = (nextMo === 'ok');
-  ex.results[qIdx] = nextOk;
+  const nextEv = getTicketAnswerEval(ans, ex.results[qIdx] === true);
+  ex.results[qIdx] = nextEv.fullOk;
 
-  if (nextOk) {
-    rollbackTicketConfusionsForItem(itemId, ans.addedImgConfId, ans.addedLatConfId, ans.addedLatConfIsImg);
-    ans.addedImgConfId = '';
-    ans.addedLatConfId = '';
+  if (nextEv.fullOk) {
     if (ex.onlyMistakes || !ans.wasInMistakesBefore) {
       mistakes.delete(itemId);
     }
@@ -8617,34 +8711,40 @@ function renderTicketExamSummary() {
           ${ex.ids.map((id, i) => {
             const it = byId.get(id);
             if (!it) return '';
-            const ok = ex.results[i] === true;
             const ans = Array.isArray(ex.answers) ? ex.answers[i] : null;
+            const ev = getTicketAnswerEval(ans, ex.results[i] === true);
+            const ok = ev.fullOk;
             const isRev = Boolean(ans && ans.mode === 'reverse');
-            const mo = ans ? (ans.manualOverride || (ans.overridden ? 'ok' : '')) : '';
 
             let userAnswerLines = '';
             if (ans) {
               if (ans.hadImgChoice && ans.imgSkipped) {
-                userAnswerLines += `<div><span style="color:var(--muted)">Выбор препарата:</span> <span class="tx-ans-wrong">нажато «Не знаю»</span></div>`;
+                const skipHtml = ev.imgOverridden
+                  ? '<span class="tx-ans-ok">нажато «Не знаю» (засчитано вручную)</span>'
+                  : '<span class="tx-ans-wrong">нажато «Не знаю»</span>';
+                userAnswerLines += `<div><span style="color:var(--muted)">Выбор препарата:</span> ${skipHtml}</div>`;
               }
               if (ans.skipped) {
-                userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ:</span> <span class="tx-ans-wrong">нажато «Не знаю»</span></div>`;
+                const latSkipHtml = ev.mo === 'ok'
+                  ? '<span class="tx-ans-ok">нажато «Не знаю» (засчитано вручную)</span>'
+                  : '<span class="tx-ans-wrong">нажато «Не знаю»</span>';
+                userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ:</span> ${latSkipHtml}</div>`;
               } else if (ans.latMode === 'mc') {
                 const pickedMc = ans.pickedMcId ? byId.get(ans.pickedMcId) : null;
-                const cls = ans.stepOk ? 'tx-ans-ok' : 'tx-ans-wrong';
+                const cls = ev.latinOk ? 'tx-ans-ok' : 'tx-ans-wrong';
                 const txt = pickedMc
                   ? (isRev ? `${escapeHtml(pickedMc.ru)} — <i>${escapeHtml(pickedMc.lat)}</i>` : `<i>${escapeHtml(pickedMc.lat)}</i>`)
                   : '—';
                 userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ:</span> <span class="${cls}">${txt}</span></div>`;
               } else if (isRev) {
-                const ruCls = ans.ruOk ? 'tx-ans-ok' : 'tx-ans-wrong';
-                const latCls = ans.latOk ? 'tx-ans-ok' : 'tx-ans-wrong';
+                const ruCls = (ans.ruOk || ev.mo === 'ok') && ev.mo !== 'err' ? 'tx-ans-ok' : 'tx-ans-wrong';
+                const latCls = (ans.latOk || ev.mo === 'ok') && ev.mo !== 'err' ? 'tx-ans-ok' : 'tx-ans-wrong';
                 userAnswerLines += `
                   <div><span style="color:var(--muted)">Ваш ответ (рус.):</span> <span class="${ruCls}">${escapeHtml(ans.ruTyped || '—')}</span></div>
                   <div><span style="color:var(--muted)">Ваш ответ (лат.):</span> <span class="${latCls}" style="font-style:italic">${escapeHtml(ans.latTyped || '—')}</span></div>
                 `;
               } else {
-                const latCls = ans.latOk ? 'tx-ans-ok' : 'tx-ans-wrong';
+                const latCls = ev.latinOk ? 'tx-ans-ok' : 'tx-ans-wrong';
                 userAnswerLines += `<div><span style="color:var(--muted)">Ваш ответ (лат.):</span> <span class="${latCls}" style="font-style:italic">${escapeHtml(ans.latTyped || '—')}</span></div>`;
               }
             }
@@ -8656,12 +8756,12 @@ function renderTicketExamSummary() {
                 photosHtml = `<div class="tx-sum-photos">
                   ${buildSummaryPhotoThumbHtml(it, ans.correctImgIdx, 'ok', '✅ Правильный препарат:', it.ru)}
                 </div>`;
-              } else if (ans.imgOk === false && pickedImgIt && pickedImgIt.id !== it.id) {
+              } else if (!ev.imgOk && pickedImgIt && pickedImgIt.id !== it.id) {
                 photosHtml = `<div class="tx-sum-photos">
                   ${buildSummaryPhotoThumbHtml(pickedImgIt, ans.pickedImgIdx, 'wrong', '❌ Вы выбрали:', pickedImgIt.ru)}
                   ${buildSummaryPhotoThumbHtml(it, ans.correctImgIdx, 'ok', '✅ Правильный препарат:', it.ru)}
                 </div>`;
-              } else if (ans.imgOverridden && pickedImgIt && pickedImgIt.id !== it.id) {
+              } else if (ev.imgOverridden && pickedImgIt && pickedImgIt.id !== it.id) {
                 photosHtml = `<div class="tx-sum-photos">
                   ${buildSummaryPhotoThumbHtml(pickedImgIt, ans.pickedImgIdx, '', '✔️ Вы выбрали (засчитано):', pickedImgIt.ru)}
                   ${buildSummaryPhotoThumbHtml(it, ans.correctImgIdx, 'ok', '✅ Правильный препарат:', it.ru)}
@@ -8679,19 +8779,37 @@ function renderTicketExamSummary() {
             }
 
             let overrideBadge = '';
-            if (mo === 'ok') {
-              overrideBadge = `<span class="badge badge-ok" style="font-size:0.72rem;margin-left:4px">✔️ засчитано вручную</span>`;
-            } else if (mo === 'err') {
-              overrideBadge = `<span class="badge badge-err" style="font-size:0.72rem;margin-left:4px">❌ отмечено ошибкой</span>`;
+            if (ev.imgOverridden) {
+              overrideBadge += `<span class="badge badge-ok" style="font-size:0.72rem;margin-left:4px">✔️ препарат засчитан</span>`;
+            }
+            if (ev.mo === 'ok') {
+              overrideBadge += `<span class="badge badge-ok" style="font-size:0.72rem;margin-left:4px">${ev.hadImgChoice ? '✔️ латынь засчитана' : '✔️ засчитано вручную'}</span>`;
+            } else if (ev.mo === 'err') {
+              overrideBadge += `<span class="badge badge-err" style="font-size:0.72rem;margin-left:4px">❌ отмечено ошибкой</span>`;
             }
 
             let actionBtn = '';
-            if (mo) {
-              actionBtn = `<button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i})">↩️ Вернуть исходный ответ</button>`;
-            } else if (!ok) {
-              actionBtn = `<button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i})">✔️ Засчитать как верный</button>`;
+            if (ev.hadImgChoice && ev.origImgOk === false) {
+              const imgBtn = ev.imgOverridden
+                ? `<button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'img')">↩️ Ошибка препарата</button>`
+                : `<button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'img')">✔️ Препарат верен</button>`;
+              let latBtn = '';
+              if (ev.mo) {
+                latBtn = `<button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'latin')">↩️ Вернуть латынь</button>`;
+              } else if (!ev.origLatinOk) {
+                latBtn = `<button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'latin')">✔️ Латынь верна</button>`;
+              } else {
+                latBtn = `<button type="button" class="btn btn-sec btn-sm" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'latin')">❌ Ошибка латыни</button>`;
+              }
+              actionBtn = `<div style="display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end">${imgBtn}${latBtn}</div>`;
             } else {
-              actionBtn = `<button type="button" class="btn btn-sec btn-sm" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i})">❌ Отметить как ошибку</button>`;
+              if (ev.mo) {
+                actionBtn = `<button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'latin')">↩️ Вернуть исходный ответ</button>`;
+              } else if (!ev.origLatinOk) {
+                actionBtn = `<button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'latin')">✔️ Засчитать как верный</button>`;
+              } else {
+                actionBtn = `<button type="button" class="btn btn-sec btn-sm" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleTicketSummaryItem(${i}, 'latin')">❌ Отметить как ошибку</button>`;
+              }
             }
 
             return `<div class="ticket-summary-row ${ok ? 'ok' : 'err'}">
@@ -8987,6 +9105,11 @@ async function startNextQuestion() {
   currentQuestionManualOverride = '';
   currentQuizBaseFeedbackHtml = '';
   currentQuizBaseMode = '';
+  quizHasImgStage = false;
+  quizImgOrigWrong = false;
+  quizImgSkipped = false;
+  quizLatinOrigWrong = false;
+  quizLatinOutcomeKnown = false;
   quizWrongImgIds = [];
   quizImgMistakeOverridden = false;
   latinStepAnswered = false;
@@ -9008,8 +9131,10 @@ async function startNextQuestion() {
       const pIdx = getPreferredPhotoIdx(ch);
       quizChoicePhotoSrc.set(ch.id, { src: chImgs[pIdx] || ch.img, idx: pIdx });
     }
+    quizHasImgStage = currentChoices.length > 1;
   } else {
     currentChoices = [currentQuizItem];
+    quizHasImgStage = false;
   }
 
   renderQuizArena();
@@ -9223,29 +9348,69 @@ function selectImageChoice(id, e) {
     return;
   }
   if (el.classList.contains('wrong')) return;
-  const imgFb = document.getElementById('imageChoiceFeedback');
   if (id === currentQuizItem.id) {
     el.classList.add('correct');
     stageShowPassed = true;
-    if (imgFb) imgFb.innerHTML = '';
+    renderQuizImageFeedback();
     renderLatinStep();
   } else {
     el.classList.add('wrong');
     if (!quizWrongImgIds.includes(id)) quizWrongImgIds.push(id);
+    quizImgOrigWrong = true;
     addImgConfusion(currentQuizItem.id, id);
-    recordResult(false);
-    if (imgFb) {
+    syncQuizQuestionOutcome();
+    renderQuizImageFeedback();
+  }
+}
+
+function renderQuizImageFeedback() {
+  const imgFb = document.getElementById('imageChoiceFeedback');
+  if (!imgFb || !currentQuizItem) return;
+  if (!quizHasImgStage) {
+    imgFb.innerHTML = '';
+    return;
+  }
+  if (!stageShowPassed) {
+    if (!quizImgOrigWrong) {
+      imgFb.innerHTML = `<div class="row" style="justify-content:center;margin-bottom:14px">
+        <button type="button" class="btn btn-sec" onclick="revealImageAnswer(true)">🤷 Не знаю</button>
+      </div>`;
+    } else {
       imgFb.innerHTML = `<div class="latin-box" style="margin-top:0;margin-bottom:14px">
         <div class="feedback err" style="margin-top:0">❌ Неверно — попробуйте ещё раз (карточка добавлена в ошибки).</div>
         <div class="row" style="margin-top:10px">
-          <button type="button" class="btn btn-sec" onclick="revealImageAnswer()">👁️ Показать ответ</button>
+          <button type="button" class="btn btn-sec" onclick="revealImageAnswer(false)">👁️ Показать ответ</button>
           <button type="button" class="btn" onclick="startNextQuestion()">Следующий вопрос ➔</button>
-          <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="overrideImageMistake()">✔️ Засчитать как верный</button>
+          <button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="toggleQuizImageOverride()">✔️ Засчитать препарат как верный</button>
         </div>
         ${OVERRIDE_HINT_HTML}
       </div>`;
     }
+    return;
   }
+  if (!quizImgOrigWrong) {
+    imgFb.innerHTML = '';
+    return;
+  }
+  const nextNote = !latinStepAnswered ? ' Теперь назовите латинский термин.' : '';
+  if (quizImgMistakeOverridden) {
+    imgFb.innerHTML = `<div class="feedback ok" style="margin-top:0;margin-bottom:14px;text-align:center">
+      <div>✔️ Ошибка на препарате снята вручную.${nextNote}</div>
+      <div style="margin-top:8px"><button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="toggleQuizImageOverride()">↩️ Вернуть ошибку препарата</button></div>
+    </div>`;
+    return;
+  }
+  if (quizImgSkipped) {
+    imgFb.innerHTML = `<div class="feedback warn" style="margin-top:0;margin-bottom:14px;text-align:center">
+      <div>📖 Верный препарат выделен зелёным (карточка добавлена в ошибки).${nextNote}</div>
+      <div style="margin-top:8px"><button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleQuizImageOverride()">✔️ Засчитать препарат как верный</button></div>
+    </div>`;
+    return;
+  }
+  imgFb.innerHTML = `<div class="feedback err" style="margin-top:0;margin-bottom:14px;text-align:center">
+    <div>❌ Была ошибка на выборе препарата (карточка в списке ошибок).${nextNote}</div>
+    <div style="margin-top:8px"><button type="button" class="btn btn-warning btn-sm" title="${OVERRIDE_BTN_TITLE}" onclick="toggleQuizImageOverride()">✔️ Засчитать препарат как верный</button></div>
+  </div>`;
 }
 
 function revealImageAnswer(fromDontKnow = false) {
@@ -9253,64 +9418,38 @@ function revealImageAnswer(fromDontKnow = false) {
   const rightEl = document.getElementById('choice-' + currentQuizItem.id);
   if (rightEl) rightEl.classList.add('correct');
   stageShowPassed = true;
-  recordResult(false);
-  const imgFb = document.getElementById('imageChoiceFeedback');
-  if (imgFb) {
-    imgFb.innerHTML = fromDontKnow
-      ? `<div class="feedback warn" style="margin-top:0;margin-bottom:14px;text-align:center">📖 Верный препарат выделен зелёным (карточка добавлена в ошибки). Теперь ответьте на латинский.</div>`
-      : '';
-  }
+  quizImgOrigWrong = true;
+  if (fromDontKnow) quizImgSkipped = true;
+  syncQuizQuestionOutcome();
+  renderQuizImageFeedback();
   renderLatinStep();
 }
 
-function overrideImageMistake() {
-  if (!currentQuizItem || stageShowPassed) return;
-  if (currentQuestionRecorded && currentQuestionOutcome === 'err') {
-    statWrong = Math.max(0, statWrong - 1);
+function toggleQuizImageOverride() {
+  if (!currentQuizItem || !quizHasImgStage || !quizImgOrigWrong) return;
+  const wasNotPassed = !stageShowPassed;
+  if (!quizImgMistakeOverridden) {
+    quizImgMistakeOverridden = true;
+    rollbackQuestionImgConfusions(currentQuizItem.id);
+    document.querySelectorAll('#quizContent .img-choice.wrong').forEach(el => el.classList.remove('wrong'));
+    const rightEl = document.getElementById('choice-' + currentQuizItem.id);
+    if (rightEl) rightEl.classList.add('correct');
+    stageShowPassed = true;
+  } else {
+    quizImgMistakeOverridden = false;
+    for (const wid of quizWrongImgIds) {
+      const el = document.getElementById('choice-' + wid);
+      if (el) el.classList.add('wrong');
+    }
   }
-  currentQuestionWrong = false;
-  lastAnswerWrong = false;
-  currentQuestionRecorded = false;
-  currentQuestionOutcome = null;
-  currentQuestionOrigOutcome = null;
-  currentQuestionManualOverride = '';
-  quizImgMistakeOverridden = true;
-  cancelDeferredRepeat(currentQuizItem.id);
-  rollbackQuestionImgConfusions(currentQuizItem.id);
-  if (!wasInMistakesBefore) {
-    mistakes.delete(currentQuizItem.id);
-  }
-
-  saveSessionStats();
-  saveMistakes();
-  updateStatsUI();
-  document.querySelectorAll('#quizContent .img-choice.wrong').forEach(el => el.classList.remove('wrong'));
-  const rightEl = document.getElementById('choice-' + currentQuizItem.id);
-  if (rightEl) rightEl.classList.add('correct');
-  stageShowPassed = true;
-  const imgFb = document.getElementById('imageChoiceFeedback');
-  if (imgFb) {
-    imgFb.innerHTML = `<div class="feedback ok" style="margin-top:0;margin-bottom:14px;text-align:center">
-      <div>✔️ Ошибка на препарате снята вручную. Теперь назовите латинский термин.</div>
-      <div style="margin-top:8px"><button type="button" class="btn btn-sec btn-sm" title="${REVERT_BTN_TITLE}" onclick="revertQuizImageOverride()">↩️ Вернуть исходный ответ</button></div>
-    </div>`;
-  }
-  renderLatinStep();
-}
-
-function revertQuizImageOverride() {
-  if (!currentQuizItem || !quizImgMistakeOverridden || latinStepAnswered) return;
-  quizImgMistakeOverridden = false;
-  for (const wid of quizWrongImgIds) {
-    const el = document.getElementById('choice-' + wid);
-    if (el) el.classList.add('wrong');
-  }
-  recordResult(false);
-  const imgFb = document.getElementById('imageChoiceFeedback');
-  if (imgFb) {
-    imgFb.innerHTML = `<div class="feedback err" style="margin-top:0;margin-bottom:14px;text-align:center">
-      <div>❌ Ошибка на препарате возвращена (карточка в списке ошибок). Теперь назовите латинский термин.</div>
-    </div>`;
+  syncQuizQuestionOutcome();
+  renderQuizImageFeedback();
+  if (wasNotPassed) {
+    renderLatinStep();
+  } else if (currentQuizBaseMode === 'flash_revealed') {
+    renderQuizFlashcardRevealed();
+  } else if (quizLatinOutcomeKnown) {
+    renderQuizLatinFeedback(false);
   }
 }
 
@@ -10488,39 +10627,119 @@ function setQuizInputsDisabled(disabled) {
   }
 }
 
+function isQuizImgEffectiveOk() {
+  return !quizHasImgStage || !quizImgOrigWrong || quizImgMistakeOverridden;
+}
+
+function isQuizLatinEffectiveOk() {
+  if (currentQuestionManualOverride === 'ok') return true;
+  if (currentQuestionManualOverride === 'err') return false;
+  return !quizLatinOrigWrong;
+}
+
+function syncQuizQuestionOutcome() {
+  if (!currentQuizItem) return;
+  const imgOk = isQuizImgEffectiveOk();
+  const latOk = isQuizLatinEffectiveOk();
+  let next = null;
+  if (!imgOk) next = 'err';
+  else if (quizLatinOutcomeKnown) next = latOk ? 'ok' : 'err';
+
+  const prev = currentQuestionOutcome;
+  if (prev === 'ok' && next !== 'ok') statCorrect = Math.max(0, statCorrect - 1);
+  if (prev === 'err' && next !== 'err') statWrong = Math.max(0, statWrong - 1);
+  if (prev !== 'ok' && next === 'ok') statCorrect++;
+  if (prev !== 'err' && next === 'err') statWrong++;
+
+  currentQuestionOutcome = next;
+  currentQuestionRecorded = (next !== null);
+  currentQuestionWrong = (next === 'err');
+  lastAnswerWrong = (next === 'err');
+
+  if (next === 'err') {
+    mistakes.add(currentQuizItem.id);
+    scheduleDeferredRepeat(currentQuizItem.id);
+  } else if (next === 'ok') {
+    cancelDeferredRepeat(currentQuizItem.id);
+    if (isQuizMistakesMode()) {
+      mistakes.delete(currentQuizItem.id);
+      clearPersonalConfusion(currentQuizItem.id);
+    } else if (!wasInMistakesBefore) {
+      mistakes.delete(currentQuizItem.id);
+    }
+  } else {
+    cancelDeferredRepeat(currentQuizItem.id);
+    if (!wasInMistakesBefore) {
+      mistakes.delete(currentQuizItem.id);
+    }
+  }
+
+  saveSessionStats();
+  saveMistakes();
+  updateStatsUI();
+}
+
+function recordQuizLatinAttempt(stepOk) {
+  quizLatinOutcomeKnown = true;
+  if (!stepOk) quizLatinOrigWrong = true;
+  syncQuizQuestionOutcome();
+}
+
 function renderQuizLatinFeedback(focusNext = false) {
   const fb = document.getElementById('latinFeedback');
   if (!fb || !currentQuizItem) return;
 
+  const imgOk = isQuizImgEffectiveOk();
   const isOk = currentQuestionOutcome === 'ok';
   const mo = currentQuestionManualOverride;
-  const imgFb = document.getElementById('imageChoiceFeedback');
-  if (latinStepAnswered && quizImgMistakeOverridden && imgFb) {
-    imgFb.innerHTML = '';
+  renderQuizImageFeedback();
+
+  let baseHtml = currentQuizBaseFeedbackHtml;
+  if (latinStepAnswered && !quizLatinOrigWrong && quizHasImgStage) {
+    if (currentQuizBaseMode === 'input_done') {
+      baseHtml = imgOk
+        ? `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.lat)}</b> (${escapeHtml(currentQuizItem.ru)})</div>`
+        : `<div class="feedback warn">⚠️ Латынь верна (<b>${escapeHtml(currentQuizItem.lat)}</b>), но была ошибка на выборе препарата — карточка осталась в списке ошибок.</div>`;
+    } else if (currentQuizBaseMode === 'mc_done') {
+      baseHtml = imgOk
+        ? `<div class="feedback ok">✅ Верно! <i><b>${escapeHtml(currentQuizItem.lat)}</b></i></div>`
+        : `<div class="feedback warn">⚠️ Термин выбран верно (<i><b>${escapeHtml(currentQuizItem.lat)}</b></i>), но была ошибка на выборе препарата — карточка осталась в списке ошибок.</div>`;
+    }
   }
 
   let overrideBanner = '';
   if (mo === 'ok') {
-    overrideBanner = `<div class="feedback ok" style="margin-top:8px">✔️ Засчитано вручную как верный ответ</div>`;
+    if (imgOk) {
+      const txt = quizImgMistakeOverridden
+        ? '✔️ Обе части засчитаны вручную — ответ верный'
+        : '✔️ Засчитано вручную как верный ответ';
+      overrideBanner = `<div class="feedback ok" style="margin-top:8px">${txt}</div>`;
+    } else {
+      overrideBanner = `<div class="feedback warn" style="margin-top:8px">⚠️ Латынь засчитана вручную, но из-за ошибки на препарате карточка остаётся в списке ошибок (чтобы карточка стала верной, обе части должны быть верными).</div>`;
+    }
   } else if (mo === 'err') {
     overrideBanner = `<div class="feedback err" style="margin-top:8px">❌ Отмечено вручную как ошибка (добавлено в список ошибок)</div>`;
   }
 
   let toggleBtn = '';
-  if (mo) {
-    toggleBtn = `<button type="button" class="btn btn-sec" title="${REVERT_BTN_TITLE}" onclick="toggleQuizOutcomeOverride()">↩️ Вернуть исходный ответ</button>`;
-  } else if (!isOk) {
-    toggleBtn = `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="toggleQuizOutcomeOverride()">✔️ Засчитать как верный</button>`;
-  } else {
-    toggleBtn = `<button type="button" class="btn btn-sec" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleQuizOutcomeOverride()">❌ Отметить как ошибку</button>`;
+  if (quizLatinOutcomeKnown) {
+    if (mo) {
+      const revLbl = quizHasImgStage ? '↩️ Вернуть исходный ответ по латыни' : '↩️ Вернуть исходный ответ';
+      toggleBtn = `<button type="button" class="btn btn-sec" title="${REVERT_BTN_TITLE}" onclick="toggleQuizOutcomeOverride()">${revLbl}</button>`;
+    } else if (quizLatinOrigWrong) {
+      const okLbl = quizHasImgStage ? '✔️ Засчитать латынь как верную' : '✔️ Засчитать как верный';
+      toggleBtn = `<button type="button" class="btn btn-warning" title="${OVERRIDE_BTN_TITLE}" onclick="toggleQuizOutcomeOverride()">${okLbl}</button>`;
+    } else {
+      const errLbl = quizHasImgStage ? '❌ Отметить латынь как ошибку' : '❌ Отметить как ошибку';
+      toggleBtn = `<button type="button" class="btn btn-sec" title="${MARK_WRONG_BTN_TITLE}" onclick="toggleQuizOutcomeOverride()">${errLbl}</button>`;
+    }
   }
 
   const showRevealMc = (currentQuizBaseMode === 'mc_wrong' && !latinStepAnswered && !mo);
-  const centerCls = currentQuizBaseMode === 'flash_done' ? 'justify-content:center;' : '';
   const showHint = !isOk || Boolean(mo);
 
-  fb.innerHTML = `${currentQuizBaseFeedbackHtml}${overrideBanner}
-    <div class="row" style="margin-top:10px;${centerCls}">
+  fb.innerHTML = `${baseHtml}${overrideBanner}
+    <div class="row" style="margin-top:10px">
       ${showRevealMc ? `<button type="button" class="btn btn-sec" onclick="revealMcAnswer()">👁️ Показать ответ</button>` : ''}
       <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
       ${isOk && !learned.has(currentQuizItem.id) ? `<button type="button" class="btn btn-success" onclick="markLearnedAndNext()">✅ Изучено и дальше ➔</button>` : ''}
@@ -10531,54 +10750,28 @@ function renderQuizLatinFeedback(focusNext = false) {
 }
 
 function toggleQuizOutcomeOverride() {
-  if (!currentQuizItem || !currentQuestionRecorded || !currentQuestionOrigOutcome) return;
+  if (!currentQuizItem || !quizLatinOutcomeKnown) return;
   const nextOverride = currentQuestionManualOverride
     ? ''
-    : (currentQuestionOrigOutcome === 'ok' ? 'err' : 'ok');
-  const targetOutcome = nextOverride || currentQuestionOrigOutcome;
-
-  if (currentQuestionOutcome === 'err' && targetOutcome === 'ok') {
-    statWrong = Math.max(0, statWrong - 1);
-    statCorrect++;
-  } else if (currentQuestionOutcome === 'ok' && targetOutcome === 'err') {
-    statCorrect = Math.max(0, statCorrect - 1);
-    statWrong++;
-  }
-  currentQuestionOutcome = targetOutcome;
+    : (quizLatinOrigWrong ? 'ok' : 'err');
   currentQuestionManualOverride = nextOverride;
 
-  if (targetOutcome === 'ok') {
-    currentQuestionWrong = false;
-    lastAnswerWrong = false;
-    cancelDeferredRepeat(currentQuizItem.id);
-    if (isQuizMistakesMode()) {
-      mistakes.delete(currentQuizItem.id);
-      clearPersonalConfusion(currentQuizItem.id);
-    } else {
+  if (nextOverride === 'ok') {
+    if (document.getElementById('quizFilter').value === 'reverse') {
       rollbackQuestionImgConfusions(currentQuizItem.id);
+    } else {
       rollbackQuestionLatinConfusions(currentQuizItem.id);
-      if (!wasInMistakesBefore) {
-        mistakes.delete(currentQuizItem.id);
-      }
     }
     if (!latinStepAnswered) {
       lastQuizWrongInputSnap = null;
       setQuizInputsDisabled(true);
     }
-  } else {
-    currentQuestionWrong = true;
-    lastAnswerWrong = true;
-    mistakes.add(currentQuizItem.id);
-    scheduleDeferredRepeat(currentQuizItem.id);
-    if (!latinStepAnswered) {
-      setQuizInputsDisabled(false);
-    }
+  } else if (!latinStepAnswered) {
+    setQuizInputsDisabled(false);
   }
 
-  saveSessionStats();
-  saveMistakes();
-  updateStatsUI();
-  renderQuizLatinFeedback(targetOutcome === 'ok' || latinStepAnswered);
+  syncQuizQuestionOutcome();
+  renderQuizLatinFeedback(currentQuestionOutcome === 'ok' || latinStepAnswered);
 }
 
 function checkLatinInput(fromEnter = false) {
@@ -10614,16 +10807,16 @@ function checkLatinInput(fromEnter = false) {
       latinStepAnswered = true;
       lastQuizWrongInputSnap = null;
       setQuizInputsDisabled(true);
-      recordResult(true);
+      recordQuizLatinAttempt(true);
       currentQuizBaseMode = 'input_done';
-      currentQuizBaseFeedbackHtml = currentQuestionWrong
+      currentQuizBaseFeedbackHtml = quizLatinOrigWrong
         ? `<div class="feedback warn">⚠️ Верно (<b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i>), но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>`
         : `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.ru)}</b> — <i>${escapeHtml(currentQuizItem.lat)}</i></div>`;
       renderQuizLatinFeedback(true);
     } else {
       lastQuizWrongInputSnap = curSnap;
       lastAnswerSubmitAt = Date.now();
-      recordResult(false);
+      recordQuizLatinAttempt(false);
       currentQuizBaseMode = 'input_wrong';
       currentQuizBaseFeedbackHtml = `<div class="feedback err">
           <div>${ruOk ? '✅' : '❌'} Русский: <b>${escapeHtml(currentQuizItem.ru)}</b></div>
@@ -10638,16 +10831,16 @@ function checkLatinInput(fromEnter = false) {
     latinStepAnswered = true;
     lastQuizWrongInputSnap = null;
     setQuizInputsDisabled(true);
-    recordResult(true);
+    recordQuizLatinAttempt(true);
     currentQuizBaseMode = 'input_done';
-    currentQuizBaseFeedbackHtml = currentQuestionWrong
+    currentQuizBaseFeedbackHtml = quizLatinOrigWrong
       ? `<div class="feedback warn">⚠️ Верно (<b>${escapeHtml(currentQuizItem.lat)}</b>), но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>`
       : `<div class="feedback ok">✅ Верно! <b>${escapeHtml(currentQuizItem.lat)}</b> (${escapeHtml(currentQuizItem.ru)})</div>`;
     renderQuizLatinFeedback(true);
   } else {
     lastQuizWrongInputSnap = curSnap;
     lastAnswerSubmitAt = Date.now();
-    recordResult(false);
+    recordQuizLatinAttempt(false);
     currentQuizBaseMode = 'input_wrong';
     currentQuizBaseFeedbackHtml = `<div class="feedback err">❌ Не совпало. Эталон в базе: <b>${escapeHtml(currentQuizItem.lat)}</b></div>`;
     renderQuizLatinFeedback(false);
@@ -10659,7 +10852,7 @@ function dontKnowLatinInput() {
   latinStepAnswered = true;
   lastQuizWrongInputSnap = null;
   setQuizInputsDisabled(true);
-  recordResult(false);
+  recordQuizLatinAttempt(false);
   const isReverse = document.getElementById('quizFilter').value === 'reverse';
   currentQuizBaseMode = 'input_done';
   if (isReverse) {
@@ -10684,7 +10877,7 @@ function revealMcAnswer(fromDontKnow = false) {
   if (rightBtn) {
     rightBtn.classList.add('correct');
   }
-  recordResult(false);
+  recordQuizLatinAttempt(false);
   currentQuizBaseMode = 'mc_done';
   if (fromDontKnow) {
     const isReverse = document.getElementById('quizFilter').value === 'reverse';
@@ -10709,9 +10902,9 @@ function checkLatinMC(id) {
     latinStepAnswered = true;
     document.querySelectorAll('#latinStepContainer .mc-btn').forEach(b => { b.disabled = true; });
     btn.classList.add('correct');
-    recordResult(true);
+    recordQuizLatinAttempt(true);
     currentQuizBaseMode = 'mc_done';
-    currentQuizBaseFeedbackHtml = currentQuestionWrong
+    currentQuizBaseFeedbackHtml = quizLatinOrigWrong
       ? `<div class="feedback warn">⚠️ Верно, но ответ был не с 1-го раза — карточка осталась в списке ошибок.</div>`
       : `<div class="feedback ok">✅ Верно! <i><b>${escapeHtml(currentQuizItem.lat)}</b></i></div>`;
     renderQuizLatinFeedback(true);
@@ -10723,64 +10916,47 @@ function checkLatinMC(id) {
     } else {
       addLatinConfusion(currentQuizItem.id, id);
     }
-    recordResult(false);
+    recordQuizLatinAttempt(false);
     currentQuizBaseMode = 'mc_wrong';
     currentQuizBaseFeedbackHtml = `<div class="feedback err">❌ Неверно — попробуйте ещё раз (карточка добавлена в ошибки).</div>`;
     renderQuizLatinFeedback(false);
   }
 }
 
-function revealFlashcard() {
-  latinStepAnswered = true;
-  const revBtn = document.getElementById('revealFlashBtn');
-  if (revBtn) revBtn.classList.add('hidden');
+function renderQuizFlashcardRevealed() {
   const fb = document.getElementById('latinFeedback');
-  if (currentQuestionWrong) {
-    currentQuizBaseMode = 'flash_done';
-    currentQuizBaseFeedbackHtml = `<div class="feedback ok" style="font-size:1.15rem;margin-bottom:8px"><b>${escapeHtml(currentQuizItem.lat)}</b><br><span style="font-size:0.9rem">${escapeHtml(currentQuizItem.ru)}</span></div>
-      <div class="feedback warn" style="margin-top:0">⚠️ На этом вопросе уже была ошибка — карточка осталась в списке ошибок.</div>`;
-    renderQuizLatinFeedback(true);
+  if (!fb || !currentQuizItem) return;
+  renderQuizImageFeedback();
+  const ansBox = `<div class="feedback ok" style="font-size:1.15rem;margin-bottom:10px"><b>${escapeHtml(currentQuizItem.lat)}</b><br><span style="font-size:0.9rem">${escapeHtml(currentQuizItem.ru)}</span></div>`;
+  if (!isQuizImgEffectiveOk()) {
+    fb.innerHTML = `${ansBox}
+      <div class="feedback warn" style="margin-top:0">⚠️ На препарате была ошибка — карточка осталась в списке ошибок.</div>
+      <div class="row" style="margin-top:10px;justify-content:center">
+        <button type="button" class="btn" id="quizNextBtn" onkeydown="guardNextBtnKeydown(event)" onclick="startNextQuestion()">Следующий вопрос ➔</button>
+      </div>`;
+    focusNextBtnSafely('quizNextBtn');
   } else {
-    fb.innerHTML = `<div class="feedback ok" style="font-size:1.15rem;margin-bottom:10px"><b>${escapeHtml(currentQuizItem.lat)}</b><br><span style="font-size:0.9rem">${escapeHtml(currentQuizItem.ru)}</span></div>
+    fb.innerHTML = `${ansBox}
       <div class="row" style="justify-content:center">
-        <button type="button" class="btn btn-success" onclick="recordResult(true);startNextQuestion()">👍 Знал</button>
-        ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn" onclick="recordResult(true);markLearnedAndNext()">✅ В изученные</button>` : ''}
-        <button type="button" class="btn btn-danger" onclick="recordResult(false);startNextQuestion()">👎 Повторить ещё</button>
+        <button type="button" class="btn btn-success" onclick="finishFlashcard(true, false)">👍 Знал</button>
+        ${!learned.has(currentQuizItem.id) ? `<button type="button" class="btn" onclick="finishFlashcard(true, true)">✅ В изученные</button>` : ''}
+        <button type="button" class="btn btn-danger" onclick="finishFlashcard(false, false)">👎 Повторить ещё</button>
       </div>`;
   }
 }
 
-function recordResult(isOk) {
-  const effectiveOk = Boolean(isOk && !currentQuestionWrong);
-  if (!effectiveOk) {
-    currentQuestionWrong = true;
-    mistakes.add(currentQuizItem.id);
-    lastAnswerWrong = true;
-    scheduleDeferredRepeat(currentQuizItem.id);
-    if (!currentQuestionRecorded) {
-      statWrong++;
-      currentQuestionRecorded = true;
-      currentQuestionOrigOutcome = 'err';
-      currentQuestionOutcome = 'err';
-    }
-  } else {
-    if (!currentQuestionRecorded) {
-      statCorrect++;
-      currentQuestionRecorded = true;
-      currentQuestionOrigOutcome = 'ok';
-      currentQuestionOutcome = 'ok';
-    }
-    if (isQuizMistakesMode()) {
-      mistakes.delete(currentQuizItem.id);
-      clearPersonalConfusion(currentQuizItem.id);
-    }
-    cancelDeferredRepeat(currentQuizItem.id);
-    lastAnswerWrong = false;
-  }
+function finishFlashcard(knew, markLearned = false) {
+  recordQuizLatinAttempt(Boolean(knew));
+  if (markLearned) markLearnedAndNext();
+  else startNextQuestion();
+}
 
-  saveSessionStats();
-  saveMistakes();
-  updateStatsUI();
+function revealFlashcard() {
+  latinStepAnswered = true;
+  currentQuizBaseMode = 'flash_revealed';
+  const revBtn = document.getElementById('revealFlashBtn');
+  if (revBtn) revBtn.classList.add('hidden');
+  renderQuizFlashcardRevealed();
 }
 
 function updateStatsUI() {
