@@ -3121,6 +3121,30 @@ function sanitizeFirebaseMap(obj) {
   return out;
 }
 
+function serializeTicketResultsForCloud(map) {
+  const out = {};
+  if (!map || typeof map !== 'object') return out;
+  for (const [k, v] of Object.entries(map)) {
+    const m = /^t?(\d+)$/.exec(String(k));
+    if (!m || !v || typeof v !== 'object') continue;
+    const total = Math.max(1, parseInt(v.total, 10) || 10);
+    const best = Math.max(0, Math.min(total, parseInt(v.best, 10) || 0));
+    const last = Math.max(0, Math.min(total, parseInt(v.last, 10) || 0));
+    const entry = { best, total, last, ts: Number(v.ts) || 0 };
+    if (Array.isArray(v.wrongIds)) {
+      entry.wrongTracked = true;
+      if (v.wrongIds.length) {
+        entry.wrongIds = [...new Set(v.wrongIds.map(String).filter(Boolean))];
+      }
+    } else if (v.wrongTracked) {
+      entry.wrongTracked = true;
+    }
+    // Префикс «t» не даёт Firebase RTDB превращать объект с числовыми ключами в массив
+    out['t' + m[1]] = entry;
+  }
+  return out;
+}
+
 function buildProgressPayload(ts = Date.now(), loginName = null) {
   const roundArr = [];
   for (const [k, ids] of Object.entries(roundProgressByScope)) {
@@ -3145,7 +3169,7 @@ function buildProgressPayload(ts = Date.now(), loginName = null) {
     imgConfusions: sanitizeFirebaseMap(imgConfusions),
     latinConfusions: sanitizeFirebaseMap(latinConfusions),
     preferredPhotoIdx: sanitizeFirebaseMap(preferredPhotoIdx),
-    ticketResults: sanitizeFirebaseMap(ticketResults),
+    ticketResults: serializeTicketResultsForCloud(ticketResults),
     ticketLearned: [...ticketLearned],
     ticketDecks: ticketDecks.map(d => ({
       id: String(d.id),
@@ -3223,17 +3247,31 @@ function normalizeProgressPayload(raw) {
     }
   }
   const ticketResMap = {};
-  if (src.ticketResults && typeof src.ticketResults === 'object' && !Array.isArray(src.ticketResults)) {
+  const ingestTicketRes = (rawKey, v) => {
+    const m = /^t?(\d+)$/.exec(String(rawKey));
+    if (!m || !v || typeof v !== 'object' || Array.isArray(v)) return;
+    const numKey = String(parseInt(m[1], 10));
+    if (parseInt(numKey, 10) < 1) return;
+    const total = Math.max(1, parseInt(v.total, 10) || 10);
+    const best = Math.max(0, Math.min(total, parseInt(v.best, 10) || 0));
+    const last = Math.max(0, Math.min(total, parseInt(v.last, 10) || 0));
+    const entry = { best, total, last, ts: Number(v.ts) || 0 };
+    if (Array.isArray(v.wrongIds)) {
+      entry.wrongIds = [...new Set(v.wrongIds.map(String).filter(Boolean))];
+      entry.wrongTracked = true;
+    } else if (v.wrongTracked) {
+      entry.wrongIds = [];
+      entry.wrongTracked = true;
+    }
+    ticketResMap[numKey] = entry;
+  };
+  if (Array.isArray(src.ticketResults)) {
+    for (let i = 1; i < src.ticketResults.length; i++) {
+      if (src.ticketResults[i]) ingestTicketRes(i, src.ticketResults[i]);
+    }
+  } else if (src.ticketResults && typeof src.ticketResults === 'object') {
     for (const [k, v] of Object.entries(src.ticketResults)) {
-      if (!/^\d+$/.test(String(k)) || !v || typeof v !== 'object') continue;
-      const total = Math.max(1, parseInt(v.total, 10) || 10);
-      const best = Math.max(0, Math.min(total, parseInt(v.best, 10) || 0));
-      const last = Math.max(0, Math.min(total, parseInt(v.last, 10) || 0));
-      const entry = { best, total, last, ts: Number(v.ts) || 0 };
-      if (Array.isArray(v.wrongIds)) {
-        entry.wrongIds = [...new Set(v.wrongIds.map(String).filter(Boolean))];
-      }
-      ticketResMap[String(k)] = entry;
+      ingestTicketRes(k, v);
     }
   }
   const tDecks = [];
@@ -3373,13 +3411,24 @@ function mergeProgressNormalized(a, b) {
         last: Math.min(total, newer.last || 0),
         ts: Math.max(r1.ts || 0, r2.ts || 0)
       };
-      if (Array.isArray(newer.wrongIds)) entry.wrongIds = newer.wrongIds.slice();
-      else if (Array.isArray(older.wrongIds)) entry.wrongIds = older.wrongIds.slice();
+      if (Array.isArray(newer.wrongIds) || newer.wrongTracked) {
+        entry.wrongIds = Array.isArray(newer.wrongIds) ? newer.wrongIds.slice() : [];
+        entry.wrongTracked = true;
+      } else if (Array.isArray(older.wrongIds) || older.wrongTracked) {
+        entry.wrongIds = Array.isArray(older.wrongIds) ? older.wrongIds.slice() : [];
+        entry.wrongTracked = true;
+      }
       mergedTickets[k] = entry;
     } else {
       const only = r1 || r2;
       const entry = Object.assign({}, only);
-      if (Array.isArray(only.wrongIds)) entry.wrongIds = only.wrongIds.slice();
+      if (Array.isArray(only.wrongIds)) {
+        entry.wrongIds = only.wrongIds.slice();
+        entry.wrongTracked = true;
+      } else if (only.wrongTracked) {
+        entry.wrongIds = [];
+        entry.wrongTracked = true;
+      }
       mergedTickets[k] = entry;
     }
   }
@@ -3421,7 +3470,7 @@ function mergeProgressNormalized(a, b) {
   const sB = b.activeTicketSession || null;
   if (sA && sB) mergedActiveSession = (sA.ts || 0) >= (sB.ts || 0) ? sA : sB;
   else mergedActiveSession = sA || sB;
-  if (mergedActiveSession && !mergedActiveSession.onlyMistakes) {
+  if (mergedActiveSession) {
     const doneRes = mergedTickets[String(mergedActiveSession.num)];
     if (doneRes && (doneRes.ts || 0) > (mergedActiveSession.ts || 0)) {
       mergedActiveSession = null;
@@ -3533,9 +3582,11 @@ function applyProgressState(norm, ts, opts = {}) {
           selectedTicketNum = hyd.num;
         }
       }
-    } else if (activeTicketExam && !activeTicketExam.finished && !activeTicketExam.onlyMistakes) {
+    } else if (activeTicketExam && !activeTicketExam.finished) {
       const doneRes = ticketResults[String(activeTicketExam.num)];
-      if (doneRes && (doneRes.ts || 0) > (activeTicketExam.ts || 0)) {
+      const cloudNewerTs = Number(ts || norm.updatedAt || 0);
+      if ((opts.isCleanCloudPull && cloudNewerTs > (activeTicketExam.ts || 0)) ||
+          (doneRes && (doneRes.ts || 0) > (activeTicketExam.ts || 0))) {
         activeTicketExam = null;
       }
     }
@@ -3807,7 +3858,7 @@ async function pullAccountProgress(silent = true) {
         applyProgressState(merged, Date.now(), { markDirty: true, refreshQuiz: true, forceReloadQuestion: false });
         return await _doPushAccountProgress(snapUid, snapLogin, true);
       } else {
-        applyProgressState(cloudNorm, remoteTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: false });
+        applyProgressState(cloudNorm, remoteTs, { markDirty: false, refreshQuiz: true, forceReloadQuestion: false, isCleanCloudPull: true });
         authAccount.lastSyncedAt = remoteTs;
         saveAuthAccount();
         accountSyncState = 'ok';
@@ -4420,7 +4471,7 @@ async function resolveLoginMerge(choice) {
         imgConfusions: sanitizeFirebaseMap(finalNorm.imgConfusions),
         latinConfusions: sanitizeFirebaseMap(finalNorm.latinConfusions),
         preferredPhotoIdx: sanitizeFirebaseMap(finalNorm.preferredPhotoIdx),
-        ticketResults: sanitizeFirebaseMap(finalNorm.ticketResults),
+        ticketResults: serializeTicketResultsForCloud(finalNorm.ticketResults),
         ticketLearned: finalNorm.ticketLearned,
         ticketDecks: finalNorm.ticketDecks,
         ticketExamDefaults: finalNorm.ticketExamDefaults || {
@@ -8151,6 +8202,7 @@ function syncTicketResultFromSummary(ex) {
       total,
       last: okCnt,
       wrongIds,
+      wrongTracked: true,
       ts: Date.now()
     };
     saveTicketResults();
@@ -8169,6 +8221,7 @@ function syncTicketResultFromSummary(ex) {
       const orderedWrong = getTicketItemIds(ex.num).filter(id => remSet.has(id));
       ticketResults[key] = Object.assign({}, ticketResults[key], {
         wrongIds: orderedWrong,
+        wrongTracked: true,
         ts: Date.now()
       });
       saveTicketResults();
@@ -9276,23 +9329,28 @@ function setupInteractiveZoom() {
   });
 }
 
-// === 5. ЭТАП 2 («НАЗОВИ» — ПРОВЕРКА ЛАТЫНИ) ===
+// === 5. ЭТАП 2 («НАЗОВИ» — ПРОВЕРКА ЛАТЫНИ И СИНОНИМОВ) ===
 const LATIN_ABBR_NOM = {
   'mm.': 'musculi', 'm.': 'musculus',
   'aa.': 'arteriae', 'a.': 'arteria',
   'vv.': 'venae', 'v.': 'vena',
   'nn.': 'nervi', 'n.': 'nervus',
   'ligg.': 'ligamenta', 'lig.': 'ligamentum',
-  'gland.': 'glandula', 'gl.': 'glandula',
+  'gll.': 'glandulae', 'gland.': 'glandula', 'gl.': 'glandula',
   'gangll.': 'ganglia', 'gangl.': 'ganglion', 'ggl.': 'ganglion',
+  'nll.': 'nodi lymphoidei', 'nl.': 'nodus lymphoideus',
   'proc.': 'processus',
   'forr.': 'foramina', 'for.': 'foramen',
-  'tub.': 'tuberculum',
+  'tub.': 'tuberculum', 'tuberc.': 'tuberculum', 'tuberos.': 'tuberositas',
   'artt.': 'articulationes', 'art.': 'articulatio',
   'tr.': 'truncus',
   'rr.': 'rami', 'r.': 'ramus',
   'd.': 'ductus',
-  'os.': 'ossis'
+  'os.': 'ossis',
+  'cartt.': 'cartilagines', 'cart.': 'cartilago',
+  'membr.': 'membrana', 'memb.': 'membrana',
+  'can.': 'canalis', 'inc.': 'incisura', 'sulc.': 'sulcus',
+  'fiss.': 'fissura', 'foss.': 'fossa', 'plex.': 'plexus'
 };
 
 const LATIN_ABBR_GEN = {
@@ -9301,16 +9359,192 @@ const LATIN_ABBR_GEN = {
   'vv.': 'venarum', 'v.': 'venae',
   'nn.': 'nervorum', 'n.': 'nervi',
   'ligg.': 'ligamentorum', 'lig.': 'ligamenti',
-  'gland.': 'glandulae', 'gl.': 'glandulae',
+  'gll.': 'glandularum', 'gland.': 'glandulae', 'gl.': 'glandulae',
   'gangll.': 'gangliorum', 'gangl.': 'ganglii', 'ggl.': 'ganglii',
+  'nll.': 'nodorum lymphoideorum', 'nl.': 'nodi lymphoidei', 'lymph.': 'lymphoidei',
   'proc.': 'processus',
   'forr.': 'foraminum', 'for.': 'foraminis',
-  'tub.': 'tuberculi',
+  'tub.': 'tuberculi', 'tuberc.': 'tuberculi', 'tuberos.': 'tuberositatis',
   'artt.': 'articulationum', 'art.': 'articulationis',
   'tr.': 'trunci',
   'rr.': 'ramorum', 'r.': 'rami',
   'd.': 'ductus',
-  'os.': 'ossis'
+  'os.': 'ossis',
+  'cartt.': 'cartilaginum', 'cart.': 'cartilaginis',
+  'membr.': 'membranae', 'memb.': 'membranae',
+  'can.': 'canalis', 'inc.': 'incisurae', 'sulc.': 'sulci',
+  'fiss.': 'fissurae', 'foss.': 'fossae', 'plex.': 'plexus'
+};
+
+// Словоуровневые синонимы и орфографические варианты (после ae->e, oe->e и thyreo->thyro)
+const LATIN_WORD_CANON = {
+  cervix: 'collum', cervicis: 'colli',
+  annulus: 'anulus', annulare: 'anulare', annularia: 'anularia', annularis: 'anularis',
+  calyx: 'calix', calyces: 'calices',
+  mammillare: 'mamillare', mammillaris: 'mamillaris',
+  parotis: 'parotidea',
+  lymphatici: 'lymphoidei', lymphaticus: 'lymphoideus', lymphaticum: 'lymphoideum', lymphatica: 'lymphoidea',
+  hilus: 'hilum',
+  lien: 'splen', lienalis: 'splenica', lienale: 'splenicum', lienis: 'splenis',
+  peroneus: 'fibularis', peronei: 'fibularis', peroneorum: 'fibularium', peronealium: 'fibularium', peroneum: 'fibulare', peronea: 'fibularis',
+  epiploica: 'omentalis', epiploicus: 'omentalis', epiploicum: 'omentale', epiploice: 'omentales', epiploici: 'omentales',
+  gastroepiploica: 'gastroomentalis', gastroepiploici: 'gastroomentales', gastroepiploice: 'gastroomentales',
+  fellea: 'biliaris', fellee: 'biliaris',
+  pelvina: 'pelvica', pelvinus: 'pelvicus', pelvinum: 'pelvicum',
+  ischiatica: 'ischiadica', ischiaticum: 'ischiadicum', ischiaticus: 'ischiadicus',
+  acousticus: 'acusticus', acoustica: 'acustica',
+  sacrotuberosum: 'sacrotuberale', sacrospinosum: 'sacrospinale',
+  interspinosum: 'interspinale', supraspinosum: 'supraspinale',
+  hypophysealis: 'hypophysialis', hypophysea: 'hypophysialis', hypophyseos: 'hypophysialis',
+  pharyngealis: 'pharyngea', pharyngeale: 'pharyngeum',
+  auditorie: 'auditive', pharyngotympanice: 'auditive',
+  valvula: 'valva', valvule: 'valve',
+  ischiorectalis: 'ischioanalis',
+  volaris: 'palmaris', volares: 'palmares',
+  metacarpee: 'metacarpales', metatarsee: 'metatarsales',
+  anthelix: 'antihelix',
+  condyloideus: 'condylaris',
+  lenticularis: 'lentiformis',
+  cristallina: 'crystallina',
+  bulbocavernosus: 'bulbospongiosus'
+};
+
+// Фразовые и номенклатурные синонимы (TA / PNA / BNA / эпонимы / допустимый порядок слов)
+const LATIN_TERM_SYNONYMS_RAW = {
+  'Fovea dentis': ['Fovea dentis atlantis'],
+  'Foramen magnum': ['Foramen occipitale magnum'],
+  'Foramen obturatum': ['Foramen obturatorium'],
+  'Pars petrosa': ['Pars petrosa ossis temporalis', 'Pyramis ossis temporalis'],
+  'Impressio trigeminalis': ['Impressio trigemini'],
+  'Canalis nervi hypoglossi': ['Canalis hypoglossalis'],
+  'Hiatus maxillaris': ['Hiatus sinus maxillaris'],
+  'Os trapezium': ['Os multangulum majus'],
+  'Os trapezoideum': ['Os multangulum minus'],
+  'Os scaphoideum': ['Os naviculare manus'],
+  'Os naviculare': ['Os naviculare pedis'],
+  'Porus acusticus internus et meatus acusticus internus': ['Porus et meatus acusticus internus'],
+  'Basis, corpus et caput ossis metacarpi': ['Basis corpus et caput ossis metacarpalis'],
+  'Basis, corpus et caput ossis metatarsi': ['Basis corpus et caput ossis metatarsalis'],
+  'Foramina sacralia anteriora': ['Foramina sacralia ventralia'],
+  'Ligamentum capitis femoris': ['Ligamentum teres femoris'],
+  'Ligamentum mediale': ['Ligamentum collaterale mediale'],
+  'Ligamentum laterale': ['Ligamentum collaterale laterale'],
+  'Articulatio tarsi transversa': ['Articulatio transversa tarsi', 'Articulatio Choparti'],
+  'Articulationes tarsometatarsales': ['Articulatio tarsometatarsalis', 'Articulatio Lisfranci'],
+  'Ligamentum tibiofibulare anterius et posterius': ['Ligamenta tibiofibularia anterius et posterius', 'Ligamentum tibiofibulare anterius', 'Ligamentum tibiofibulare posterius'],
+  'Capsula articularis humeri': ['Capsula articularis', 'Capsula articularis articulationis humeri'],
+  'Labrum acetabulare': ['Labrum acetabuli'],
+  'Labrum glenoidale': ['Labrum glenoidale scapulae'],
+  'Ligamentum collaterale carpi radiale': ['Ligamentum collaterale radiale carpi'],
+  'Ligamentum collaterale carpi ulnare': ['Ligamentum collaterale ulnare carpi'],
+  'Galea aponeurotica': ['Aponeurosis epicranialis'],
+  'Musculus erector spinae': ['Musculus erector trunci'],
+  'Musculi intercostales externi et interni': ['Musculi intercostales externi', 'Musculi intercostales interni'],
+  'Foramen venae cavae': ['Foramen venae cavae inferioris'],
+  'Canalis humeromuscularis': ['Canalis nervi radialis', 'Canalis spiralis'],
+  'Canalis adductorius': ['Canalis vastoadductorius', 'Canalis Hunteri'],
+  'Ligamentum inguinale': ['Ligamentum Pouparti'],
+  'Retinaculum flexorum': ['Ligamentum carpi transversum'],
+  'Retinaculum extensorum': ['Ligamentum carpi dorsale'],
+  'Trigonum omotracheale': ['Trigonum musculare'],
+  'Cavitas axillaris': ['Cavum axillare'],
+  'Cavitas glenoidalis': ['Cavum glenoidale'],
+  'Ductus parotideus': ['Ductus Stenoni', 'Ductus Stenonianus'],
+  'Dens serotinus': ['Dens sapientiae'],
+  'Paries anterior gastris': ['Paries anterior ventriculi'],
+  'Paries posterior gastris': ['Paries posterior ventriculi'],
+  'Curvatura major': ['Curvatura major gastris', 'Curvatura gastris major', 'Curvatura major ventriculi', 'Curvatura ventriculi major'],
+  'Curvatura minor': ['Curvatura minor gastris', 'Curvatura gastris minor', 'Curvatura minor ventriculi', 'Curvatura ventriculi minor'],
+  'Pars cardiaca': ['Pars cardiaca gastris', 'Pars cardiaca ventriculi', 'Cardia'],
+  'Fundus gastricus': ['Fundus gastris', 'Fundus ventriculi'],
+  'Corpus gastricum': ['Corpus gastris', 'Corpus ventriculi'],
+  'Pars pylorica gastris': ['Pars pylorica', 'Pars pylorica ventriculi'],
+  'Musculus sphincter pylori': ['Musculus sphincter pyloricus', 'Sphincter pylori'],
+  'Papilla duodeni major': ['Papilla Vateri'],
+  'Appendix vermiformis': ['Processus vermiformis'],
+  'Sulcus venae cavae': ['Sulcus venae cavae inferioris'],
+  'Lobus hepatis dexter': ['Lobus dexter hepatis'],
+  'Lobus hepatis sinister': ['Lobus sinister hepatis'],
+  'Ductus choledochus': ['Ductus biliaris communis'],
+  'Foramen omentale': ['Foramen Winslowi'],
+  'Mesoappendix': ['Mesenteriolum', 'Mesenteriolum appendicis vermiformis'],
+  'Excavatio rectouterina': ['Spatium Douglasi', 'Cavum Douglasi'],
+  'Prominentia laryngea': ['Pomum Adami'],
+  'Ligamentum cricothyroideum': ['Ligamentum cricothyroideum medianum', 'Ligamentum conicum'],
+  'Plica vestibularis': ['Plica ventricularis'],
+  'Ventriculus laryngis': ['Ventriculus Morgagnii'],
+  'Cavitas infraglottica': ['Cavum infraglotticum'],
+  'Ligamenta anularia tracheae': ['Ligamenta anularia'],
+  'Cavitas pleuralis': ['Cavum pleurae', 'Cavum pleurale'],
+  'Recessus costodiaphragmaticus': ['Sinus costodiaphragmaticus'],
+  'Recessus costomediastinalis': ['Sinus costomediastinalis'],
+  'Lobus superior pulmonis': ['Lobus superior pulmonis dextri', 'Lobus superior pulmonis sinistri'],
+  'Lobus inferior pulmonis': ['Lobus inferior pulmonis dextri', 'Lobus inferior pulmonis sinistri'],
+  'Hilum renale': ['Hilus renalis', 'Hilum renis', 'Hilus renis'],
+  'Capsula fibrosa': ['Capsula fibrosa renis'],
+  'Cortex renalis': ['Cortex renis'],
+  'Medulla renalis': ['Medulla renis'],
+  'Pyramis renalis': ['Pyramis renis', 'Pyramides renales'],
+  'Papilla renalis': ['Papilla renis', 'Papillae renales'],
+  'Columnae renales': ['Columnae Bertini'],
+  'Fundus vesicae': ['Fundus vesicae urinariae'],
+  'Cervix vesicae': ['Cervix vesicae urinariae', 'Collum vesicae urinariae'],
+  'Trigonum vesicae': ['Trigonum vesicae urinariae', 'Trigonum Lieutaudi'],
+  'Ostium ureteris': ['Ostium uretericum'],
+  'Testis': ['Orchis'],
+  'Tunica albuginea': ['Tunica albuginea testis'],
+  'Vesicula seminalis': ['Glandula seminalis'],
+  'Prostata': ['Glandula prostatica'],
+  'Lobus prostatae dexter': ['Lobus dexter prostatae', 'Lobus sinister prostatae'],
+  'Centrum perinei': ['Centrum tendineum perinei', 'Corpus perineale'],
+  'Pars prostatica urethrae': ['Pars prostatica urethrae masculinae'],
+  'Pars membranacea urethrae': ['Pars membranacea urethrae masculinae'],
+  'Pars spongiosa urethrae': ['Pars spongiosa urethrae masculinae'],
+  'Tuba uterina': ['Salpinx', 'Tuba Fallopii'],
+  'Pars supravaginalis cervicis uteri': ['Pars supravaginalis cervicis'],
+  'Pars vaginalis cervicis uteri': ['Pars vaginalis cervicis'],
+  'Fornix vaginae posterior': ['Pars posterior fornicis vaginae'],
+  'Ostium urethrae externum': ['Ostium urethrae externum femininum'],
+  'Ostium atrioventriculare dextrum': ['Ostium venosum dextrum'],
+  'Ostium atrioventriculare sinistrum': ['Ostium venosum sinistrum'],
+  'Pars ascendens aortae': ['Aorta ascendens'],
+  'Circulus arteriosus cerebri': ['Circulus arteriosus Willisii', 'Circulus Willisii'],
+  'Arteria profunda brachii': ['Arteria brachii profunda'],
+  'Arteria profunda femoris': ['Arteria femoris profunda'],
+  'Arteria descendens genus': ['Arteria genus descendens'],
+  'Arteria media genus': ['Arteria genus media'],
+  'Vena portae hepatis': ['Vena portae'],
+  'Hilum splenicum': ['Hilus lienalis', 'Hilus splenicus', 'Hilum splenis', 'Hilus lienis'],
+  'Lobus dexter glandulae thyroideae': ['Lobus glandulae thyroideae dexter'],
+  'Lobus sinister glandulae thyroideae': ['Lobus glandulae thyroideae sinister'],
+  'Glandula suprarenalis': ['Glandula adrenalis'],
+  'Fissura mediana anterior': ['Fissura mediana anterior medullae spinalis'],
+  'Sulcus medianus posterior': ['Sulcus medianus posterior medullae spinalis'],
+  'Pedunculus cerebellaris superior': ['Pedunculus cerebelli superior'],
+  'Pedunculus cerebellaris medius': ['Pedunculus cerebelli medius'],
+  'Pedunculus cerebellaris inferior': ['Pedunculus cerebelli inferior'],
+  'Ventriculus quartus': ['Ventriculus IV', 'IV ventriculus'],
+  'Recessus lateralis ventriculi quarti': ['Recessus lateralis'],
+  'Striae medullares ventriculi quarti': ['Striae medullares'],
+  'Basis pedunculi': ['Basis pedunculi cerebri', 'Pes pedunculi'],
+  'Tectum mesencephali': ['Lamina tecti', 'Lamina quadrigemina'],
+  'Aqueductus mesencephali': ['Aqueductus Sylvii'],
+  'Corpus pineale': ['Glandula pinealis', 'Epiphysis', 'Epiphysis cerebri'],
+  'Thalamus': ['Thalamus opticus'],
+  'Ventriculus tertius': ['Ventriculus III', 'III ventriculus'],
+  'Foramen interventriculare': ['Foramen Monroi'],
+  'Sulcus centralis': ['Sulcus Rolandi'],
+  'Sulcus lateralis': ['Sulcus Sylvii', 'Fissura Sylvii'],
+  'Sulcus calcarinus': ['Fissura calcarina'],
+  'Sulcus parietooccipitalis': ['Fissura parietooccipitalis'],
+  'Gyrus parahippocampalis': ['Gyrus hippocampi'],
+  'Fornix': ['Fornix cerebri'],
+  'Pars centralis ventriculi lateralis': ['Cella media'],
+  'Ganglion trigeminale': ['Ganglion Gasseri', 'Ganglion semilunare'],
+  'Lens': ['Lens crystallina'],
+  'Corpus vitreum': ['Humor vitreus'],
+  'Fornix conjunctivae superior': ['Saccus conjunctivalis superior'],
+  'Fornix conjunctivae inferior': ['Saccus conjunctivalis inferior']
 };
 
 function normalizeLatin(str, stripParens = false) {
@@ -9328,16 +9562,48 @@ function normalizeLatin(str, stripParens = false) {
   return out.join(' ').replace(/ae/g, 'e').replace(/oe/g, 'e').replace(/\s+/g, ' ').trim();
 }
 
+function canonicalizeLatinForMatch(normStr) {
+  if (!normStr) return '';
+  return normStr.split(' ').map(w => {
+    const w2 = w.replace(/thyreo/g, 'thyro');
+    return LATIN_WORD_CANON[w2] || w2;
+  }).join(' ');
+}
+
+const LATIN_TERM_SYNONYMS_CANON = (() => {
+  const map = new Map();
+  for (const [k, list] of Object.entries(LATIN_TERM_SYNONYMS_RAW)) {
+    const ck = canonicalizeLatinForMatch(normalizeLatin(k));
+    if (!ck) continue;
+    const set = map.get(ck) || new Set();
+    for (const syn of list) {
+      const cs = canonicalizeLatinForMatch(normalizeLatin(syn));
+      if (cs) set.add(cs);
+    }
+    map.set(ck, set);
+  }
+  return map;
+})();
+
 const LATIN_SIDE_WORDS = new Set(['dexter', 'sinister', 'dextra', 'sinistra', 'et']);
 
 function getValidLatinVariants(lat) {
   const out = new Set();
+  const add = s => {
+    const n = normalizeLatin(s);
+    if (!n) return;
+    const c = canonicalizeLatinForMatch(n);
+    out.add(c);
+    const extra = LATIN_TERM_SYNONYMS_CANON.get(c);
+    if (extra) {
+      for (const ex of extra) out.add(ex);
+    }
+  };
+
   const raw = String(lat || '').trim();
   const base = raw.replace(/\s*\([^)]*\)/g, '').trim();
-  const nBase = normalizeLatin(base);
-  if (nBase) out.add(nBase);
-  const nAll = normalizeLatin(raw.replace(/[()]/g, ' '));
-  if (nAll) out.add(nAll);
+  add(base);
+  add(raw.replace(/[()]/g, ' '));
 
   const m = raw.match(/\(([^)]+)\)/);
   if (m) {
@@ -9353,25 +9619,20 @@ function getValidLatinVariants(lat) {
         const alt = (beforeWords.length && LATIN_SIDE_WORDS.has(beforeWords[beforeWords.length - 1].toLowerCase()))
           ? [...beforeWords.slice(0, -1), w, after].filter(Boolean).join(' ')
           : [before, w, after].filter(Boolean).join(' ');
-        const nAlt = normalizeLatin(alt);
-        if (nAlt) out.add(nAlt);
+        add(alt);
       }
     } else if (innerWords.length === 1) {
       if (beforeWords.length) {
         const alt = [...beforeWords.slice(0, -1), inner, after].filter(Boolean).join(' ');
-        const nAlt = normalizeLatin(alt);
-        if (nAlt) out.add(nAlt);
+        add(alt);
       }
       if (beforeWords.length <= 1 || inner.toLowerCase() === 'pyramis') {
-        const nIn = normalizeLatin(inner);
-        if (nIn) out.add(nIn);
+        add(inner);
       }
     } else if (innerWords.length > 1) {
-      const nIn = normalizeLatin(inner);
-      if (nIn) out.add(nIn);
+      add(inner);
       if (beforeWords.length && innerWords[0] === 'molaris') {
-        const nComb = normalizeLatin(beforeWords[0] + ' ' + inner);
-        if (nComb) out.add(nComb);
+        add(beforeWords[0] + ' ' + inner);
       }
     }
   }
@@ -9379,7 +9640,7 @@ function getValidLatinVariants(lat) {
 }
 
 function isLatinInputMatch(userInput, targetLat) {
-  const userNorm = normalizeLatin(userInput);
+  const userNorm = canonicalizeLatinForMatch(normalizeLatin(userInput));
   if (!userNorm) return false;
   const variants = getValidLatinVariants(targetLat);
   if (variants.has(userNorm)) return true;
@@ -9396,16 +9657,97 @@ function normalizeRussian(str, stripParens = false) {
     .replace(/\s+/g, ' ').trim();
 }
 
+function canonicalizeRussianForMatch(normStr) {
+  if (!normStr) return '';
+  return normStr
+    .replace(/\b2 х главой\b/g, 'двуглавой')
+    .replace(/\b2 главой\b/g, 'двуглавой')
+    .replace(/\b2 х главая\b/g, 'двуглавая')
+    .replace(/\b3 х главая\b/g, 'трехглавая')
+    .replace(/\b4 х главая\b/g, 'четырехглавая')
+    .replace(/\b12 перстной\b/g, 'двенадцатиперстной')
+    .replace(/\b12 перстная\b/g, 'двенадцатиперстная')
+    .replace(/\bлимфоузлы\b/g, 'лимфатические узлы')
+    .replace(/\bподчелюстные\b/g, 'поднижнечелюстные')
+    .replace(/\b1 шейного позвонка\b/g, 'атланта')
+    .replace(/\bпервого шейного позвонка\b/g, 'атланта')
+    .replace(/\b2 шейного позвонка\b/g, 'осевого позвонка')
+    .replace(/\bвторого шейного позвонка\b/g, 'осевого позвонка')
+    .replace(/\bаксиса\b/g, 'осевого позвонка')
+    .replace(/\bvi шейного позвонка\b/g, '6 шейного позвонка')
+    .replace(/\bшестого шейного позвонка\b/g, '6 шейного позвонка')
+    .replace(/\biv желудочек\b/g, '4 желудочек')
+    .replace(/\bчетвертый желудочек\b/g, '4 желудочек')
+    .replace(/\biii желудочек\b/g, '3 желудочек')
+    .replace(/\bтретий желудочек\b/g, '3 желудочек')
+    .replace(/\bуретры\b/g, 'мочеиспускательного канала')
+    .replace(/\bуретра\b/g, 'мочеиспускательный канал')
+    .replace(/\bпростаты\b/g, 'предстательной железы')
+    .replace(/\bпростата\b/g, 'предстательная железа')
+    .replace(/\s+/g, ' ').trim();
+}
+
+const RUSSIAN_TERM_SYNONYMS_RAW = {
+  'Тимус': ['Вилочковая железа'],
+  'Аппендикс': ['Червеобразный отросток'],
+  'Червеобразный отросток': ['Аппендикс'],
+  'Шишковидное тело': ['Эпифиз', 'Шишковидная железа'],
+  'Надколенник': ['Коленная чашечка'],
+  'Надгортанник': ['Надгортанный хрящ'],
+  'Воротная вена': ['Воротная вена печени'],
+  'Подъязычная слюнная железа': ['Подъязычная железа'],
+  'Поднижнечелюстная слюнная железа': ['Поднижнечелюстная железа'],
+  'Околоушная слюнная железа': ['Околоушная железа'],
+  'Тройничный узел': ['Гассеров узел', 'Полулунный узел'],
+  'Межжелудочковое отверстие': ['Отверстие Монро', 'Монроево отверстие'],
+  'Водопровод среднего мозга': ['Сильвиев водопровод', 'Водопровод мозга'],
+  'Центральная борозда полушария большого мозга': ['Роландова борозда', 'Центральная борозда'],
+  'Латеральная борозда полушария большого мозга': ['Сильвиева борозда', 'Латеральная борозда'],
+  'Артериальный (Виллизиев) круг большого мозга': ['Виллизиев круг', 'Артериальный круг большого мозга'],
+  'Сальниковое отверстие': ['Винслово отверстие'],
+  'Большой сосочек двенадцатиперстной кишки': ['Фатеров сосочек'],
+  'Прямокишечно-маточное углубление': ['Дугласово пространство'],
+  'Паховая связка': ['Пупартова связка'],
+  'Приводящий канал': ['Гунтеров канал'],
+  'Связка головки бедренной кости': ['Круглая связка бедра'],
+  'Глоточное отверстие слуховой трубы': ['Глоточное отверстие евстахиевой трубы'],
+  'Внутреннее слуховое отверстие и внутренний слуховой проход': ['Внутреннее слуховое отверстие и проход']
+};
+
+const RUSSIAN_TERM_SYNONYMS_CANON = (() => {
+  const map = new Map();
+  for (const [k, list] of Object.entries(RUSSIAN_TERM_SYNONYMS_RAW)) {
+    const ck = canonicalizeRussianForMatch(normalizeRussian(k.replace(/\s*\([^)]*\)/g, '').trim()));
+    if (!ck) continue;
+    const set = map.get(ck) || new Set();
+    for (const syn of list) {
+      const cs = canonicalizeRussianForMatch(normalizeRussian(syn));
+      if (cs) set.add(cs);
+    }
+    map.set(ck, set);
+  }
+  return map;
+})();
+
 const RU_PAREN_HINT_RX = /^(на |в |1 |2 |ii |iii |iv |v |vi |vii |ix |x |xi |xii |правая|правый|правого|левая|левый|левого|запяст|череп|позвоноч|кист|стоп|гортан|брюшин|мозг|сердц|колен|предсерд|бедр|межпозвон|печен|тверд|лучев|конечн|средний мозг|ромбовид|моста|четырехглав|преддвери)/i;
 
 function getValidRussianVariants(ru) {
   const out = new Set();
+  const add = s => {
+    const n = normalizeRussian(s);
+    if (!n) return;
+    const c = canonicalizeRussianForMatch(n);
+    out.add(c);
+    const extra = RUSSIAN_TERM_SYNONYMS_CANON.get(c);
+    if (extra) {
+      for (const ex of extra) out.add(ex);
+    }
+  };
+
   const raw = String(ru || '').trim();
   const base = raw.replace(/\s*\([^)]*\)/g, '').trim();
-  const nBase = normalizeRussian(base);
-  if (nBase) out.add(nBase);
-  const nAll = normalizeRussian(raw.replace(/[()]/g, ' '));
-  if (nAll) out.add(nAll);
+  add(base);
+  add(raw.replace(/[()]/g, ' '));
 
   // Варианты со слэшем (например: "Наружные/внутренние межреберные мышцы")
   if (base.includes('/')) {
@@ -9415,8 +9757,7 @@ function getValidRussianVariants(ru) {
       for (const part of tokens[slashIdx].split('/')) {
         if (!part) continue;
         const alt = [...tokens.slice(0, slashIdx), part, ...tokens.slice(slashIdx + 1)].join(' ');
-        const nAlt = normalizeRussian(alt);
-        if (nAlt) out.add(nAlt);
+        add(alt);
       }
     }
   }
@@ -9430,16 +9771,12 @@ function getValidRussianVariants(ru) {
     if (inner && !RU_PAREN_HINT_RX.test(inner)) {
       if (!after) {
         const nIn = normalizeRussian(inner);
-        if (nIn && nIn.length >= 6) out.add(nIn);
+        if (nIn && nIn.length >= 6) add(inner);
       } else {
         const beforeWords = before ? before.split(/\s+/) : [];
-        const alt1 = [inner, after].join(' ');
-        const nAlt1 = normalizeRussian(alt1);
-        if (nAlt1) out.add(nAlt1);
+        add([inner, after].join(' '));
         if (beforeWords.length > 1) {
-          const alt2 = [...beforeWords.slice(0, -1), inner, after].join(' ');
-          const nAlt2 = normalizeRussian(alt2);
-          if (nAlt2) out.add(nAlt2);
+          add([...beforeWords.slice(0, -1), inner, after].join(' '));
         }
       }
     }
@@ -9448,7 +9785,7 @@ function getValidRussianVariants(ru) {
 }
 
 function isRussianInputMatch(userInput, targetRu) {
-  const userNorm = normalizeRussian(userInput);
+  const userNorm = canonicalizeRussianForMatch(normalizeRussian(userInput));
   if (!userNorm) return false;
   return getValidRussianVariants(targetRu).has(userNorm);
 }
